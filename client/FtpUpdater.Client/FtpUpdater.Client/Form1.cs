@@ -20,16 +20,44 @@ namespace FtpUpdater.Client
         // 지금은 가짜 데이터. Java API가 생기면 이 한 줄만 바꾸면 됩니다.
         private readonly IFileListService _service = new MockFileListService();
 
+        private readonly ApiClient _api;
+
+        /// <summary>로그아웃 버튼으로 닫았는지 (Program.cs가 보고 로그인 창을 다시 띄웁니다)</summary>
+        public bool LogoutRequested { get; private set; }
+
         private FolderItem? _currentFolder;      // 지금 보고 있는 폴더
         private string _currentFolderPath = "";  // 지금 보고 있는 폴더 경로 (예: /images/product)
         private long? _lastFileId;               // 마지막으로 불러온 파일 번호 (다음 페이지 기준)
         private bool _hasMore;                   // 더 불러올 파일이 남았는지
         private bool _isLoading;                 // 지금 불러오는 중인지 (중복 요청 방지)
 
-        public Form1()
+        public Form1(ApiClient api)
         {
+            _api = api;
             InitializeComponent();
+            AddUserInfoToToolbar();
             ApplyTheme();
+        }
+
+        // 툴바 오른쪽에 "홍길동 님  [로그아웃]" 표시
+        private void AddUserInfoToToolbar()
+        {
+            var btnLogout = new ToolStripButton("로그아웃") { Alignment = ToolStripItemAlignment.Right };
+            btnLogout.Click += (_, _) =>
+            {
+                LogoutRequested = true;
+                Close();
+            };
+
+            var lblUser = new ToolStripLabel($"{_api.CurrentUser?.DisplayName} 님")
+            {
+                Alignment = ToolStripItemAlignment.Right,
+                ForeColor = Theme.TextSecondary,
+            };
+
+            // 오른쪽 정렬은 먼저 넣은 것이 가장 오른쪽에 옵니다.
+            toolStrip.Items.Add(btnLogout);
+            toolStrip.Items.Add(lblUser);
         }
 
         // ───────────────────────── 디자인 적용 ─────────────────────────

@@ -10,4 +10,11 @@
     <ApplicationDefaultFont>Malgun Gothic, 9.75pt</ApplicationDefaultFont>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- 설정 파일을 exe 옆에 같이 복사합니다 -->
+    <None Update="appsettings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>

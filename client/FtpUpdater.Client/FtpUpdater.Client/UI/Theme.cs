@@ -199,6 +199,31 @@ internal static class Theme
         };
     }
 
+    /// <summary>
+    /// 입력칸 꾸미기: 패널 안에 테두리 없는 TextBox를 넣고, 패널에 둥근 테두리를 그립니다.
+    /// 입력칸을 누르고 있으면 테두리가 파란색으로 바뀝니다.
+    /// </summary>
+    public static void StyleInputBox(Panel panel, TextBox textBox)
+    {
+        panel.BackColor = Surface;
+        textBox.BackColor = Surface;
+        textBox.ForeColor = TextPrimary;
+
+        panel.Paint += (_, e) =>
+        {
+            bool focused = textBox.Focused;
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            float width = focused ? 2f : 1f;
+            var rect = new RectangleF(width / 2, width / 2, panel.Width - width, panel.Height - width);
+            using var path = RoundedRect(rect, panel.LogicalToDeviceUnits(6));
+            using var pen = new Pen(focused ? Accent : Border, width);
+            e.Graphics.DrawPath(pen, path);
+        };
+        textBox.Enter += (_, _) => panel.Invalidate();
+        textBox.Leave += (_, _) => panel.Invalidate();
+        panel.Click += (_, _) => textBox.Focus();
+    }
+
     /// <summary>목록이 비었을 때 가운데에 안내 문구를 그립니다.</summary>
     public static void DrawEmptyMessage(Graphics g, DataGridView grid, string message)
     {
