@@ -1,460 +1,363 @@
-using System.Drawing.Drawing2D;
-using FtpUpdater.Client.Models;
+﻿using FtpUpdater.Client.Models;
 using FtpUpdater.Client.Services;
-using FtpUpdater.Client.UI;
 
 namespace FtpUpdater.Client
 {
     /// <summary>
-    /// 메인 화면 (VS Code 같은 배치).
-    /// 맨 왼쪽: 아이콘 줄 / 왼쪽: 폴더 탐색기 / 가운데: 파일 목록 / 아래: 업로드 대기열 / 맨 아래: 상태바
+    /// 메인 화면.
+    ///
+    ///   맨 왼쪽 : 아이콘 버튼 (탐색기 열기/닫기, 업로드 대기열 열기/닫기, 계정)
+    ///   왼쪽    : 폴더 트리 (탐색기)
+    ///   가운데  : 선택한 폴더의 파일 목록
+    ///   아래    : 업로드 대기열
+    ///   맨 아래 : 상태 표시줄
+    ///
+    /// 화면 모양(위치, 색, 글꼴)은 Form1.Designer.cs 에 있습니다. (Visual Studio 디자이너에서 수정)
+    /// 이 파일에는 "누르면 무엇을 하는지"만 있습니다.
+    ///
+    /// 참고: 아이콘 버튼(btnExplorer 등)은 Button 이 아니라 클릭할 수 있는 Label 입니다.
+    ///   (어두운 모드에서 Button 은 테두리가 생겨서 Label 로 만들었습니다. Click 이벤트는 똑같이 씁니다)
+    ///   아이콘은 그림 파일이 아니라 Windows 기본 아이콘 글꼴(Segoe MDL2 Assets)의 글자입니다.
+    ///   U+ED25 폴더, U+E898 업로드, U+E77B 사람, U+E8F4 새 폴더, U+E72C 새로고침, U+E711 닫기(X)
     /// </summary>
     public partial class Form1 : Form
     {
-        // 한 번에 불러올 파일 개수 (페이징 단위)
+        // 한 번에 불러올 파일 개수
         private const int PageSize = 200;
 
-        // 트리에서 아직 펼쳐보지 않은 폴더 밑에 넣어두는 "자리표시" 노드의 글자
-        private const string LoadingText = "불러오는 중...";
+        // 아직 펼쳐보지 않은 폴더 밑에 임시로 넣어두는 노드의 글자
+        private const string LoadingNodeText = "불러오는 중...";
 
-        // 지금은 가짜 데이터. Java API가 생기면 이 한 줄만 바꾸면 됩니다.
-        private readonly IFileListService _service = new MockFileListService();
+        // 아이콘 버튼 색: 열려 있으면 흰색, 닫혀 있으면 회색
+        private readonly Color _iconOnColor = Color.White;
+        private readonly Color _iconOffColor = Color.FromArgb(157, 157, 157);
 
         private readonly ApiClient _api;
-        private readonly ContextMenuStrip _accountMenu = new();
 
-        // 맨 왼쪽 아이콘 줄의 아이콘 (켜짐=흰색 / 꺼짐=회색)
-        private readonly Dictionary<(string Glyph, bool Active), Bitmap> _activityIcons = new();
+        // 지금은 가짜 데이터를 씁니다. 폴더/파일 API가 생기면 _api 로 바꿉니다.
+        private readonly FakeFileData _fileData = new FakeFileData();
 
-        private FolderItem? _currentFolder;      // 지금 보고 있는 폴더
-        private string _currentFolderPath = "";  // 지금 보고 있는 폴더 경로 (예: /images/product)
-        private long? _lastFileId;               // 마지막으로 불러온 파일 번호 (다음 페이지 기준)
-        private bool _hasMore;                   // 더 불러올 파일이 남았는지
-        private bool _isLoading;                 // 지금 불러오는 중인지 (중복 요청 방지)
+        // 지금 보고 있는 폴더와 페이지 상태
+        private FolderItem? _currentFolder;
+        private string _currentFolderPath = "";
+        private long? _lastFileId;     // 마지막으로 불러온 파일 번호 (다음 페이지는 이 다음부터)
+        private bool _hasMoreFiles;    // 더 불러올 파일이 남았는지
+        private bool _isLoadingFiles;  // 지금 불러오는 중인지 (같은 요청을 두 번 보내지 않게)
 
-        /// <summary>로그아웃으로 닫았는지 (Program.cs가 보고 로그인 창을 다시 띄웁니다)</summary>
+        /// <summary>로그아웃으로 닫았는지. Program.cs 가 보고 로그인 창을 다시 띄웁니다.</summary>
         public bool LogoutRequested { get; private set; }
 
         public Form1(ApiClient api)
         {
-            _api = api;
             InitializeComponent();
-            ApplyTheme();
-            BuildAccountMenu();
+            _api = api;
         }
 
-        // ───────────────────────── 디자인 적용 ─────────────────────────
-
-        private void ApplyTheme()
-        {
-            BackColor = Theme.EditorBackground;
-            ForeColor = Theme.TextPrimary;
-            Theme.UseDarkTitleBar(this);
-            int iconSize = LogicalToDeviceUnits(16);
-
-            // 1) 맨 왼쪽 아이콘 줄
-            Theme.StyleToolStrip(activityBar, Theme.ActivityBarBackground);
-            foreach (ToolStripItem item in activityBar.Items)
-            {
-                item.Tag = "activity";
-            }
-            UpdateActivityBar();
-
-            // 2) 왼쪽 탐색기
-            Theme.StyleToolStrip(sidebarBar, Theme.SideBarBackground);
-            sidebarBar.ImageScalingSize = new Size(iconSize, iconSize);
-            lblExplorerTitle.Font = new Font(Font.FontFamily, 8.5f, FontStyle.Bold);
-            lblExplorerTitle.ForeColor = Theme.TextSecondary;
-            btnNewFolder.Image = Theme.CreateIcon(Theme.GlyphNewFolder, Theme.TextPrimary, iconSize);
-            btnRefresh.Image = Theme.CreateIcon(Theme.GlyphRefresh, Theme.TextPrimary, iconSize);
-            splitMain.Panel1.BackColor = Theme.SideBarBackground;
-
-            Theme.StyleTree(treeFolders);
-            var folderImages = new ImageList
-            {
-                ColorDepth = ColorDepth.Depth32Bit,
-                ImageSize = new Size(iconSize, iconSize),
-            };
-            folderImages.Images.Add(Theme.CreateFolderIcon(iconSize));
-            treeFolders.ImageList = folderImages;
-
-            // 3) 가운데: 탭 + 경로 + 파일 목록
-            Theme.StyleToolStrip(tabBar, Theme.TabBarBackground);
-            tabBar.ImageScalingSize = new Size(iconSize, iconSize);
-            tabCurrentFolder.Image = Theme.CreateFolderIcon(iconSize);
-            btnUpload.Image = Theme.CreateIcon(Theme.GlyphUpload, Theme.TextBright, iconSize);
-            lblCurrentFolder.BackColor = Theme.EditorBackground;
-            lblCurrentFolder.ForeColor = Theme.TextSecondary;
-            splitRight.Panel1.BackColor = Theme.EditorBackground;
-            Theme.StyleGrid(gridFiles);
-
-            // 4) 아래 패널: 업로드 대기열
-            Theme.StyleToolStrip(panelBar, Theme.EditorBackground);
-            panelBar.ImageScalingSize = new Size(iconSize, iconSize);
-            btnClosePanel.Image = Theme.CreateIcon(Theme.GlyphClose, Theme.TextPrimary, iconSize);
-            panelBar.Paint += (_, e) =>
-            {
-                using var pen = new Pen(Theme.Border); // 패널 위쪽 경계선
-                e.Graphics.DrawLine(pen, 0, 0, panelBar.Width, 0);
-            };
-            splitRight.Panel2.BackColor = Theme.EditorBackground;
-            Theme.StyleGrid(gridQueue);
-
-            // 5) 영역 사이 경계 (드래그해서 크기 조절 가능)
-            splitMain.BackColor = Theme.Border;
-            splitRight.BackColor = Theme.EditorBackground;
-
-            // 6) 맨 아래 파란 상태바
-            Theme.StyleStatusStrip(statusStrip);
-            lblStatusUser.Text = $"{_api.CurrentUser?.DisplayName} ({_api.CurrentUser?.Username})";
-            lblStatusServer.Text = $"서버 {new Uri(_api.BaseUrl).Authority}";
-
-            // 7) 목록이 비었을 때 안내 문구, 진행률 막대, 상태 색깔
-            gridFiles.Paint += gridFiles_Paint;
-            gridQueue.Paint += gridQueue_Paint;
-            gridQueue.CellPainting += gridQueue_CellPainting;
-            gridQueue.CellFormatting += gridQueue_CellFormatting;
-
-            // 대기열 쪽에 파일을 끌어다 놓아도 추가되게 합니다.
-            gridQueue.AllowDrop = true;
-            gridQueue.DragEnter += gridFiles_DragEnter;
-            gridQueue.DragDrop += gridFiles_DragDrop;
-        }
-
-        /// <summary>왼쪽 아이콘 줄: 열려 있는 영역의 아이콘은 흰색 + 왼쪽 막대로 표시</summary>
-        private void UpdateActivityBar()
-        {
-            btnActivityExplorer.Checked = !splitMain.Panel1Collapsed;
-            btnActivityQueue.Checked = !splitRight.Panel2Collapsed;
-
-            btnActivityExplorer.Image = ActivityIcon(Theme.GlyphExplorer, btnActivityExplorer.Checked);
-            btnActivityQueue.Image = ActivityIcon(Theme.GlyphUpload, btnActivityQueue.Checked);
-            btnActivityAccount.Image = ActivityIcon(Theme.GlyphAccount, false);
-        }
-
-        private Bitmap ActivityIcon(string glyph, bool active)
-        {
-            if (!_activityIcons.TryGetValue((glyph, active), out var icon))
-            {
-                icon = Theme.CreateIcon(glyph, active ? Theme.TextBright : Theme.TextSecondary, LogicalToDeviceUnits(24));
-                _activityIcons[(glyph, active)] = icon;
-            }
-            return icon;
-        }
-
-        private void BuildAccountMenu()
-        {
-            Theme.StyleMenu(_accountMenu);
-            _accountMenu.Items.Add(new ToolStripMenuItem($"{_api.CurrentUser?.DisplayName} ({_api.CurrentUser?.Username})")
-            {
-                Enabled = false,
-            });
-            _accountMenu.Items.Add(new ToolStripSeparator());
-            _accountMenu.Items.Add("로그아웃", null, (_, _) =>
-            {
-                LogoutRequested = true;
-                Close();
-            });
-        }
-
-        // ───────────────────────── 맨 왼쪽 아이콘 줄 ─────────────────────────
-
-        private void btnActivityExplorer_Click(object? sender, EventArgs e)
-        {
-            splitMain.Panel1Collapsed = !splitMain.Panel1Collapsed;
-            UpdateActivityBar();
-        }
-
-        // 아이콘 줄의 대기열 버튼, 패널의 X 버튼 둘 다 여기로 옵니다.
-        private void btnActivityQueue_Click(object? sender, EventArgs e)
-        {
-            splitRight.Panel2Collapsed = !splitRight.Panel2Collapsed;
-            UpdateActivityBar();
-        }
-
-        private void btnActivityAccount_Click(object? sender, EventArgs e)
-        {
-            // 계정 버튼 오른쪽에 메뉴를 띄웁니다.
-            var bounds = btnActivityAccount.Bounds;
-            _accountMenu.Show(activityBar, new Point(bounds.Right, bounds.Bottom - _accountMenu.Height));
-        }
-
-        // ───────────────────────── 화면이 처음 열릴 때 ─────────────────────────
+        // ═════════════════════════ 화면이 처음 열릴 때 ═════════════════════════
 
         private async void Form1_Load(object? sender, EventArgs e)
         {
-            await LoadRootFoldersAsync();
+            // 상태 표시줄과 계정 메뉴에 로그인한 사용자 표시
+            string userText = _api.CurrentUser!.DisplayName + " (" + _api.CurrentUser.Username + ")";
+            lblStatusUser.Text = userText;
+            menuUserName.Text = userText;
+            lblStatusServer.Text = "서버 " + _api.BaseUrl;
+
+            await LoadTopFoldersAsync();
         }
 
-        // ───────────────────────── 폴더 트리 ─────────────────────────
+        // ═════════════════════════ 맨 왼쪽 아이콘 버튼 ═════════════════════════
 
-        private async Task LoadRootFoldersAsync()
+        /// <summary>탐색기 열기/닫기</summary>
+        private void btnExplorer_Click(object? sender, EventArgs e)
         {
-            SetStatus("폴더 목록을 불러오는 중...");
+            bool isOpen = !splitMain.Panel1Collapsed;
+            splitMain.Panel1Collapsed = isOpen; // 열려 있으면 닫고, 닫혀 있으면 엶
+
+            if (splitMain.Panel1Collapsed)
+            {
+                btnExplorer.ForeColor = _iconOffColor;
+            }
+            else
+            {
+                btnExplorer.ForeColor = _iconOnColor;
+            }
+        }
+
+        /// <summary>업로드 대기열 열기/닫기 (대기열 오른쪽 위 X 버튼도 여기로 옵니다)</summary>
+        private void btnQueue_Click(object? sender, EventArgs e)
+        {
+            bool isOpen = !splitRight.Panel2Collapsed;
+            SetQueuePanelOpen(!isOpen);
+        }
+
+        private void SetQueuePanelOpen(bool open)
+        {
+            splitRight.Panel2Collapsed = !open;
+
+            if (open)
+            {
+                btnQueue.ForeColor = _iconOnColor;
+            }
+            else
+            {
+                btnQueue.ForeColor = _iconOffColor;
+            }
+        }
+
+        /// <summary>계정 버튼: 오른쪽에 메뉴(사용자 이름, 로그아웃)를 띄웁니다.</summary>
+        private void btnAccount_Click(object? sender, EventArgs e)
+        {
+            accountMenu.Show(btnAccount, new Point(btnAccount.Width, 0));
+        }
+
+        private void menuLogout_Click(object? sender, EventArgs e)
+        {
+            LogoutRequested = true;
+            Close();
+        }
+
+        // ═════════════════════════ 폴더 트리 (탐색기) ═════════════════════════
+
+        private async Task LoadTopFoldersAsync()
+        {
+            lblStatus.Text = "폴더 목록을 불러오는 중...";
             treeFolders.Nodes.Clear();
 
-            var folders = await _service.GetChildFoldersAsync(null);
-            foreach (var folder in folders)
+            List<FolderItem> folders = await _fileData.GetChildFoldersAsync(null);
+            foreach (FolderItem folder in folders)
             {
                 treeFolders.Nodes.Add(CreateFolderNode(folder));
             }
 
-            SetStatus($"폴더 {folders.Count}개");
+            lblStatus.Text = "폴더 " + folders.Count + "개";
         }
 
-        private static TreeNode CreateFolderNode(FolderItem folder)
+        /// <summary>
+        /// 트리에 넣을 폴더 노드를 만듭니다.
+        /// 하위 폴더가 있으면 "불러오는 중..." 노드를 임시로 넣어서 펼침 표시(>)가 보이게 합니다.
+        /// 진짜 하위 폴더는 사용자가 펼칠 때 불러옵니다. (처음부터 전부 불러오면 느려서)
+        /// </summary>
+        private TreeNode CreateFolderNode(FolderItem folder)
         {
-            var node = new TreeNode($"{folder.Name}  ({folder.FileCount:N0})") { Tag = folder };
+            var node = new TreeNode();
+            node.Text = folder.Name + "  (" + folder.FileCount.ToString("N0") + ")";
+            node.Tag = folder; // 노드에 폴더 정보를 붙여둡니다
 
-            // 하위 폴더가 있으면 펼침 화살표가 보이도록 자리표시 노드를 하나 넣어둡니다.
-            // 실제 하위 폴더는 사용자가 펼칠 때 불러옵니다 (필요한 만큼만 불러오기).
             if (folder.HasChildren)
             {
-                node.Nodes.Add(new TreeNode(LoadingText));
+                node.Nodes.Add(LoadingNodeText);
             }
             return node;
         }
 
-        // 폴더를 펼치기 직전: 하위 폴더를 아직 안 불러왔으면 불러옵니다.
+        /// <summary>폴더를 펼치기 직전: 아직 하위 폴더를 안 불러왔으면 불러옵니다.</summary>
         private async void treeFolders_BeforeExpand(object? sender, TreeViewCancelEventArgs e)
         {
-            var node = e.Node;
-            if (node?.Tag is not FolderItem folder) return;
+            TreeNode? node = e.Node;
+            if (node == null)
+            {
+                return;
+            }
 
-            bool notLoadedYet = node.Nodes.Count == 1 && node.Nodes[0].Tag is null;
-            if (!notLoadedYet) return;
+            bool notLoadedYet = node.Nodes.Count == 1 && node.Nodes[0].Text == LoadingNodeText;
+            if (!notLoadedYet)
+            {
+                return;
+            }
 
-            var children = await _service.GetChildFoldersAsync(folder.Id);
-            node.Nodes.Clear();
-            foreach (var child in children)
+            FolderItem folder = (FolderItem)node.Tag!;
+            List<FolderItem> children = await _fileData.GetChildFoldersAsync(folder.Id);
+
+            node.Nodes.Clear(); // 임시 노드 지우기
+            foreach (FolderItem child in children)
             {
                 node.Nodes.Add(CreateFolderNode(child));
             }
         }
 
-        // 폴더를 클릭했을 때: 가운데에 그 폴더의 파일 목록을 보여줍니다.
+        /// <summary>폴더를 클릭했을 때: 그 폴더의 파일 목록을 처음부터 보여줍니다.</summary>
         private async void treeFolders_AfterSelect(object? sender, TreeViewEventArgs e)
         {
-            if (e.Node?.Tag is not FolderItem folder) return;
+            if (e.Node == null || e.Node.Tag == null)
+            {
+                return;
+            }
 
-            var names = GetFolderNames(e.Node);
-            _currentFolder = folder;
-            _currentFolderPath = "/" + string.Join("/", names);
+            _currentFolder = (FolderItem)e.Node.Tag;
+            _currentFolderPath = "/" + e.Node.FullPath.Replace("\\", "/");
             _lastFileId = null;
-            _hasMore = true;
+            _hasMoreFiles = true;
             gridFiles.Rows.Clear();
 
-            tabCurrentFolder.Text = folder.Name;                     // 탭 이름
-            lblCurrentFolder.Text = string.Join("  ›  ", names);     // 경로 (images › product)
+            lblTab.Text = _currentFolder.Name;
+            lblCurrentFolder.Text = GetFolderPathText(e.Node);
 
-            await LoadNextPageAsync();
+            await LoadNextFilesAsync();
         }
 
-        private static List<string> GetFolderNames(TreeNode node)
+        /// <summary>"images  ›  product" 처럼 보여줄 경로 글자를 만듭니다.</summary>
+        private string GetFolderPathText(TreeNode node)
         {
-            var names = new List<string>();
-            for (var n = node; n is not null; n = n.Parent)
+            string text = ((FolderItem)node.Tag!).Name;
+            TreeNode? parent = node.Parent;
+            while (parent != null)
             {
-                if (n.Tag is FolderItem f) names.Insert(0, f.Name);
+                text = ((FolderItem)parent.Tag!).Name + "  ›  " + text;
+                parent = parent.Parent;
             }
-            return names;
+            return text;
         }
 
-        // ───────────────────────── 파일 목록 (페이징) ─────────────────────────
+        // ═════════════════════════ 파일 목록 ═════════════════════════
 
-        private async Task LoadNextPageAsync()
+        /// <summary>
+        /// 다음 파일 200개를 불러와 목록 아래에 붙입니다.
+        /// (파일이 수십만 건이어도 한 번에 다 불러오지 않고, 스크롤할 때마다 조금씩 불러옵니다)
+        /// </summary>
+        private async Task LoadNextFilesAsync()
         {
-            if (_currentFolder is null || _isLoading || !_hasMore) return;
-
-            _isLoading = true;
-            gridFiles.Invalidate();
-            var folder = _currentFolder;
-            try
+            if (_currentFolder == null || _isLoadingFiles || !_hasMoreFiles)
             {
-                SetStatus("파일 목록을 불러오는 중...");
-                var files = await _service.GetFilesAsync(folder.Id, _lastFileId, PageSize);
-
-                // 불러오는 사이에 사용자가 다른 폴더를 눌렀으면 이 결과는 버립니다.
-                if (_currentFolder != folder) return;
-
-                foreach (var file in files)
-                {
-                    gridFiles.Rows.Add(
-                        file.Name,
-                        FormatSize(file.Size),
-                        Path.GetExtension(file.Name).TrimStart('.').ToUpperInvariant(),
-                        file.UpdatedAt.ToString("yyyy-MM-dd HH:mm"));
-                }
-
-                if (files.Count > 0) _lastFileId = files[^1].Id;
-                _hasMore = files.Count == PageSize;
-
-                SetStatus($"{gridFiles.RowCount:N0} / {folder.FileCount:N0}건"
-                          + (_hasMore ? "  ·  스크롤하면 더 불러옵니다" : ""));
+                return;
             }
-            finally
+
+            _isLoadingFiles = true;
+            FolderItem folder = _currentFolder;
+            lblStatus.Text = "파일 목록을 불러오는 중...";
+
+            List<FileItem> files = await _fileData.GetFilesAsync(folder.Id, _lastFileId, PageSize);
+
+            // 불러오는 사이에 사용자가 다른 폴더를 눌렀으면, 이 결과는 버립니다.
+            if (_currentFolder != folder)
             {
-                _isLoading = false;
-                gridFiles.Invalidate();
+                _isLoadingFiles = false;
+                return;
             }
+
+            foreach (FileItem file in files)
+            {
+                string size = FormatFileSize(file.Size);
+                string type = Path.GetExtension(file.Name).TrimStart('.').ToUpper();
+                string updatedAt = file.UpdatedAt.ToString("yyyy-MM-dd HH:mm");
+                gridFiles.Rows.Add(file.Name, size, type, updatedAt);
+            }
+
+            if (files.Count > 0)
+            {
+                _lastFileId = files[files.Count - 1].Id;
+            }
+            _hasMoreFiles = files.Count == PageSize; // 꽉 차게 왔으면 더 있을 수 있음
+
+            lblStatus.Text = gridFiles.RowCount.ToString("N0") + " / " + folder.FileCount.ToString("N0") + "건";
+            if (_hasMoreFiles)
+            {
+                lblStatus.Text += "  ·  스크롤하면 더 불러옵니다";
+            }
+            _isLoadingFiles = false;
         }
 
-        // 스크롤이 바닥 근처에 오면 다음 페이지를 불러옵니다.
+        /// <summary>스크롤이 목록 바닥 근처에 오면 다음 파일들을 불러옵니다.</summary>
         private async void gridFiles_Scroll(object? sender, ScrollEventArgs e)
         {
-            if (!_hasMore || _isLoading || gridFiles.RowCount == 0) return;
+            if (gridFiles.RowCount == 0)
+            {
+                return;
+            }
 
             int lastVisibleRow = gridFiles.FirstDisplayedScrollingRowIndex + gridFiles.DisplayedRowCount(false);
-            if (lastVisibleRow >= gridFiles.RowCount - 20)
+            bool nearBottom = lastVisibleRow >= gridFiles.RowCount - 20;
+            if (nearBottom)
             {
-                await LoadNextPageAsync();
+                await LoadNextFilesAsync();
             }
         }
 
-        // 파일 목록이 비어 있을 때 가운데 안내 문구
-        private void gridFiles_Paint(object? sender, PaintEventArgs e)
-        {
-            if (gridFiles.RowCount > 0) return;
+        // ═════════════════════════ 업로드 대기열 ═════════════════════════
 
-            string message = _currentFolder is null ? "왼쪽 탐색기에서 폴더를 선택하세요."
-                           : _isLoading ? "불러오는 중..."
-                           : "이 폴더는 비어 있습니다.";
-            Theme.DrawEmptyMessage(e.Graphics, gridFiles, message);
-        }
-
-        // ───────────────────────── 업로드 대기열 ─────────────────────────
-
+        /// <summary>[파일 업로드] 버튼: 파일 고르는 창을 띄웁니다.</summary>
         private void btnUpload_Click(object? sender, EventArgs e)
         {
-            if (!EnsureFolderSelected()) return;
+            if (!CheckFolderSelected())
+            {
+                return;
+            }
 
-            using var dialog = new OpenFileDialog
+            using (var dialog = new OpenFileDialog())
             {
-                Title = "업로드할 파일 선택",
-                Multiselect = true,
-            };
-            if (dialog.ShowDialog(this) == DialogResult.OK)
-            {
-                AddToUploadQueue(dialog.FileNames);
+                dialog.Title = "업로드할 파일 선택";
+                dialog.Multiselect = true;
+
+                if (dialog.ShowDialog(this) == DialogResult.OK)
+                {
+                    AddFilesToQueue(dialog.FileNames);
+                }
             }
         }
 
-        // 탐색기에서 파일을 끌어다 목록 위에 놓으면 대기열에 추가합니다.
-        private void gridFiles_DragEnter(object? sender, DragEventArgs e)
+        /// <summary>파일을 끌어서 목록 위에 올렸을 때: 파일이면 "복사" 모양 커서를 보여줍니다.</summary>
+        private void Grid_DragEnter(object? sender, DragEventArgs e)
         {
-            bool isFile = e.Data?.GetDataPresent(DataFormats.FileDrop) == true;
-            e.Effect = isFile ? DragDropEffects.Copy : DragDropEffects.None;
-        }
-
-        private void gridFiles_DragDrop(object? sender, DragEventArgs e)
-        {
-            if (!EnsureFolderSelected()) return;
-
-            if (e.Data?.GetData(DataFormats.FileDrop) is string[] paths)
+            if (e.Data != null && e.Data.GetDataPresent(DataFormats.FileDrop))
             {
-                // 폴더는 빼고 파일만 추가합니다. (폴더 통째 업로드는 나중에)
-                AddToUploadQueue(paths.Where(File.Exists));
+                e.Effect = DragDropEffects.Copy;
+            }
+            else
+            {
+                e.Effect = DragDropEffects.None;
             }
         }
 
-        private void AddToUploadQueue(IEnumerable<string> localPaths)
+        /// <summary>파일을 목록 위에 놓았을 때: 대기열에 추가합니다.</summary>
+        private void Grid_DragDrop(object? sender, DragEventArgs e)
         {
-            int count = 0;
-            foreach (var path in localPaths)
+            if (!CheckFolderSelected())
             {
-                // 진행률은 숫자(0~100)로 넣고, 그리는 건 gridQueue_CellPainting에서 막대로 그립니다.
-                int rowIndex = gridQueue.Rows.Add(Path.GetFileName(path), _currentFolderPath, 0, "대기");
-                gridQueue.Rows[rowIndex].Tag = path; // 실제 업로드할 때 쓸 내 PC 경로
-                count++;
+                return;
             }
 
-            // 대기열 패널이 닫혀 있으면 열어줍니다.
-            if (splitRight.Panel2Collapsed)
+            string[]? paths = e.Data?.GetData(DataFormats.FileDrop) as string[];
+            if (paths != null)
             {
-                splitRight.Panel2Collapsed = false;
-                UpdateActivityBar();
+                AddFilesToQueue(paths);
             }
-
-            lblQueueTab.Text = $"업로드 대기열 ({gridQueue.RowCount})";
-            SetStatus($"{count}개 파일을 대기열에 추가했습니다 (실제 업로드는 다음 단계에서 연결)");
         }
 
-        private bool EnsureFolderSelected()
+        private void AddFilesToQueue(string[] localPaths)
         {
-            if (_currentFolder is not null) return true;
+            int addedCount = 0;
+            foreach (string path in localPaths)
+            {
+                // 폴더는 건너뜁니다. (폴더 통째로 올리기는 나중에)
+                if (!File.Exists(path))
+                {
+                    continue;
+                }
+
+                int rowIndex = gridQueue.Rows.Add(Path.GetFileName(path), _currentFolderPath, "0%", "대기");
+                gridQueue.Rows[rowIndex].Tag = path; // 실제로 올릴 때 쓸 내 PC 경로
+                addedCount++;
+            }
+
+            SetQueuePanelOpen(true); // 대기열이 닫혀 있었으면 열어서 보여줌
+            lblQueue.Text = "업로드 대기열  (" + gridQueue.RowCount + "개)";
+            lblStatus.Text = addedCount + "개 파일을 대기열에 추가했습니다. (실제 업로드는 다음 단계에서 연결)";
+        }
+
+        /// <summary>폴더를 선택했는지 확인합니다. 안 했으면 안내 창을 띄웁니다.</summary>
+        private bool CheckFolderSelected()
+        {
+            if (_currentFolder != null)
+            {
+                return true;
+            }
+
             MessageBox.Show(this, "업로드할 폴더를 왼쪽 탐색기에서 먼저 선택하세요.", "알림",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return false;
         }
 
-        // 대기열이 비어 있을 때 가운데 안내 문구
-        private void gridQueue_Paint(object? sender, PaintEventArgs e)
-        {
-            if (gridQueue.RowCount > 0) return;
-            Theme.DrawEmptyMessage(e.Graphics, gridQueue,
-                "업로드할 파일을 여기로 끌어다 놓거나 [파일 업로드] 버튼을 누르세요.");
-        }
-
-        // 진행률 칸을 막대 그래프로 그립니다.
-        private void gridQueue_CellPainting(object? sender, DataGridViewCellPaintingEventArgs e)
-        {
-            if (e.RowIndex < 0 || e.ColumnIndex != colQueueProgress.Index) return;
-
-            e.PaintBackground(e.ClipBounds, true);
-
-            int percent = e.Value is int p ? Math.Clamp(p, 0, 100) : 0;
-            var g = e.Graphics!;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-
-            int pad = LogicalToDeviceUnits(10);
-            int barHeight = LogicalToDeviceUnits(4);
-            int textWidth = LogicalToDeviceUnits(44);
-            var cell = e.CellBounds;
-
-            var track = new RectangleF(
-                cell.X + pad,
-                cell.Y + (cell.Height - barHeight) / 2f,
-                Math.Max(0, cell.Width - pad * 2 - textWidth),
-                barHeight);
-
-            using (var trackPath = Theme.RoundedRect(track, barHeight / 2f))
-            using (var trackBrush = new SolidBrush(Theme.ProgressTrack))
-            {
-                g.FillPath(trackBrush, trackPath);
-            }
-
-            float fillWidth = track.Width * percent / 100f;
-            if (fillWidth >= 1)
-            {
-                var fill = new RectangleF(track.X, track.Y, fillWidth, track.Height);
-                using var fillPath = Theme.RoundedRect(fill, barHeight / 2f);
-                using var fillBrush = new SolidBrush(percent == 100 ? Theme.Success : Theme.Accent);
-                g.FillPath(fillBrush, fillPath);
-            }
-
-            var textArea = new Rectangle(cell.Right - pad - textWidth, cell.Y, textWidth, cell.Height);
-            TextRenderer.DrawText(g, $"{percent}%", e.CellStyle?.Font ?? gridQueue.Font, textArea,
-                Theme.TextSecondary, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
-
-            e.Handled = true;
-        }
-
-        // 상태 글자에 색을 입힙니다.
-        private void gridQueue_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
-        {
-            if (e.ColumnIndex != colQueueStatus.Index || e.CellStyle is null) return;
-
-            e.CellStyle.ForeColor = (e.Value as string) switch
-            {
-                "완료" => Theme.Success,
-                "실패" => Theme.Danger,
-                "업로드 중" => Theme.Accent,
-                _ => Theme.TextSecondary,
-            };
-            e.CellStyle.SelectionForeColor = e.CellStyle.ForeColor;
-        }
-
-        // ───────────────────────── 기타 버튼 ─────────────────────────
+        // ═════════════════════════ 탐색기 위쪽 작은 버튼 ═════════════════════════
 
         private void btnNewFolder_Click(object? sender, EventArgs e)
         {
@@ -467,26 +370,30 @@ namespace FtpUpdater.Client
             _currentFolder = null;
             _currentFolderPath = "";
             gridFiles.Rows.Clear();
-            tabCurrentFolder.Text = "파일 목록";
-            lblCurrentFolder.Text = "";
-            await LoadRootFoldersAsync();
+            lblTab.Text = "파일 목록";
+            lblCurrentFolder.Text = "왼쪽 탐색기에서 폴더를 선택하세요.";
+
+            await LoadTopFoldersAsync();
         }
 
-        // ───────────────────────── 도우미 ─────────────────────────
+        // ═════════════════════════ 도우미 ═════════════════════════
 
-        private void SetStatus(string message) => lblStatus.Text = message;
-
-        private static string FormatSize(long bytes)
+        /// <summary>바이트 수를 "1.2 MB" 같은 읽기 쉬운 글자로 바꿉니다.</summary>
+        private static string FormatFileSize(long bytes)
         {
-            string[] units = ["B", "KB", "MB", "GB", "TB"];
-            double size = bytes;
-            int unit = 0;
-            while (size >= 1024 && unit < units.Length - 1)
+            if (bytes >= 1024L * 1024 * 1024)
             {
-                size /= 1024;
-                unit++;
+                return (bytes / (1024.0 * 1024 * 1024)).ToString("0.#") + " GB";
             }
-            return $"{size:0.#} {units[unit]}";
+            if (bytes >= 1024L * 1024)
+            {
+                return (bytes / (1024.0 * 1024)).ToString("0.#") + " MB";
+            }
+            if (bytes >= 1024)
+            {
+                return (bytes / 1024.0).ToString("0.#") + " KB";
+            }
+            return bytes + " B";
         }
     }
 }
