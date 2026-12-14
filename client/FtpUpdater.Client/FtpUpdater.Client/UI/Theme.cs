@@ -6,31 +6,49 @@ using System.Runtime.InteropServices;
 namespace FtpUpdater.Client.UI;
 
 /// <summary>
-/// 색상, 아이콘, 컨트롤 꾸미기를 한곳에 모아둔 클래스.
+/// 색상, 아이콘, 컨트롤 꾸미기를 한곳에 모아둔 클래스 (VS Code 같은 어두운 테마).
 /// 색을 바꾸고 싶으면 아래 색상 값만 고치면 프로그램 전체에 반영됩니다.
 /// </summary>
 internal static class Theme
 {
-    // ───────── 색상 (Windows 11 라이트 테마 느낌) ─────────
-    public static readonly Color Accent = Color.FromArgb(0, 95, 184);         // 강조색 (파란색)
-    public static readonly Color AccentHover = Color.FromArgb(0, 84, 166);
-    public static readonly Color AccentPressed = Color.FromArgb(0, 72, 145);
-    public static readonly Color AccentSoft = Color.FromArgb(224, 238, 251);  // 선택된 줄 배경
-    public static readonly Color Background = Color.FromArgb(243, 244, 246);  // 창 바탕
-    public static readonly Color Surface = Color.White;                       // 카드(흰 영역)
-    public static readonly Color SurfaceAlt = Color.FromArgb(249, 250, 251);  // 표 머리글
-    public static readonly Color Hover = Color.FromArgb(238, 240, 243);
-    public static readonly Color Pressed = Color.FromArgb(226, 229, 233);
-    public static readonly Color Border = Color.FromArgb(225, 228, 232);
-    public static readonly Color TextPrimary = Color.FromArgb(31, 41, 55);
-    public static readonly Color TextSecondary = Color.FromArgb(107, 114, 128);
-    public static readonly Color Success = Color.FromArgb(22, 128, 61);
-    public static readonly Color Danger = Color.FromArgb(200, 40, 40);
+    // ───────── 강조색 ─────────
+    public static readonly Color Accent = FromHex("#007ACC");            // 상태바, 진행률 막대
+    public static readonly Color FocusBorder = FromHex("#007FD4");       // 입력칸을 눌렀을 때 테두리
+    public static readonly Color ButtonBackground = FromHex("#0E639C");  // 주요 버튼
+    public static readonly Color ButtonHover = FromHex("#1177BB");
+    public static readonly Color ButtonPressed = FromHex("#0B5A8E");
+
+    // ───────── 영역별 배경 ─────────
+    public static readonly Color EditorBackground = FromHex("#1E1E1E");      // 가운데 (파일 목록)
+    public static readonly Color SideBarBackground = FromHex("#252526");     // 왼쪽 탐색기
+    public static readonly Color ActivityBarBackground = FromHex("#333333");  // 맨 왼쪽 아이콘 줄
+    public static readonly Color TabBarBackground = FromHex("#252526");      // 탭 줄
+    public static readonly Color MenuBackground = FromHex("#252526");        // 팝업 메뉴
+    public static readonly Color InputBackground = FromHex("#3C3C3C");       // 입력칸
+
+    // ───────── 선, 마우스 올림, 선택 ─────────
+    public static readonly Color Border = FromHex("#2B2B2B");
+    public static readonly Color MenuBorder = FromHex("#454545");
+    public static readonly Color ToolbarHover = FromHex("#3A3D41");
+    public static readonly Color ListSelection = FromHex("#04395E");
+    public static readonly Color ProgressTrack = FromHex("#3C3C3C");
+
+    // ───────── 글자 ─────────
+    public static readonly Color TextPrimary = FromHex("#CCCCCC");
+    public static readonly Color TextSecondary = FromHex("#9D9D9D");
+    public static readonly Color TextBright = Color.White;
+    public static readonly Color Success = FromHex("#89D185");
+    public static readonly Color Danger = FromHex("#F48771");
+
+    private static Color FromHex(string hex) => ColorTranslator.FromHtml(hex);
 
     // ───────── 아이콘 (Windows에 기본으로 들어 있는 아이콘 글꼴 사용) ─────────
+    public const string GlyphExplorer = "";
     public const string GlyphUpload = "";
     public const string GlyphNewFolder = "";
     public const string GlyphRefresh = "";
+    public const string GlyphAccount = "";
+    public const string GlyphClose = "";
 
     private static readonly string IconFontName = DetectIconFont();
 
@@ -67,8 +85,8 @@ internal static class Theme
         g.SmoothingMode = SmoothingMode.AntiAlias;
         float s = size / 16f;
 
-        using var back = new SolidBrush(Color.FromArgb(226, 160, 40));
-        using var front = new SolidBrush(Color.FromArgb(250, 199, 82));
+        using var back = new SolidBrush(Color.FromArgb(196, 140, 40));
+        using var front = new SolidBrush(Color.FromArgb(220, 180, 90));
         using var tab = RoundedRect(new RectangleF(1 * s, 2.5f * s, 6 * s, 3 * s), 1 * s);
         using var body = RoundedRect(new RectangleF(1 * s, 4 * s, 14 * s, 10 * s), 1.5f * s);
         using var cover = RoundedRect(new RectangleF(1 * s, 5.5f * s, 14 * s, 8.5f * s), 1.5f * s);
@@ -96,132 +114,144 @@ internal static class Theme
         return path;
     }
 
+    // ───────── 창, 스크롤바를 어둡게 ─────────
+
+    /// <summary>창 제목 표시줄을 어둡게 만듭니다 (Windows 10 20H1 이상).</summary>
+    public static void UseDarkTitleBar(Form form)
+    {
+        void Apply()
+        {
+            int on = 1;
+            DwmSetWindowAttribute(form.Handle, DWMWA_USE_IMMERSIVE_DARK_MODE, ref on, sizeof(int));
+        }
+        if (form.IsHandleCreated) Apply();
+        form.HandleCreated += (_, _) => Apply();
+    }
+
+    /// <summary>컨트롤과 그 안의 스크롤바를 어두운 Windows 테마로 그리게 합니다.</summary>
+    public static void UseDarkScrollBars(Control control)
+    {
+        void Apply()
+        {
+            SetWindowTheme(control.Handle, "DarkMode_Explorer", null);
+            foreach (Control child in control.Controls)
+            {
+                if (child is ScrollBar) SetWindowTheme(child.Handle, "DarkMode_Explorer", null);
+            }
+        }
+        if (control.IsHandleCreated) Apply();
+        control.HandleCreated += (_, _) => Apply();
+    }
+
     // ───────── 컨트롤 꾸미기 ─────────
 
-    public static void StyleToolStrip(ToolStrip strip)
+    public static void StyleToolStrip(ToolStrip strip, Color background)
     {
         strip.Renderer = new ModernToolStripRenderer();
-        strip.BackColor = Surface;
+        strip.BackColor = background;
         strip.ForeColor = TextPrimary;
-        strip.Padding = new Padding(strip.LogicalToDeviceUnits(10), strip.LogicalToDeviceUnits(8),
-                                    strip.LogicalToDeviceUnits(10), strip.LogicalToDeviceUnits(8));
-        foreach (ToolStripItem item in strip.Items)
-        {
-            item.Padding = new Padding(strip.LogicalToDeviceUnits(8), strip.LogicalToDeviceUnits(4),
-                                       strip.LogicalToDeviceUnits(8), strip.LogicalToDeviceUnits(4));
-            item.Margin = new Padding(0, 0, strip.LogicalToDeviceUnits(6), 0);
-        }
+        strip.GripStyle = ToolStripGripStyle.Hidden;
     }
 
     public static void StyleStatusStrip(StatusStrip strip)
     {
         strip.Renderer = new ModernToolStripRenderer();
-        strip.BackColor = Surface;
-        strip.ForeColor = TextSecondary;
+        strip.BackColor = Accent;
+        strip.ForeColor = TextBright;
         strip.SizingGrip = false;
-        strip.Padding = new Padding(strip.LogicalToDeviceUnits(8), 2, strip.LogicalToDeviceUnits(8), 2);
+        strip.Padding = new Padding(strip.LogicalToDeviceUnits(6), 0, strip.LogicalToDeviceUnits(6), 0);
+    }
+
+    public static void StyleMenu(ContextMenuStrip menu)
+    {
+        menu.Renderer = new ModernToolStripRenderer();
+        menu.BackColor = MenuBackground;
+        menu.ForeColor = TextPrimary;
+        menu.ShowImageMargin = false;
     }
 
     public static void StyleGrid(DataGridView grid)
     {
         grid.BorderStyle = BorderStyle.None;
-        grid.BackgroundColor = Surface;
+        grid.BackgroundColor = EditorBackground;
         grid.GridColor = Border;
-        grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+        grid.CellBorderStyle = DataGridViewCellBorderStyle.None;
         grid.EnableHeadersVisualStyles = false;
         grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
         grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-        grid.ColumnHeadersHeight = grid.LogicalToDeviceUnits(36);
+        grid.ColumnHeadersHeight = grid.LogicalToDeviceUnits(28);
 
         var header = grid.ColumnHeadersDefaultCellStyle;
-        header.BackColor = SurfaceAlt;
+        header.BackColor = EditorBackground;
         header.ForeColor = TextSecondary;
-        header.SelectionBackColor = SurfaceAlt;
+        header.SelectionBackColor = EditorBackground;
         header.SelectionForeColor = TextSecondary;
-        header.Font = new Font(grid.Font, FontStyle.Bold);
         header.WrapMode = DataGridViewTriState.False; // 머리글이 두 줄로 꺾이지 않게
-        header.Padding = new Padding(grid.LogicalToDeviceUnits(8), 0, grid.LogicalToDeviceUnits(8), 0);
+        header.Padding = new Padding(grid.LogicalToDeviceUnits(10), 0, grid.LogicalToDeviceUnits(10), 0);
 
         var cell = grid.DefaultCellStyle;
-        cell.BackColor = Surface;
+        cell.BackColor = EditorBackground;
         cell.ForeColor = TextPrimary;
-        cell.SelectionBackColor = AccentSoft;
-        cell.SelectionForeColor = TextPrimary;
-        cell.Padding = new Padding(grid.LogicalToDeviceUnits(8), 0, grid.LogicalToDeviceUnits(8), 0);
+        cell.SelectionBackColor = ListSelection;
+        cell.SelectionForeColor = TextBright;
+        cell.Padding = new Padding(grid.LogicalToDeviceUnits(10), 0, grid.LogicalToDeviceUnits(10), 0);
 
-        grid.RowTemplate.Height = grid.LogicalToDeviceUnits(32);
+        grid.RowTemplate.Height = grid.LogicalToDeviceUnits(26);
 
         // 스크롤할 때 화면 깜빡임을 줄입니다.
         typeof(DataGridView)
             .GetProperty("DoubleBuffered", BindingFlags.Instance | BindingFlags.NonPublic)?
             .SetValue(grid, true);
+
+        UseDarkScrollBars(grid);
     }
 
     public static void StyleTree(TreeView tree)
     {
         tree.BorderStyle = BorderStyle.None;
-        tree.BackColor = Surface;
+        tree.BackColor = SideBarBackground;
         tree.ForeColor = TextPrimary;
         tree.ShowLines = false;
         tree.FullRowSelect = true;
-        tree.ItemHeight = tree.LogicalToDeviceUnits(30);
-        tree.Indent = tree.LogicalToDeviceUnits(18);
+        tree.ItemHeight = tree.LogicalToDeviceUnits(24);
+        tree.Indent = tree.LogicalToDeviceUnits(14);
 
-        // 윈도우 탐색기와 같은 모양(화살표 펼침, 부드러운 선택 표시)을 씁니다.
-        if (tree.IsHandleCreated) SetWindowTheme(tree.Handle, "Explorer", null);
-        tree.HandleCreated += (_, _) => SetWindowTheme(tree.Handle, "Explorer", null);
-    }
-
-    /// <summary>카드 제목 줄 (예: "폴더", "업로드 대기열").</summary>
-    public static void StyleHeader(Label label)
-    {
-        label.BackColor = Surface;
-        label.ForeColor = TextPrimary;
-        label.Font = new Font(label.Font.FontFamily, 10.5f, FontStyle.Bold);
-        label.Height = label.LogicalToDeviceUnits(44);
-        label.Padding = new Padding(label.LogicalToDeviceUnits(12), 0, 0, 0);
-        label.TextAlign = ContentAlignment.MiddleLeft;
-        label.Paint += (_, e) =>
-        {
-            using var pen = new Pen(Border);
-            e.Graphics.DrawLine(pen, 0, label.Height - 1, label.Width, label.Height - 1);
-        };
-    }
-
-    /// <summary>패널 안쪽 내용 둘레에 얇은 테두리를 그려 "카드"처럼 보이게 합니다.</summary>
-    public static void MakeCard(Panel panel)
-    {
-        panel.Paint += (_, e) =>
-        {
-            var r = panel.DisplayRectangle;
-            using var pen = new Pen(Border);
-            e.Graphics.DrawRectangle(pen, r.X - 1, r.Y - 1, r.Width + 1, r.Height + 1);
-        };
+        // 어두운 탐색기 모양 (펼침 화살표, 선택 표시, 스크롤바까지 어둡게)
+        UseDarkScrollBars(tree);
     }
 
     /// <summary>
-    /// 입력칸 꾸미기: 패널 안에 테두리 없는 TextBox를 넣고, 패널에 둥근 테두리를 그립니다.
+    /// 입력칸 꾸미기: 패널 안에 테두리 없는 TextBox를 넣고, 패널에 테두리를 그립니다.
     /// 입력칸을 누르고 있으면 테두리가 파란색으로 바뀝니다.
     /// </summary>
     public static void StyleInputBox(Panel panel, TextBox textBox)
     {
-        panel.BackColor = Surface;
-        textBox.BackColor = Surface;
+        panel.BackColor = InputBackground;
+        textBox.BackColor = InputBackground;
         textBox.ForeColor = TextPrimary;
 
         panel.Paint += (_, e) =>
         {
             bool focused = textBox.Focused;
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            float width = focused ? 2f : 1f;
-            var rect = new RectangleF(width / 2, width / 2, panel.Width - width, panel.Height - width);
-            using var path = RoundedRect(rect, panel.LogicalToDeviceUnits(6));
-            using var pen = new Pen(focused ? Accent : Border, width);
+            var rect = new RectangleF(0.5f, 0.5f, panel.Width - 1, panel.Height - 1);
+            using var path = RoundedRect(rect, panel.LogicalToDeviceUnits(2));
+            using var pen = new Pen(focused ? FocusBorder : InputBackground);
             e.Graphics.DrawPath(pen, path);
         };
         textBox.Enter += (_, _) => panel.Invalidate();
         textBox.Leave += (_, _) => panel.Invalidate();
         panel.Click += (_, _) => textBox.Focus();
+    }
+
+    public static void StylePrimaryButton(Button button)
+    {
+        button.FlatStyle = FlatStyle.Flat;
+        button.FlatAppearance.BorderSize = 0;
+        button.BackColor = ButtonBackground;
+        button.ForeColor = TextBright;
+        button.FlatAppearance.MouseOverBackColor = ButtonHover;
+        button.FlatAppearance.MouseDownBackColor = ButtonPressed;
     }
 
     /// <summary>목록이 비었을 때 가운데에 안내 문구를 그립니다.</summary>
@@ -232,6 +262,13 @@ internal static class Theme
         TextRenderer.DrawText(g, message, grid.Font, area, TextSecondary,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
     }
+
+    // ───────── Windows 기능 호출 ─────────
+
+    private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
     [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
     private static extern int SetWindowTheme(IntPtr hWnd, string pszSubAppName, string? pszSubIdList);

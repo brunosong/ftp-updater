@@ -20,8 +20,10 @@ namespace FtpUpdater.Client
 
         private void ApplyTheme()
         {
-            BackColor = Theme.Surface;
+            Theme.UseDarkTitleBar(this);
+            BackColor = Theme.SideBarBackground;
             ForeColor = Theme.TextPrimary;
+            lblTitle.ForeColor = Theme.TextBright;
             lblSubtitle.ForeColor = Theme.TextSecondary;
             lblServer.ForeColor = Theme.TextSecondary;
             lblServer.Font = new Font(Font.FontFamily, 8.5f);
@@ -29,11 +31,11 @@ namespace FtpUpdater.Client
 
             Theme.StyleInputBox(pnlUsername, txtUsername);
             Theme.StyleInputBox(pnlPassword, txtPassword);
+            Theme.StylePrimaryButton(btnLogin);
 
-            btnLogin.BackColor = Theme.Accent;
-            btnLogin.ForeColor = Color.White;
-            btnLogin.FlatAppearance.MouseOverBackColor = Theme.AccentHover;
-            btnLogin.FlatAppearance.MouseDownBackColor = Theme.AccentPressed;
+            chkRemember.FlatStyle = FlatStyle.Flat;
+            chkRemember.FlatAppearance.BorderColor = Theme.TextSecondary;
+            chkRemember.FlatAppearance.CheckedBackColor = Theme.InputBackground;
         }
 
         private void LoginForm_Load(object? sender, EventArgs e)
@@ -95,8 +97,9 @@ namespace FtpUpdater.Client
 
         private void SetBusy(bool busy)
         {
-            txtUsername.Enabled = !busy;
-            txtPassword.Enabled = !busy;
+            // Enabled=false로 하면 입력칸이 밝은 회색으로 바뀌어서 ReadOnly로 막습니다.
+            txtUsername.ReadOnly = busy;
+            txtPassword.ReadOnly = busy;
             chkRemember.Enabled = !busy;
             btnLogin.Enabled = !busy;
             btnLogin.Text = busy ? "로그인 중..." : "로그인";

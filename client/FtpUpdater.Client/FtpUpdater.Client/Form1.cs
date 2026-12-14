@@ -6,8 +6,8 @@ using FtpUpdater.Client.UI;
 namespace FtpUpdater.Client
 {
     /// <summary>
-    /// 메인 화면.
-    /// 왼쪽: 폴더 트리 / 오른쪽 위: 선택한 폴더의 파일 목록 / 오른쪽 아래: 업로드 대기열
+    /// 메인 화면 (VS Code 같은 배치).
+    /// 맨 왼쪽: 아이콘 줄 / 왼쪽: 폴더 탐색기 / 가운데: 파일 목록 / 아래: 업로드 대기열 / 맨 아래: 상태바
     /// </summary>
     public partial class Form1 : Form
     {
@@ -21,9 +21,10 @@ namespace FtpUpdater.Client
         private readonly IFileListService _service = new MockFileListService();
 
         private readonly ApiClient _api;
+        private readonly ContextMenuStrip _accountMenu = new();
 
-        /// <summary>로그아웃 버튼으로 닫았는지 (Program.cs가 보고 로그인 창을 다시 띄웁니다)</summary>
-        public bool LogoutRequested { get; private set; }
+        // 맨 왼쪽 아이콘 줄의 아이콘 (켜짐=흰색 / 꺼짐=회색)
+        private readonly Dictionary<(string Glyph, bool Active), Bitmap> _activityIcons = new();
 
         private FolderItem? _currentFolder;      // 지금 보고 있는 폴더
         private string _currentFolderPath = "";  // 지금 보고 있는 폴더 경로 (예: /images/product)
@@ -31,87 +32,84 @@ namespace FtpUpdater.Client
         private bool _hasMore;                   // 더 불러올 파일이 남았는지
         private bool _isLoading;                 // 지금 불러오는 중인지 (중복 요청 방지)
 
+        /// <summary>로그아웃으로 닫았는지 (Program.cs가 보고 로그인 창을 다시 띄웁니다)</summary>
+        public bool LogoutRequested { get; private set; }
+
         public Form1(ApiClient api)
         {
             _api = api;
             InitializeComponent();
-            AddUserInfoToToolbar();
             ApplyTheme();
-        }
-
-        // 툴바 오른쪽에 "홍길동 님  [로그아웃]" 표시
-        private void AddUserInfoToToolbar()
-        {
-            var btnLogout = new ToolStripButton("로그아웃") { Alignment = ToolStripItemAlignment.Right };
-            btnLogout.Click += (_, _) =>
-            {
-                LogoutRequested = true;
-                Close();
-            };
-
-            var lblUser = new ToolStripLabel($"{_api.CurrentUser?.DisplayName} 님")
-            {
-                Alignment = ToolStripItemAlignment.Right,
-                ForeColor = Theme.TextSecondary,
-            };
-
-            // 오른쪽 정렬은 먼저 넣은 것이 가장 오른쪽에 옵니다.
-            toolStrip.Items.Add(btnLogout);
-            toolStrip.Items.Add(lblUser);
+            BuildAccountMenu();
         }
 
         // ───────────────────────── 디자인 적용 ─────────────────────────
 
         private void ApplyTheme()
         {
-            BackColor = Theme.Background;
-            int gap = LogicalToDeviceUnits(10);
+            BackColor = Theme.EditorBackground;
+            ForeColor = Theme.TextPrimary;
+            Theme.UseDarkTitleBar(this);
             int iconSize = LogicalToDeviceUnits(16);
 
-            // 위쪽 툴바: 아이콘 + 글자, "파일 업로드"는 파란색 주요 버튼
-            toolStrip.ImageScalingSize = new Size(iconSize, iconSize);
-            SetToolButton(btnUpload, Theme.GlyphUpload, primary: true);
-            SetToolButton(btnNewFolder, Theme.GlyphNewFolder, primary: false);
-            SetToolButton(btnRefresh, Theme.GlyphRefresh, primary: false);
-            Theme.StyleToolStrip(toolStrip);
-            Theme.StyleStatusStrip(statusStrip);
-
-            // 화면 영역 사이 간격과 흰색 카드 모양
-            foreach (var split in new[] { splitMain, splitRight })
+            // 1) 맨 왼쪽 아이콘 줄
+            Theme.StyleToolStrip(activityBar, Theme.ActivityBarBackground);
+            foreach (ToolStripItem item in activityBar.Items)
             {
-                split.BackColor = Theme.Background;
-                split.SplitterWidth = gap;
-                split.TabStop = false;
+                item.Tag = "activity";
             }
-            splitMain.Panel1.Padding = new Padding(gap, gap, 1, gap);
-            splitMain.Panel2.Padding = new Padding(0, gap, gap, gap);
-            splitRight.Panel1.Padding = new Padding(1);
-            splitRight.Panel2.Padding = new Padding(1);
-            Theme.MakeCard(splitMain.Panel1);
-            Theme.MakeCard(splitRight.Panel1);
-            Theme.MakeCard(splitRight.Panel2);
+            UpdateActivityBar();
 
-            // 폴더 트리 + 제목 줄 + 폴더 아이콘
-            var lblFolders = new Label { Text = "폴더", Dock = DockStyle.Top };
-            splitMain.Panel1.Controls.Add(lblFolders);
-            Theme.StyleHeader(lblFolders);
+            // 2) 왼쪽 탐색기
+            Theme.StyleToolStrip(sidebarBar, Theme.SideBarBackground);
+            sidebarBar.ImageScalingSize = new Size(iconSize, iconSize);
+            lblExplorerTitle.Font = new Font(Font.FontFamily, 8.5f, FontStyle.Bold);
+            lblExplorerTitle.ForeColor = Theme.TextSecondary;
+            btnNewFolder.Image = Theme.CreateIcon(Theme.GlyphNewFolder, Theme.TextPrimary, iconSize);
+            btnRefresh.Image = Theme.CreateIcon(Theme.GlyphRefresh, Theme.TextPrimary, iconSize);
+            splitMain.Panel1.BackColor = Theme.SideBarBackground;
+
             Theme.StyleTree(treeFolders);
-            var folderIconSize = LogicalToDeviceUnits(18);
             var folderImages = new ImageList
             {
                 ColorDepth = ColorDepth.Depth32Bit,
-                ImageSize = new Size(folderIconSize, folderIconSize),
+                ImageSize = new Size(iconSize, iconSize),
             };
-            folderImages.Images.Add(Theme.CreateFolderIcon(folderIconSize));
+            folderImages.Images.Add(Theme.CreateFolderIcon(iconSize));
             treeFolders.ImageList = folderImages;
 
-            // 파일 목록과 업로드 대기열
-            Theme.StyleHeader(lblCurrentFolder);
-            Theme.StyleHeader(lblQueue);
+            // 3) 가운데: 탭 + 경로 + 파일 목록
+            Theme.StyleToolStrip(tabBar, Theme.TabBarBackground);
+            tabBar.ImageScalingSize = new Size(iconSize, iconSize);
+            tabCurrentFolder.Image = Theme.CreateFolderIcon(iconSize);
+            btnUpload.Image = Theme.CreateIcon(Theme.GlyphUpload, Theme.TextBright, iconSize);
+            lblCurrentFolder.BackColor = Theme.EditorBackground;
+            lblCurrentFolder.ForeColor = Theme.TextSecondary;
+            splitRight.Panel1.BackColor = Theme.EditorBackground;
             Theme.StyleGrid(gridFiles);
+
+            // 4) 아래 패널: 업로드 대기열
+            Theme.StyleToolStrip(panelBar, Theme.EditorBackground);
+            panelBar.ImageScalingSize = new Size(iconSize, iconSize);
+            btnClosePanel.Image = Theme.CreateIcon(Theme.GlyphClose, Theme.TextPrimary, iconSize);
+            panelBar.Paint += (_, e) =>
+            {
+                using var pen = new Pen(Theme.Border); // 패널 위쪽 경계선
+                e.Graphics.DrawLine(pen, 0, 0, panelBar.Width, 0);
+            };
+            splitRight.Panel2.BackColor = Theme.EditorBackground;
             Theme.StyleGrid(gridQueue);
 
-            // 비어 있을 때 안내 문구, 진행률 막대, 상태 색깔
+            // 5) 영역 사이 경계 (드래그해서 크기 조절 가능)
+            splitMain.BackColor = Theme.Border;
+            splitRight.BackColor = Theme.EditorBackground;
+
+            // 6) 맨 아래 파란 상태바
+            Theme.StyleStatusStrip(statusStrip);
+            lblStatusUser.Text = $"{_api.CurrentUser?.DisplayName} ({_api.CurrentUser?.Username})";
+            lblStatusServer.Text = $"서버 {new Uri(_api.BaseUrl).Authority}";
+
+            // 7) 목록이 비었을 때 안내 문구, 진행률 막대, 상태 색깔
             gridFiles.Paint += gridFiles_Paint;
             gridQueue.Paint += gridQueue_Paint;
             gridQueue.CellPainting += gridQueue_CellPainting;
@@ -123,13 +121,62 @@ namespace FtpUpdater.Client
             gridQueue.DragDrop += gridFiles_DragDrop;
         }
 
-        private void SetToolButton(ToolStripButton button, string glyph, bool primary)
+        /// <summary>왼쪽 아이콘 줄: 열려 있는 영역의 아이콘은 흰색 + 왼쪽 막대로 표시</summary>
+        private void UpdateActivityBar()
         {
-            int size = LogicalToDeviceUnits(16);
-            button.Image = Theme.CreateIcon(glyph, primary ? Color.White : Theme.TextPrimary, size);
-            button.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText;
-            button.TextImageRelation = TextImageRelation.ImageBeforeText;
-            if (primary) button.Tag = "primary";
+            btnActivityExplorer.Checked = !splitMain.Panel1Collapsed;
+            btnActivityQueue.Checked = !splitRight.Panel2Collapsed;
+
+            btnActivityExplorer.Image = ActivityIcon(Theme.GlyphExplorer, btnActivityExplorer.Checked);
+            btnActivityQueue.Image = ActivityIcon(Theme.GlyphUpload, btnActivityQueue.Checked);
+            btnActivityAccount.Image = ActivityIcon(Theme.GlyphAccount, false);
+        }
+
+        private Bitmap ActivityIcon(string glyph, bool active)
+        {
+            if (!_activityIcons.TryGetValue((glyph, active), out var icon))
+            {
+                icon = Theme.CreateIcon(glyph, active ? Theme.TextBright : Theme.TextSecondary, LogicalToDeviceUnits(24));
+                _activityIcons[(glyph, active)] = icon;
+            }
+            return icon;
+        }
+
+        private void BuildAccountMenu()
+        {
+            Theme.StyleMenu(_accountMenu);
+            _accountMenu.Items.Add(new ToolStripMenuItem($"{_api.CurrentUser?.DisplayName} ({_api.CurrentUser?.Username})")
+            {
+                Enabled = false,
+            });
+            _accountMenu.Items.Add(new ToolStripSeparator());
+            _accountMenu.Items.Add("로그아웃", null, (_, _) =>
+            {
+                LogoutRequested = true;
+                Close();
+            });
+        }
+
+        // ───────────────────────── 맨 왼쪽 아이콘 줄 ─────────────────────────
+
+        private void btnActivityExplorer_Click(object? sender, EventArgs e)
+        {
+            splitMain.Panel1Collapsed = !splitMain.Panel1Collapsed;
+            UpdateActivityBar();
+        }
+
+        // 아이콘 줄의 대기열 버튼, 패널의 X 버튼 둘 다 여기로 옵니다.
+        private void btnActivityQueue_Click(object? sender, EventArgs e)
+        {
+            splitRight.Panel2Collapsed = !splitRight.Panel2Collapsed;
+            UpdateActivityBar();
+        }
+
+        private void btnActivityAccount_Click(object? sender, EventArgs e)
+        {
+            // 계정 버튼 오른쪽에 메뉴를 띄웁니다.
+            var bounds = btnActivityAccount.Bounds;
+            _accountMenu.Show(activityBar, new Point(bounds.Right, bounds.Bottom - _accountMenu.Height));
         }
 
         // ───────────────────────── 화면이 처음 열릴 때 ─────────────────────────
@@ -152,7 +199,7 @@ namespace FtpUpdater.Client
                 treeFolders.Nodes.Add(CreateFolderNode(folder));
             }
 
-            SetStatus($"폴더 {folders.Count}개를 불러왔습니다.");
+            SetStatus($"폴더 {folders.Count}개");
         }
 
         private static TreeNode CreateFolderNode(FolderItem folder)
@@ -185,29 +232,32 @@ namespace FtpUpdater.Client
             }
         }
 
-        // 폴더를 클릭했을 때: 오른쪽에 그 폴더의 파일 목록을 보여줍니다.
+        // 폴더를 클릭했을 때: 가운데에 그 폴더의 파일 목록을 보여줍니다.
         private async void treeFolders_AfterSelect(object? sender, TreeViewEventArgs e)
         {
             if (e.Node?.Tag is not FolderItem folder) return;
 
+            var names = GetFolderNames(e.Node);
             _currentFolder = folder;
-            _currentFolderPath = GetFolderPath(e.Node);
+            _currentFolderPath = "/" + string.Join("/", names);
             _lastFileId = null;
             _hasMore = true;
             gridFiles.Rows.Clear();
-            lblCurrentFolder.Text = _currentFolderPath;
+
+            tabCurrentFolder.Text = folder.Name;                     // 탭 이름
+            lblCurrentFolder.Text = string.Join("  ›  ", names);     // 경로 (images › product)
 
             await LoadNextPageAsync();
         }
 
-        private static string GetFolderPath(TreeNode node)
+        private static List<string> GetFolderNames(TreeNode node)
         {
             var names = new List<string>();
             for (var n = node; n is not null; n = n.Parent)
             {
                 if (n.Tag is FolderItem f) names.Insert(0, f.Name);
             }
-            return "/" + string.Join("/", names);
+            return names;
         }
 
         // ───────────────────────── 파일 목록 (페이징) ─────────────────────────
@@ -239,8 +289,8 @@ namespace FtpUpdater.Client
                 if (files.Count > 0) _lastFileId = files[^1].Id;
                 _hasMore = files.Count == PageSize;
 
-                SetStatus($"{gridFiles.RowCount:N0} / {folder.FileCount:N0}건 표시"
-                          + (_hasMore ? "  ·  아래로 스크롤하면 더 불러옵니다" : ""));
+                SetStatus($"{gridFiles.RowCount:N0} / {folder.FileCount:N0}건"
+                          + (_hasMore ? "  ·  스크롤하면 더 불러옵니다" : ""));
             }
             finally
             {
@@ -266,7 +316,7 @@ namespace FtpUpdater.Client
         {
             if (gridFiles.RowCount > 0) return;
 
-            string message = _currentFolder is null ? "왼쪽에서 폴더를 선택하세요."
+            string message = _currentFolder is null ? "왼쪽 탐색기에서 폴더를 선택하세요."
                            : _isLoading ? "불러오는 중..."
                            : "이 폴더는 비어 있습니다.";
             Theme.DrawEmptyMessage(e.Graphics, gridFiles, message);
@@ -317,14 +367,22 @@ namespace FtpUpdater.Client
                 gridQueue.Rows[rowIndex].Tag = path; // 실제 업로드할 때 쓸 내 PC 경로
                 count++;
             }
-            lblQueue.Text = $"업로드 대기열  ({gridQueue.RowCount}개)";
-            SetStatus($"{count}개 파일을 대기열에 추가했습니다. (실제 업로드는 다음 단계에서 연결합니다)");
+
+            // 대기열 패널이 닫혀 있으면 열어줍니다.
+            if (splitRight.Panel2Collapsed)
+            {
+                splitRight.Panel2Collapsed = false;
+                UpdateActivityBar();
+            }
+
+            lblQueueTab.Text = $"업로드 대기열 ({gridQueue.RowCount})";
+            SetStatus($"{count}개 파일을 대기열에 추가했습니다 (실제 업로드는 다음 단계에서 연결)");
         }
 
         private bool EnsureFolderSelected()
         {
             if (_currentFolder is not null) return true;
-            MessageBox.Show(this, "업로드할 폴더를 왼쪽에서 먼저 선택하세요.", "알림",
+            MessageBox.Show(this, "업로드할 폴더를 왼쪽 탐색기에서 먼저 선택하세요.", "알림",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return false;
         }
@@ -349,7 +407,7 @@ namespace FtpUpdater.Client
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
             int pad = LogicalToDeviceUnits(10);
-            int barHeight = LogicalToDeviceUnits(6);
+            int barHeight = LogicalToDeviceUnits(4);
             int textWidth = LogicalToDeviceUnits(44);
             var cell = e.CellBounds;
 
@@ -360,7 +418,7 @@ namespace FtpUpdater.Client
                 barHeight);
 
             using (var trackPath = Theme.RoundedRect(track, barHeight / 2f))
-            using (var trackBrush = new SolidBrush(Theme.Border))
+            using (var trackBrush = new SolidBrush(Theme.ProgressTrack))
             {
                 g.FillPath(trackBrush, trackPath);
             }
@@ -400,7 +458,7 @@ namespace FtpUpdater.Client
 
         private void btnNewFolder_Click(object? sender, EventArgs e)
         {
-            MessageBox.Show(this, "새 폴더 만들기는 API를 만든 뒤에 연결합니다.", "준비 중",
+            MessageBox.Show(this, "새 폴더 만들기는 폴더 API를 만든 뒤에 연결합니다.", "준비 중",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
@@ -409,7 +467,8 @@ namespace FtpUpdater.Client
             _currentFolder = null;
             _currentFolderPath = "";
             gridFiles.Rows.Clear();
-            lblCurrentFolder.Text = "파일 목록";
+            tabCurrentFolder.Text = "파일 목록";
+            lblCurrentFolder.Text = "";
             await LoadRootFoldersAsync();
         }
 
