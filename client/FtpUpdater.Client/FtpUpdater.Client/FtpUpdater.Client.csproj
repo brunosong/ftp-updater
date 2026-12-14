@@ -1,0 +1,13 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- 프로그램 전체 기본 글꼴: 맑은 고딕 (한글이 깔끔하게 보입니다) -->
+    <ApplicationDefaultFont>Malgun Gothic, 9.75pt</ApplicationDefaultFont>
+  </PropertyGroup>
+
+</Project>

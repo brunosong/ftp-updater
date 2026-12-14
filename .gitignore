@@ -1,0 +1,20 @@
+# ── Visual Studio / .NET (client) ──
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.rsuser
+TestResults/
+*.log
+
+# ── IDE ──
+.idea/
+.vscode/
+
+# ── OS ──
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# API(Java) 쪽은 api/.gitignore 에 따로 있습니다.
