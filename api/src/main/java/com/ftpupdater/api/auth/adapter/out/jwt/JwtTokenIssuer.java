@@ -1,31 +1,33 @@
-package com.ftpupdater.api.auth;
+package com.ftpupdater.api.auth.adapter.out.jwt;
 
-import com.ftpupdater.api.config.JwtProperties;
-import com.ftpupdater.api.user.AppUser;
+import com.ftpupdater.api.auth.application.port.out.TokenIssuer;
+import com.ftpupdater.api.auth.config.JwtProperties;
+import com.ftpupdater.api.user.AuthenticatedUser;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 
 /**
- * 로그인에 성공한 사용자에게 줄 토큰(JWT)을 만듭니다.
+ * [출력 어댑터] 출력 포트(TokenIssuer)를 JWT로 구현합니다.
  */
-@Service
-public class JwtTokenService {
+@Component
+class JwtTokenIssuer implements TokenIssuer {
 
     private final JwtEncoder encoder;
     private final JwtProperties properties;
 
-    public JwtTokenService(JwtEncoder encoder, JwtProperties properties) {
+    JwtTokenIssuer(JwtEncoder encoder, JwtProperties properties) {
         this.encoder = encoder;
         this.properties = properties;
     }
 
-    public IssuedToken issue(AppUser user) {
+    @Override
+    public IssuedToken issue(AuthenticatedUser user) {
         Instant now = Instant.now();
         Instant expiresAt = now.plus(properties.expiration());
 
@@ -33,16 +35,13 @@ public class JwtTokenService {
                 .issuer(properties.issuer())
                 .issuedAt(now)
                 .expiresAt(expiresAt)
-                .subject(user.getUsername())
-                .claim("uid", user.getId())
-                .claim("name", user.getDisplayName())
+                .subject(user.username())
+                .claim("uid", user.id())
+                .claim("name", user.displayName())
                 .build();
 
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         String token = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
         return new IssuedToken(token, expiresAt);
-    }
-
-    public record IssuedToken(String value, Instant expiresAt) {
     }
 }

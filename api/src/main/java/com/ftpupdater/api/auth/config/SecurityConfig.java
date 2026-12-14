@@ -1,7 +1,6 @@
-package com.ftpupdater.api.config;
+package com.ftpupdater.api.auth.config;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -9,8 +8,6 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -29,11 +26,10 @@ import java.util.Base64;
  * - 서버는 로그인 상태를 기억하지 않고(세션 없음), 매 요청마다 토큰(JWT)으로 확인합니다.
  */
 @Configuration
-@EnableConfigurationProperties(JwtProperties.class)
-public class SecurityConfig {
+class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
             .csrf(AbstractHttpConfigurer::disable) // 브라우저 쿠키를 쓰지 않는 API라서 끕니다
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -46,12 +42,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
-    }
-
-    @Bean
-    public SecretKey jwtSecretKey(JwtProperties properties) {
+    SecretKey jwtSecretKey(JwtProperties properties) {
         byte[] bytes = Base64.getDecoder().decode(properties.secret());
         if (bytes.length < 32) {
             throw new IllegalStateException("app.jwt.secret 은 Base64로 32바이트 이상이어야 합니다.");
@@ -61,13 +52,13 @@ public class SecurityConfig {
 
     /** 토큰을 만드는 도구 */
     @Bean
-    public JwtEncoder jwtEncoder(SecretKey jwtSecretKey) {
+    JwtEncoder jwtEncoder(SecretKey jwtSecretKey) {
         return new NimbusJwtEncoder(new ImmutableSecret<>(jwtSecretKey));
     }
 
     /** 요청에 붙어 온 토큰을 검사하는 도구 (서명, 만료 시간, 발급자 확인) */
     @Bean
-    public JwtDecoder jwtDecoder(SecretKey jwtSecretKey, JwtProperties properties) {
+    JwtDecoder jwtDecoder(SecretKey jwtSecretKey, JwtProperties properties) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtSecretKey)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();

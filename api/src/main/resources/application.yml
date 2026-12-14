@@ -41,3 +41,41 @@ app:
     username: admin
     password: ${INIT_ADMIN_PASSWORD}   # 비밀값
     display-name: 관리자
+
+# ── 로그 ──
+# 콘솔에도 나오고, api/logs/ftpupdater-api.log 파일에도 저장됩니다. (하루/10MB마다 새 파일, 14일 보관)
+logging:
+  file:
+    name: logs/ftpupdater-api.log
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 14
+  pattern:
+    # 시간 레벨 [요청ID] 로거 : 메시지   (요청ID로 같은 요청의 로그를 묶어 볼 수 있습니다)
+    console: "%clr(%d{HH:mm:ss.SSS}){faint} %clr(%5p) %clr([%X{requestId:-}]){magenta} %clr(%-40.40logger{39}){cyan} : %m%n%wEx"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%X{requestId:-}] %-40.40logger{39} : %m%n%wEx"
+  level:
+    root: INFO
+    com.ftpupdater: INFO
+    http: INFO   # 요청 로그 (RequestLoggingFilter)
+
+---
+# ─────────────────────────────────────────────────────────────
+# local 프로필 (내 PC에서 개발할 때만) : 로그를 더 자세히
+# ─────────────────────────────────────────────────────────────
+spring:
+  config:
+    activate:
+      on-profile: local
+  jpa:
+    properties:
+      hibernate:
+        format_sql: true   # SQL을 보기 좋게 줄바꿈
+
+logging:
+  level:
+    com.ftpupdater: DEBUG
+    org.hibernate.SQL: DEBUG                    # 실행되는 SQL
+    org.springframework.modulith: DEBUG         # 모듈 구조 정보
+    org.springframework.security.web.FilterChainProxy: DEBUG  # 요청이 보안 검사를 통과했는지

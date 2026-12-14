@@ -1,0 +1,63 @@
+package com.ftpupdater.api.user.adapter.out.persistence;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import java.time.Instant;
+
+/**
+ * DB 테이블(app_user)과 1:1로 맞춘 클래스.
+ * 도메인(User)과 분리해 두면, DB 구조가 바뀌어도 도메인 코드는 그대로 둘 수 있습니다.
+ */
+@Entity
+@Table(name = "app_user")
+class UserJpaEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true, length = 50)
+    private String username;
+
+    @Column(nullable = false, length = 100)
+    private String passwordHash;
+
+    @Column(nullable = false, length = 50)
+    private String displayName;
+
+    @Column(nullable = false)
+    private boolean enabled;
+
+    @Column(nullable = false)
+    private Instant createdAt;
+
+    private Instant lastLoginAt;
+
+    protected UserJpaEntity() {
+        // JPA용 기본 생성자
+    }
+
+    UserJpaEntity(Long id, String username, String passwordHash, String displayName,
+                  boolean enabled, Instant createdAt, Instant lastLoginAt) {
+        this.id = id;
+        this.username = username;
+        this.passwordHash = passwordHash;
+        this.displayName = displayName;
+        this.enabled = enabled;
+        this.createdAt = createdAt;
+        this.lastLoginAt = lastLoginAt;
+    }
+
+    Long getId() { return id; }
+    String getUsername() { return username; }
+    String getPasswordHash() { return passwordHash; }
+    String getDisplayName() { return displayName; }
+    boolean isEnabled() { return enabled; }
+    Instant getCreatedAt() { return createdAt; }
+    Instant getLastLoginAt() { return lastLoginAt; }
+}

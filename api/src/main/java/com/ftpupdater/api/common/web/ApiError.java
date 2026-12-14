@@ -1,4 +1,4 @@
-package com.ftpupdater.api.common;
+package com.ftpupdater.api.common.web;
 
 /**
  * 오류 응답의 모양. 클라이언트는 message 를 그대로 화면에 보여주면 됩니다.

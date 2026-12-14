@@ -1,0 +1,22 @@
+# 테스트 전용 설정 (Git에 올라갑니다. 진짜 비밀값이 아니라 테스트용 가짜 값입니다)
+# - 메모리 DB를 써서 개발용 DB(api/data)를 건드리지 않습니다.
+# - application-local.yaml 이 없어도 테스트가 돌아갑니다.
+
+spring:
+  datasource:
+    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+app:
+  jwt:
+    secret: dGVzdC1vbmx5LXNlY3JldC1rZXktZm9yLXVuaXQtdGVzdHMtMTIzNDU2Nzg5MA==
+  init-admin:
+    password: test-password
+
+logging:
+  file:
+    name: build/test-logs/ftpupdater-api-test.log
