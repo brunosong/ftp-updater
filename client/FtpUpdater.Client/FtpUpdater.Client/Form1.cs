@@ -19,7 +19,9 @@ namespace FtpUpdater.Client
     /// 참고: 아이콘 버튼(btnExplorer 등)은 Button 이 아니라 클릭할 수 있는 Label 입니다.
     ///   (어두운 모드에서 Button 은 테두리가 생겨서 Label 로 만들었습니다. Click 이벤트는 똑같이 씁니다)
     ///   아이콘은 그림 파일이 아니라 Windows 기본 아이콘 글꼴(Segoe MDL2 Assets)의 글자입니다.
-    ///   U+ED25 폴더, U+E898 업로드, U+E81C 기록(시계), U+E77B 사람, U+E8F4 새 폴더, U+E72C 새로고침, U+E711 닫기(X)
+    ///   U+ED25 폴더, U+E898 업로드, U+E81C 기록(시계), U+E77B 사람, U+E8F4 새 폴더, U+E72C 새로고침, U+E895 동기화, U+E711 닫기(X)
+    ///
+    /// 폴더·파일 목록은 서버 DB에서 가져옵니다. (저장소에 직접 가지 않음)
     /// </summary>
     public partial class Form1 : Form
     {
@@ -35,13 +37,10 @@ namespace FtpUpdater.Client
 
         private readonly ApiClient _api;
 
-        // 지금은 가짜 데이터를 씁니다. 폴더/파일 API가 생기면 _api 로 바꿉니다.
-        private readonly FakeFileData _fileData = new FakeFileData();
-
         // 지금 보고 있는 폴더와 페이지 상태
         private FolderItem? _currentFolder;
         private string _currentFolderPath = "";
-        private long? _lastFileId;     // 마지막으로 불러온 파일 번호 (다음 페이지는 이 다음부터)
+        private string? _lastFileName; // 마지막으로 불러온 파일 이름 (다음 페이지는 이 다음부터)
         private bool _hasMoreFiles;    // 더 불러올 파일이 남았는지
         private bool _isLoadingFiles;  // 지금 불러오는 중인지 (같은 요청을 두 번 보내지 않게)
 
@@ -125,13 +124,27 @@ namespace FtpUpdater.Client
             lblStatus.Text = "폴더 목록을 불러오는 중...";
             treeFolders.Nodes.Clear();
 
-            List<FolderItem> folders = await _fileData.GetChildFoldersAsync(null);
+            List<FolderItem> folders;
+            try
+            {
+                folders = await _api.GetChildFoldersAsync("/");
+            }
+            catch (ApiException ex)
+            {
+                lblStatus.Text = "폴더 목록을 불러오지 못했습니다: " + ex.Message;
+                return;
+            }
+
             foreach (FolderItem folder in folders)
             {
                 treeFolders.Nodes.Add(CreateFolderNode(folder));
             }
 
             lblStatus.Text = "폴더 " + folders.Count + "개";
+            if (folders.Count == 0)
+            {
+                lblStatus.Text = "폴더가 없습니다. 탐색기 위의 동기화 버튼으로 저장소의 파일 목록을 가져오세요.";
+            }
         }
 
         /// <summary>
@@ -168,7 +181,16 @@ namespace FtpUpdater.Client
             }
 
             FolderItem folder = (FolderItem)node.Tag!;
-            List<FolderItem> children = await _fileData.GetChildFoldersAsync(folder.Id);
+            List<FolderItem> children;
+            try
+            {
+                children = await _api.GetChildFoldersAsync(folder.Path);
+            }
+            catch (ApiException ex)
+            {
+                lblStatus.Text = "하위 폴더를 불러오지 못했습니다: " + ex.Message;
+                return;
+            }
 
             node.Nodes.Clear(); // 임시 노드 지우기
             foreach (FolderItem child in children)
@@ -186,8 +208,8 @@ namespace FtpUpdater.Client
             }
 
             _currentFolder = (FolderItem)e.Node.Tag;
-            _currentFolderPath = GetFolderPath(e.Node);
-            _lastFileId = null;
+            _currentFolderPath = _currentFolder.Path;
+            _lastFileName = null;
             _hasMoreFiles = true;
             gridFiles.Rows.Clear();
 
@@ -195,22 +217,6 @@ namespace FtpUpdater.Client
             lblCurrentFolder.Text = GetFolderPathText(e.Node);
 
             await LoadNextFilesAsync();
-        }
-
-        /// <summary>
-        /// 서버에 보낼 폴더 경로 "/images/product" 를 만듭니다.
-        /// (노드 글자에는 "(800)" 같은 파일 수가 붙어 있어서, 노드에 붙여둔 폴더 이름을 씁니다)
-        /// </summary>
-        private string GetFolderPath(TreeNode node)
-        {
-            string path = "/" + ((FolderItem)node.Tag!).Name;
-            TreeNode? parent = node.Parent;
-            while (parent != null)
-            {
-                path = "/" + ((FolderItem)parent.Tag!).Name + path;
-                parent = parent.Parent;
-            }
-            return path;
         }
 
         /// <summary>"images  ›  product" 처럼 화면에 보여줄 경로 글자를 만듭니다.</summary>
@@ -243,7 +249,17 @@ namespace FtpUpdater.Client
             FolderItem folder = _currentFolder;
             lblStatus.Text = "파일 목록을 불러오는 중...";
 
-            List<FileItem> files = await _fileData.GetFilesAsync(folder.Id, _lastFileId, PageSize);
+            List<FileItem> files;
+            try
+            {
+                files = await _api.GetFilesAsync(folder.Path, _lastFileName, PageSize);
+            }
+            catch (ApiException ex)
+            {
+                lblStatus.Text = "파일 목록을 불러오지 못했습니다: " + ex.Message;
+                _isLoadingFiles = false;
+                return;
+            }
 
             // 불러오는 사이에 사용자가 다른 폴더를 눌렀으면, 이 결과는 버립니다.
             if (_currentFolder != folder)
@@ -254,15 +270,16 @@ namespace FtpUpdater.Client
 
             foreach (FileItem file in files)
             {
-                string size = DisplayText.FileSize(file.Size);
-                string type = Path.GetExtension(file.Name).TrimStart('.').ToUpper();
-                string updatedAt = file.UpdatedAt.ToString("yyyy-MM-dd HH:mm");
-                gridFiles.Rows.Add(file.Name, size, type, updatedAt);
+                string size = DisplayText.FileSize(file.FileSize);
+                string type = Path.GetExtension(file.FileName).TrimStart('.').ToUpper();
+                string modifiedAt = DisplayText.DateTime(file.ModifiedAt);
+                string uploadedBy = file.UploadedBy ?? "기록 없음"; // 이 프로그램을 거치지 않고 생기거나 바뀐 파일
+                gridFiles.Rows.Add(file.FileName, size, type, modifiedAt, uploadedBy);
             }
 
             if (files.Count > 0)
             {
-                _lastFileId = files[files.Count - 1].Id;
+                _lastFileName = files[files.Count - 1].FileName;
             }
             _hasMoreFiles = files.Count == PageSize; // 꽉 차게 왔으면 더 있을 수 있음
 
@@ -406,7 +423,26 @@ namespace FtpUpdater.Client
             }
 
             btnStartUpload.Enabled = true;
+
+            // 올라간 파일이 보이도록 지금 보고 있는 폴더의 파일 목록을 다시 불러옵니다.
+            if (successCount > 0)
+            {
+                await ReloadCurrentFolderFilesAsync();
+            }
             lblStatus.Text = "업로드 끝: 성공 " + successCount + "개, 실패 " + failCount + "개";
+        }
+
+        /// <summary>지금 보고 있는 폴더의 파일 목록을 처음부터 다시 불러옵니다.</summary>
+        private async Task ReloadCurrentFolderFilesAsync()
+        {
+            if (_currentFolder == null)
+            {
+                return;
+            }
+            _lastFileName = null;
+            _hasMoreFiles = true;
+            gridFiles.Rows.Clear();
+            await LoadNextFilesAsync();
         }
 
         /// <summary>
@@ -535,7 +571,53 @@ namespace FtpUpdater.Client
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
+        /// <summary>
+        /// 동기화 버튼: 서버가 저장소(SFTP) 전체를 훑어서 파일 목록을 맞춥니다.
+        /// 처음 쓸 때(기존 파일 가져오기)와, 파일질라 등으로 바뀐 파일을 찾을 때 씁니다.
+        /// </summary>
+        private async void btnSync_Click(object? sender, EventArgs e)
+        {
+            DialogResult answer = MessageBox.Show(this,
+                "저장소 전체를 훑어서 파일 목록을 맞춥니다.\n파일이 많으면 오래 걸릴 수 있습니다. 진행할까요?",
+                "저장소와 목록 맞추기", MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
+            if (answer != DialogResult.OK)
+            {
+                return;
+            }
+
+            btnSync.Enabled = false;
+            lblStatus.Text = "저장소와 목록을 맞추는 중... (끝날 때까지 기다려 주세요)";
+            try
+            {
+                SyncResult result = await _api.SyncStorageAsync();
+                MessageBox.Show(this, MakeSyncResultText(result), "동기화 완료",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (ApiException ex)
+            {
+                MessageBox.Show(this, ex.Message, "동기화 실패", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            btnSync.Enabled = true;
+
+            await ReloadEverythingAsync();
+        }
+
+        private static string MakeSyncResultText(SyncResult result)
+        {
+            return "폴더 " + result.FolderCount.ToString("N0") + "개, 파일 " + result.FileCount.ToString("N0") + "개를 확인했습니다.\n\n"
+                + "새로 찾은 파일: " + result.AddedCount.ToString("N0") + "개\n"
+                + "기록 없이 바뀐 파일: " + result.ChangedCount.ToString("N0") + "개\n"
+                + "저장소에서 사라진 파일: " + result.RemovedCount.ToString("N0") + "개\n\n"
+                + "걸린 시간: " + (result.ElapsedMillis / 1000.0).ToString("N1") + "초";
+        }
+
         private async void btnRefresh_Click(object? sender, EventArgs e)
+        {
+            await ReloadEverythingAsync();
+        }
+
+        /// <summary>파일 목록을 비우고 폴더 트리를 처음부터 다시 불러옵니다.</summary>
+        private async Task ReloadEverythingAsync()
         {
             _currentFolder = null;
             _currentFolderPath = "";

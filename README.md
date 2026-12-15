@@ -136,7 +136,7 @@ flowchart LR
     Storage[("SFTP 서버<br/>(오브젝트 스토리지, 실제 파일)")]
     CDN["CDN"]
 
-    Client -- "로그인, 업로드 기록, 파일 내용<br/>(HTTP)" --> API
+    Client -- "로그인, 폴더·파일 목록, 업로드 기록, 파일 내용<br/>(HTTP)" --> API
     API --> DB
     API -- "SFTP (비밀번호는 서버만 가짐)" --> Storage
     Storage --> CDN
@@ -217,7 +217,31 @@ JWT는 `머리.내용.서명` 세 부분으로 된 문자열입니다. 내용 �
 
 ## 4. 동작 원리 ② 천만 건을 느리지 않게 보여주기
 
-천만 건을 한 번에 불러오면 서버, 네트워크, 프로그램이 모두 멈춥니다. 그래서 **두 단계로 나눠서 조금씩** 불러옵니다.
+천만 건을 한 번에 불러오면 서버, 네트워크, 프로그램이 모두 멈춥니다. 그래서 세 가지를 합니다.
+
+1. 목록은 저장소(SFTP)가 아니라 **서버 DB**에서 읽습니다.
+2. 폴더는 **펼칠 때** 불러옵니다.
+3. 파일은 **스크롤할 때 200개씩** 불러옵니다.
+
+### 목록은 저장소가 아니라 DB에서
+
+SFTP 로 폴더를 열면 그 폴더의 파일을 **한꺼번에 전부** 보내 줍니다. 5만 개 폴더를 열 때마다 5만 개를 받아야 하고, 이름 검색도 안 됩니다.
+그래서 저장소에 있는 파일 목록을 서버 DB(`stored_file`, `stored_folder` 테이블)에 두고, 화면은 DB에서 읽습니다.
+
+| 언제 | DB 목록이 바뀌는 방법 |
+|---|---|
+| 이 프로그램으로 업로드 | 업로드가 끝나는 순간 서버가 바로 반영 (**올린 사람**도 함께) |
+| 파일질라 등 다른 경로로 바뀜 | **동기화**: 서버가 저장소 전체를 한 번 훑어서 맞춤 (탐색기 위 ⟳ 동기화 버튼) |
+
+동기화는 저장소를 폴더 하나씩 읽으며 DB와 비교합니다.
+
+- DB에 없는 파일 → 추가 ("올린 사람: 기록 없음")
+- 크기나 수정 시각이 다른 파일 → **이 프로그램을 거치지 않고 바뀐 것**. 올린 사람 기록을 지우고 서버 로그에 경고를 남깁니다.
+- 저장소에서 사라진 파일·폴더 → 목록에서 뺌
+- 숨김 파일, 업로드 중인 임시 파일, 시놀로지 NAS 시스템 폴더(`@eaDir`, `#recycle`)는 건너뜀
+
+업로드할 때 저장소에 적힌 수정 시각을 그대로 DB에 저장해 두기 때문에, 이 프로그램으로 올린 파일은 동기화해도 "바뀜"으로 오해하지 않습니다.
+처음 쓸 때 동기화를 한 번 하면 기존 파일이 모두 목록에 들어옵니다. (시험: NAS 폴더 128개, 파일 384개 → 약 4초)
 
 ### 단계 1: 폴더는 펼칠 때 불러오기
 
@@ -237,20 +261,17 @@ JWT는 `머리.내용.서명` 세 부분으로 된 문자열입니다. 내용 �
 
 폴더를 누르면 파일 200개만 불러오고, 목록 바닥 근처까지 스크롤하면 다음 200개를 이어서 불러옵니다.
 
-이때 "몇 번째 페이지"가 아니라 **"마지막으로 본 파일 번호 다음부터"**를 요청합니다.
+이때 "몇 번째 페이지"가 아니라 **"마지막으로 본 파일 이름 다음부터"**를 요청합니다. (`GET /api/files?folderPath=/images&afterName=banner_0200.jpg`)
 
 ```sql
 -- ✗ 페이지 번호 방식: 뒤로 갈수록 느려짐 (앞의 49,800건을 다 세고 버림)
-SELECT * FROM cdn_file WHERE folder_id = 4 ORDER BY id LIMIT 200 OFFSET 49800;
+SELECT * FROM stored_file WHERE folder_path = '/images' ORDER BY file_name LIMIT 200 OFFSET 49800;
 
 -- ✓ 키셋 방식: 몇 번째든 항상 빠름 (인덱스로 바로 그 위치를 찾음)
-SELECT * FROM cdn_file WHERE folder_id = 4 AND id > :마지막_파일_번호 ORDER BY id LIMIT 200;
+SELECT * FROM stored_file WHERE folder_path = '/images' AND file_name > :마지막_파일_이름 ORDER BY file_name LIMIT 200;
 ```
 
-`(folder_id, id)` 인덱스가 있으면, 첫 페이지든 2만 번째 페이지든 걸리는 시간이 거의 같습니다.
-
-> 지금은 폴더/파일 API를 만들기 전이라, 프로그램 안의 가짜 데이터(`FakeFileData.cs`)로 같은 방식을 흉내 내고 있습니다.
-> 스크린샷의 "미분류" 폴더(5만 건)가 `200 / 50,000건 · 스크롤하면 더 불러옵니다` 로 표시되는 것이 이 동작입니다.
+`(folder_path, file_name)` 은 겹칠 수 없는 값(UNIQUE)이라 인덱스가 있고, 첫 페이지든 2만 번째 페이지든 걸리는 시간이 거의 같습니다.
 
 ---
 
@@ -365,7 +386,7 @@ cp src/main/resources/application-local.yaml.example src/main/resources/applicat
 # 2) 서버 실행 (http://localhost:18090)
 ./gradlew bootRun
 
-# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 업로드 API, 39개)
+# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 업로드 API + 파일 목록·동기화, 48개)
 #   테스트가 가짜 SFTP 서버를 직접 띄워서 실제 전송까지 확인하므로 SFTP 서버가 없어도 됩니다.
 ./gradlew test
 ```
@@ -410,6 +431,9 @@ curl http://localhost:18090/api/auth/me -H "Authorization: Bearer <받은 토큰
 | PUT | `/api/uploads/{id}/content` | 파일 내용 보내기 (`application/octet-stream`) → SFTP 저장, 해시 확인 후 완료 (본인만) | ✓ |
 | POST | `/api/uploads/{id}/fail` | 내 PC 쪽 문제로 못 보낼 때 실패로 기록, 이유 포함 (본인만) | ✓ |
 | GET | `/api/uploads?username=&folderPath=&fileName=&from=&to=&beforeId=&size=` | 기록 검색 (최근 것부터, 최대 100건씩) | ✓ |
+| GET | `/api/folders?parentPath=/` | 하위 폴더 목록 (파일 수, 하위 폴더 여부 포함) | ✓ |
+| GET | `/api/files?folderPath=&afterName=&size=` | 파일 목록 (이름순, 최대 500건씩, 올린 사람 포함) | ✓ |
+| POST | `/api/files/sync` | 저장소(SFTP) 전체를 훑어 목록 맞추기 (한 번에 하나만) | ✓ |
 
 ---
 
@@ -430,21 +454,20 @@ ftp-updater/
 │     │  ├─ domain/                         User (순수 자바)
 │     │  ├─ application/                    유스케이스, 포트
 │     │  └─ adapter/                        DB 저장, BCrypt
-│     ├─ upload/                         📝 업로드 기록 모듈
-│     │  ├─ domain/                         UploadRecord (기록 규칙: 본인만, 한 번 끝나면 고정)
-│     │  ├─ application/                    UploadRecordService, port/in, port/out
-│     │  ├─ adapter/in/web/                 UploadController (HTTP)
+│     ├─ upload/                         📝 업로드 모듈 (기록, 저장, 파일 목록)
+│     │  ├─ domain/                         UploadRecord (기록 규칙), StoredFile (저장소의 파일 한 개)
+│     │  ├─ application/                    UploadRecordService, FileCatalogService (목록·동기화), 포트
+│     │  ├─ adapter/in/web/                 UploadController, FileController (HTTP)
 │     │  ├─ adapter/out/persistence/        DB 저장, 검색 쿼리
-│     │  └─ adapter/out/sftp/               SftpFileStorage (SFTP 로 파일 저장, 서버 지문 확인)
+│     │  └─ adapter/out/sftp/               SftpFileStorage (SFTP 저장·훑기, 서버 지문 확인)
 │     └─ common/                         🧰 공통 (오류 응답, 요청 로그)
 │
 ├─ client/FtpUpdater.Client/FtpUpdater.Client/   C# 데스크톱 프로그램
 │  ├─ Program.cs                         시작점: 로그인 창 → 메인 화면
 │  ├─ LoginForm.cs / .Designer.cs        로그인 창 (동작 / 모양)
-│  ├─ Form1.cs / .Designer.cs            메인 화면 (동작 / 모양): 업로드 대기열, 업로드 실행
+│  ├─ Form1.cs / .Designer.cs            메인 화면 (동작 / 모양): 폴더·파일 목록, 동기화, 업로드
 │  ├─ UploadHistoryForm.cs / .Designer.cs  업로드 기록 검색 창
 │  ├─ Services/ApiClient.cs              서버 호출은 전부 여기
-│  ├─ Services/FakeFileData.cs           가짜 폴더·파일 데이터 (API 완성 전까지)
 │  └─ Models/                            FolderItem, FileItem
 │
 ├─ docs/images/                          README 스크린샷
@@ -470,7 +493,7 @@ ftp-updater/
 - [x] **업로드 기록** (누가·언제·무엇을·어디에·어떻게, 덮어씀 판단, 파일 해시) — 이 프로그램의 핵심
 - [x] 기록 조회 화면 (사람별·폴더별·파일 이름·기간 검색, 자세히 보기)
 - [x] **실제 파일 전송** (API 서버 → SFTP, 해시 확인 후 완료, 임시 이름 → 교체)
-- [ ] 폴더/파일 목록 API (키셋 페이징) — 지금은 가짜 데이터
+- [x] **폴더/파일 목록** (서버 DB, 키셋 페이징, 올린 사람 표시, 저장소 동기화로 기록 없는 변경 찾기)
 - [ ] 파일 하나의 변경 이력 보기 (같은 파일의 이전 버전들)
 - [ ] 사용자 관리 (계정 추가·비활성화, 폴더별 권한)
 - [ ] 운영 DB 연결

@@ -46,12 +46,14 @@
             lblExplorer = new Label();
             btnNewFolder = new Label();
             btnRefresh = new Label();
+            btnSync = new Label();
             splitRight = new SplitContainer();
             gridFiles = new DataGridView();
             colFileName = new DataGridViewTextBoxColumn();
             colFileSize = new DataGridViewTextBoxColumn();
             colFileType = new DataGridViewTextBoxColumn();
             colUpdatedAt = new DataGridViewTextBoxColumn();
+            colUploadedBy = new DataGridViewTextBoxColumn();
             lblCurrentFolder = new Label();
             pnlTabBar = new Panel();
             btnUpload = new Button();
@@ -215,6 +217,7 @@
             pnlExplorerHeader.Controls.Add(lblExplorer);
             pnlExplorerHeader.Controls.Add(btnNewFolder);
             pnlExplorerHeader.Controls.Add(btnRefresh);
+            pnlExplorerHeader.Controls.Add(btnSync);
             pnlExplorerHeader.Dock = DockStyle.Top;
             pnlExplorerHeader.Location = new Point(0, 0);
             pnlExplorerHeader.Name = "pnlExplorerHeader";
@@ -265,6 +268,21 @@
             toolTip.SetToolTip(btnRefresh, "새로고침");
             btnRefresh.Click += btnRefresh_Click;
             //
+            // btnSync
+            //
+            btnSync.Dock = DockStyle.Right;
+            btnSync.BackColor = Color.FromArgb(37, 37, 38);
+            btnSync.Font = new Font("Segoe MDL2 Assets", 10F);
+            btnSync.Location = new Point(254, 0);
+            btnSync.Cursor = Cursors.Hand;
+            btnSync.Name = "btnSync";
+            btnSync.TextAlign = ContentAlignment.MiddleCenter;
+            btnSync.Size = new Size(32, 35);
+            btnSync.TabIndex = 3;
+            btnSync.Text = "\uE895";
+            toolTip.SetToolTip(btnSync, "저장소와 목록 맞추기 (동기화)");
+            btnSync.Click += btnSync_Click;
+            //
             // splitRight
             //
             splitRight.BackColor = Color.FromArgb(43, 43, 43);
@@ -311,7 +329,7 @@
             gridFiles.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle1;
             gridFiles.ColumnHeadersHeight = 28;
             gridFiles.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            gridFiles.Columns.AddRange(new DataGridViewColumn[] { colFileName, colFileSize, colFileType, colUpdatedAt });
+            gridFiles.Columns.AddRange(new DataGridViewColumn[] { colFileName, colFileSize, colFileType, colUpdatedAt, colUploadedBy });
             dataGridViewCellStyle2.Alignment = DataGridViewContentAlignment.MiddleLeft;
             dataGridViewCellStyle2.BackColor = Color.FromArgb(30, 30, 30);
             dataGridViewCellStyle2.ForeColor = Color.FromArgb(204, 204, 204);
@@ -364,6 +382,13 @@
             colUpdatedAt.Name = "colUpdatedAt";
             colUpdatedAt.ReadOnly = true;
             colUpdatedAt.Width = 150;
+            //
+            // colUploadedBy
+            //
+            colUploadedBy.HeaderText = "올린 사람";
+            colUploadedBy.Name = "colUploadedBy";
+            colUploadedBy.ReadOnly = true;
+            colUploadedBy.Width = 120;
             //
             // lblCurrentFolder
             //
@@ -659,12 +684,14 @@
         private Label lblExplorer;
         private Label btnNewFolder;
         private Label btnRefresh;
+        private Label btnSync;
         private SplitContainer splitRight;
         private DataGridView gridFiles;
         private DataGridViewTextBoxColumn colFileName;
         private DataGridViewTextBoxColumn colFileSize;
         private DataGridViewTextBoxColumn colFileType;
         private DataGridViewTextBoxColumn colUpdatedAt;
+        private DataGridViewTextBoxColumn colUploadedBy;
         private Label lblCurrentFolder;
         private Panel pnlTabBar;
         private Button btnUpload;

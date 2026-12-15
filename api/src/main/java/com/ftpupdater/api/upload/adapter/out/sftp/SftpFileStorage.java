@@ -2,6 +2,9 @@ package com.ftpupdater.api.upload.adapter.out.sftp;
 
 import com.ftpupdater.api.upload.application.port.out.FileStorageException;
 import com.ftpupdater.api.upload.application.port.out.FileStoragePort;
+import com.ftpupdater.api.upload.application.port.out.StorageFileInfo;
+import com.ftpupdater.api.upload.application.port.out.StorageFolderVisitor;
+import com.ftpupdater.api.upload.domain.FolderPaths;
 import org.apache.sshd.client.SshClient;
 import org.apache.sshd.client.session.ClientSession;
 import org.apache.sshd.common.config.keys.KeyUtils;
@@ -19,12 +22,18 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.SocketAddress;
 import java.security.PublicKey;
+import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
 import java.util.UUID;
 
 /**
  * [출력 어댑터] 파일 저장소 포트(FileStoragePort)를 SFTP로 구현합니다. (Apache MINA SSHD 라이브러리 사용)
  *
  * 업로드 한 건마다 SFTP 서버에 접속 → 로그인 → 저장 → 접속 끊기 를 합니다.
+ * 저장소 훑기(동기화)는 한 번 접속해서 모든 폴더를 다 읽고 끊습니다.
  *
  * 보안:
  *   - 접속할 서버가 진짜인지 "서버 지문"으로 확인합니다. (가짜 서버에 비밀번호와 파일을 보내지 않게)
@@ -52,7 +61,7 @@ class SftpFileStorage implements FileStoragePort, DisposableBean {
     }
 
     @Override
-    public void store(String folderPath, String fileName, InputStream content, Runnable checkBeforeReplace) {
+    public Instant store(String folderPath, String fileName, InputStream content, Runnable checkBeforeReplace) {
         checkConfigured();
 
         String directory = remoteDirectory(folderPath);
@@ -68,11 +77,69 @@ class SftpFileStorage implements FileStoragePort, DisposableBean {
             runCheck(sftp, tempPath, checkBeforeReplace);
             replace(sftp, tempPath, finalPath);
             log.info("SFTP 저장 완료: {}", finalPath);
+            return sftp.stat(finalPath).getModifyTime().toInstant();
 
         } catch (IOException e) {
             log.warn("SFTP 저장 실패: {} - {}", finalPath, e.getMessage());
             throw new FileStorageException("파일 저장소(SFTP)에 저장하지 못했습니다: " + e.getMessage(), e);
         }
+    }
+
+    // ───────── 저장소 훑기 (동기화) ─────────
+
+    /**
+     * 맨 위 폴더부터 시작해서, 폴더를 하나 읽을 때마다 하위 폴더를 "읽을 목록"에 넣습니다.
+     * 목록이 빌 때까지 반복하면 모든 폴더를 한 번씩 읽게 됩니다.
+     */
+    @Override
+    public void visitAllFolders(StorageFolderVisitor visitor) {
+        checkConfigured();
+
+        try (ClientSession session = openSession();
+             SftpClient sftp = SftpClientFactory.instance().createSftpClient(session)) {
+
+            Deque<String> foldersToRead = new ArrayDeque<>();
+            foldersToRead.add(FolderPaths.ROOT);
+            while (!foldersToRead.isEmpty()) {
+                String folderPath = foldersToRead.poll();
+                List<StorageFileInfo> files = readFolder(sftp, folderPath, foldersToRead);
+                visitor.visit(folderPath, files);
+            }
+
+        } catch (IOException e) {
+            log.warn("SFTP 훑기 실패: {}", e.getMessage());
+            throw new FileStorageException("파일 저장소(SFTP)를 읽지 못했습니다: " + e.getMessage(), e);
+        }
+    }
+
+    /** 폴더 하나를 읽어서 파일 목록을 돌려주고, 하위 폴더는 foldersToRead 에 넣습니다. */
+    private List<StorageFileInfo> readFolder(SftpClient sftp, String folderPath, Deque<String> foldersToRead)
+            throws IOException {
+        List<StorageFileInfo> files = new ArrayList<>();
+        for (SftpClient.DirEntry entry : sftp.readDir(remoteDirectory(folderPath))) {
+            String name = entry.getFilename();
+            SftpClient.Attributes attributes = entry.getAttributes();
+            if (shouldSkip(name)) {
+                continue;
+            }
+            if (attributes.isDirectory()) {
+                foldersToRead.add(FolderPaths.child(folderPath, name));
+            } else if (attributes.isRegularFile()) {
+                files.add(new StorageFileInfo(name, attributes.getSize(), attributes.getModifyTime().toInstant()));
+            }
+        }
+        return files;
+    }
+
+    /**
+     * 목록에 넣지 않는 것:
+     *   .  ..         자기 자신, 상위 폴더
+     *   .으로 시작     숨김 파일, 업로드 중인 임시 파일(.이름.xxxx.uploading)
+     *   @로 시작       시놀로지 NAS 시스템 폴더 (@eaDir: 썸네일 등)
+     *   #으로 시작     시놀로지 NAS 휴지통 (#recycle)
+     */
+    private static boolean shouldSkip(String name) {
+        return name.startsWith(".") || name.startsWith("@") || name.startsWith("#");
     }
 
     // ───────── 저장 단계별 메서드 ─────────
@@ -170,11 +237,13 @@ class SftpFileStorage implements FileStoragePort, DisposableBean {
             base = base.substring(0, base.length() - 1);
         }
 
-        String directory = base + folderPath;
-        if (directory.isEmpty()) {
-            return "/";
+        if (!FolderPaths.ROOT.equals(folderPath)) {
+            return base + folderPath;
         }
-        return directory;
+        if (base.isEmpty()) {
+            return FolderPaths.ROOT;
+        }
+        return base;
     }
 
     private static String joinPath(String directory, String fileName) {

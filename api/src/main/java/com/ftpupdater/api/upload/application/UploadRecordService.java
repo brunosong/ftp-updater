@@ -10,8 +10,11 @@ import com.ftpupdater.api.upload.application.port.in.UploadRecordNotFoundExcepti
 import com.ftpupdater.api.upload.application.port.in.UploadSearchCondition;
 import com.ftpupdater.api.upload.application.port.out.FileStorageException;
 import com.ftpupdater.api.upload.application.port.out.FileStoragePort;
+import com.ftpupdater.api.upload.application.port.out.LoadStoredFilePort;
+import com.ftpupdater.api.upload.application.port.out.SaveStoredFilePort;
 import com.ftpupdater.api.upload.application.port.out.LoadUploadRecordPort;
 import com.ftpupdater.api.upload.application.port.out.SaveUploadRecordPort;
+import com.ftpupdater.api.upload.domain.StoredFile;
 import com.ftpupdater.api.upload.domain.UploadAction;
 import com.ftpupdater.api.upload.domain.UploadRecord;
 import org.slf4j.Logger;
@@ -33,7 +36,7 @@ import java.util.List;
  *
  * 업로드 한 건의 흐름:
  *   1) start()         기록 생성 (상태: 업로드 중)
- *   2) uploadContent() 파일을 받아 저장소에 저장하고, 해시가 맞으면 기록 완료
+ *   2) uploadContent() 파일을 받아 저장소에 저장하고, 해시가 맞으면 기록 완료 + 파일 목록(DB)에 반영
  *      (클라이언트가 파일을 못 보내게 되면 fail() 로 실패를 알림)
  *
  * "언제"는 항상 서버 시각(Instant.now())을 씁니다. 사용자 PC 시계는 틀리거나 바뀔 수 있어서 믿지 않습니다.
@@ -50,11 +53,16 @@ class UploadRecordService implements StartUploadUseCase, UploadContentUseCase, F
     private final LoadUploadRecordPort loadPort;
     private final SaveUploadRecordPort savePort;
     private final FileStoragePort fileStorage;
+    private final LoadStoredFilePort loadStoredFilePort;
+    private final SaveStoredFilePort saveStoredFilePort;
 
-    UploadRecordService(LoadUploadRecordPort loadPort, SaveUploadRecordPort savePort, FileStoragePort fileStorage) {
+    UploadRecordService(LoadUploadRecordPort loadPort, SaveUploadRecordPort savePort, FileStoragePort fileStorage,
+                        LoadStoredFilePort loadStoredFilePort, SaveStoredFilePort saveStoredFilePort) {
         this.loadPort = loadPort;
         this.savePort = savePort;
         this.fileStorage = fileStorage;
+        this.loadStoredFilePort = loadStoredFilePort;
+        this.saveStoredFilePort = saveStoredFilePort;
     }
 
     // ═════════════════════════ 1) 업로드 시작 ═════════════════════════
@@ -75,8 +83,15 @@ class UploadRecordService implements StartUploadUseCase, UploadContentUseCase, F
         return saved;
     }
 
-    /** 같은 폴더에 같은 이름으로 성공한 업로드가 있으면 "덮어씀", 없으면 "새로 올림" */
+    /**
+     * 같은 이름 파일이 이미 있으면 "덮어씀", 없으면 "새로 올림".
+     *   - 파일 목록(DB)에 있음      : 저장소에 실제로 있는 파일 (이 프로그램 전부터 있던 파일 포함)
+     *   - 성공한 업로드 기록이 있음 : 목록을 아직 동기화하지 않았어도 놓치지 않게
+     */
     private UploadAction decideAction(String folderPath, String fileName) {
+        if (loadStoredFilePort.existsFile(folderPath, fileName)) {
+            return UploadAction.OVERWRITE;
+        }
         if (loadPort.existsCompletedUpload(folderPath, fileName)) {
             return UploadAction.OVERWRITE;
         }
@@ -100,8 +115,9 @@ class UploadRecordService implements StartUploadUseCase, UploadContentUseCase, F
         InputStream hashingContent = new DigestInputStream(content, sha256);
 
         log.info("파일 저장 시작 #{}: {}/{}", uploadId, record.getFolderPath(), record.getFileName());
+        Instant modifiedAt;
         try {
-            fileStorage.store(record.getFolderPath(), record.getFileName(), hashingContent,
+            modifiedAt = fileStorage.store(record.getFolderPath(), record.getFileName(), hashingContent,
                     () -> checkSameHash(record, sha256));  // 진짜 이름으로 바꾸기 직전에 해시 확인
         } catch (ContentMismatchException | FileStorageException e) {
             markFailed(record, requesterUsername, e.getMessage());
@@ -115,7 +131,23 @@ class UploadRecordService implements StartUploadUseCase, UploadContentUseCase, F
         record.complete(requesterUsername, Instant.now());
         UploadRecord saved = savePort.save(record);
         log.info("업로드 완료 #{}: {}/{}", uploadId, saved.getFolderPath(), saved.getFileName());
+
+        updateFileList(saved, modifiedAt);
         return saved;
+    }
+
+    /**
+     * 파일 목록(DB)에 "누가 올린 파일"인지와 함께 반영합니다.
+     * 파일은 이미 저장소에 저장됐고 기록도 완료됐으므로, 여기서 실패해도 업로드를 실패로 만들지 않습니다.
+     * (목록은 다음 동기화 때 맞춰집니다)
+     */
+    private void updateFileList(UploadRecord record, Instant modifiedAt) {
+        try {
+            saveStoredFilePort.saveFile(StoredFile.uploaded(record, modifiedAt));
+        } catch (RuntimeException e) {
+            log.error("파일 목록 반영 실패 #{}: {}/{} - 다음 동기화 때 맞춰집니다.",
+                    record.getId(), record.getFolderPath(), record.getFileName(), e);
+        }
     }
 
     /** 받은 내용의 해시가 시작 때 알린 해시와 같은지 확인합니다. 다르면 저장소가 임시 파일을 지웁니다. */

@@ -2,6 +2,7 @@ package com.ftpupdater.api.upload.adapter.in.web;
 
 import com.ftpupdater.api.common.web.ApiError;
 import com.ftpupdater.api.upload.application.port.in.ContentMismatchException;
+import com.ftpupdater.api.upload.application.port.in.SyncAlreadyRunningException;
 import com.ftpupdater.api.upload.application.port.in.UploadRecordNotFoundException;
 import com.ftpupdater.api.upload.application.port.out.FileStorageException;
 import com.ftpupdater.api.upload.domain.NotUploadOwnerException;
@@ -50,6 +51,12 @@ class UploadExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_GATEWAY)
     ApiError handleStorageError(FileStorageException e) {
         return new ApiError("STORAGE_ERROR", e.getMessage());
+    }
+
+    @ExceptionHandler(SyncAlreadyRunningException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    ApiError handleSyncRunning(SyncAlreadyRunningException e) {
+        return new ApiError("SYNC_ALREADY_RUNNING", e.getMessage());
     }
 
     @ExceptionHandler(UploadAlreadyFinishedException.class)

@@ -1,6 +1,7 @@
 ﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using FtpUpdater.Client.Models;
 
 namespace FtpUpdater.Client.Services
 {
@@ -17,6 +18,7 @@ namespace FtpUpdater.Client.Services
         // 서버 응답을 기다리는 최대 시간
         private static readonly TimeSpan NormalTimeout = TimeSpan.FromSeconds(15);  // 보통 요청
         private static readonly TimeSpan FileSendTimeout = TimeSpan.FromHours(1);   // 파일 보내기 (큰 동영상도 끝나게)
+        private static readonly TimeSpan SyncTimeout = TimeSpan.FromHours(3);       // 저장소 동기화 (저장소 전체를 훑음)
 
         private readonly HttpClient _http;
 
@@ -61,6 +63,41 @@ namespace FtpUpdater.Client.Services
         {
             CurrentUser = null;
             _http.DefaultRequestHeaders.Authorization = null;
+        }
+
+        // ═════════════════════════ 폴더·파일 목록 ═════════════════════════
+
+        /// <summary>parentPath 바로 아래 폴더들. 맨 위 폴더들은 "/".</summary>
+        public async Task<List<FolderItem>> GetChildFoldersAsync(string parentPath)
+        {
+            string url = "/api/folders?parentPath=" + Uri.EscapeDataString(parentPath);
+            HttpResponseMessage response = await GetAsync(url);
+            return await ReadBodyAsync<List<FolderItem>>(response);
+        }
+
+        /// <summary>
+        /// 폴더 안의 파일을 이름순으로 size 개까지.
+        /// 다음 페이지는 지난 결과의 마지막 파일 이름을 afterName 으로 넘깁니다. (처음이면 null)
+        /// </summary>
+        public async Task<List<FileItem>> GetFilesAsync(string folderPath, string? afterName, int size)
+        {
+            var query = new List<string>();
+            AddQuery(query, "folderPath", folderPath);
+            AddQuery(query, "afterName", afterName);
+            AddQuery(query, "size", size.ToString());
+
+            HttpResponseMessage response = await GetAsync("/api/files?" + string.Join("&", query));
+            return await ReadBodyAsync<List<FileItem>>(response);
+        }
+
+        /// <summary>
+        /// 서버가 저장소(SFTP) 전체를 훑어서 파일 목록을 맞춥니다. 파일이 많으면 오래 걸립니다.
+        /// </summary>
+        public async Task<SyncResult> SyncStorageAsync()
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/files/sync");
+            HttpResponseMessage response = await SendAsync(request, SyncTimeout);
+            return await ReadBodyAsync<SyncResult>(response);
         }
 
         // ═════════════════════════ 업로드 기록 ═════════════════════════
@@ -282,6 +319,17 @@ namespace FtpUpdater.Client.Services
         public long FileSize { get; set; }
         public string FileHash { get; set; } = "";
         public string FolderPath { get; set; } = "";
+    }
+
+    /// <summary>저장소 동기화 결과 (받는 것)</summary>
+    public class SyncResult
+    {
+        public int FolderCount { get; set; }
+        public long FileCount { get; set; }
+        public int AddedCount { get; set; }      // 목록에 새로 넣은 파일
+        public int ChangedCount { get; set; }    // 이 프로그램을 거치지 않고 바뀐 파일
+        public int RemovedCount { get; set; }    // 저장소에서 사라져서 목록에서 뺀 파일
+        public long ElapsedMillis { get; set; }
     }
 
     /// <summary>업로드 실패 알림 (보내는 것)</summary>
