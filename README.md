@@ -47,7 +47,7 @@
 |---|---|
 | 누가 올렸는지 알 수 없음 | 사람마다 **자기 계정으로 로그인**하고, 모든 업로드에 이름이 남음 |
 | 덮어쓰면 이전 파일 정보가 사라짐 | 덮어쓰기도 **기록으로 남아** 이력을 되짚을 수 있음 (삭제 기록은 예정) |
-| 저장소 비밀번호가 사용자 PC마다 저장됨 | 저장소 열쇠는 **API 서버만** 가짐. 서버를 거치지 않고는 올릴 수 없어 기록이 빠지지 않음 |
+| 저장소 비밀번호가 사용자 PC마다 저장됨 | SFTP 비밀번호는 **API 서버만** 가짐. 파일은 서버를 거쳐서만 올라가므로 기록이 빠지지 않음 |
 | 파일 정보 약 **천만 건**을 한눈에 보기 어려움 | 폴더 단위로 나눠서, 필요한 만큼만 불러와 보여줌 |
 
 ### 남기는 기록
@@ -65,8 +65,8 @@
 
 ### 기록이 빠지지 않게 하는 방법
 
-사용자 PC는 저장소 열쇠가 없어서, **서버의 허락 없이는 파일을 올릴 수 없습니다.**
-그래서 모든 업로드가 서버를 한 번은 거치고, 그때 기록이 남습니다.
+사용자 PC에는 저장소(SFTP) 비밀번호가 없습니다. **파일은 반드시 API 서버를 거쳐서** SFTP 로 올라가고,
+서버는 파일을 옮기면서 기록을 남깁니다. 기록 없이 올라가는 파일이 생길 수 없습니다.
 
 ```mermaid
 sequenceDiagram
@@ -74,21 +74,30 @@ sequenceDiagram
     participant C as 프로그램 (C#)
     participant A as API 서버
     participant D as DB (업로드 기록)
-    participant S as 오브젝트 스토리지
+    participant S as SFTP 서버<br/>(오브젝트 스토리지 입구)
 
     C->>C: 파일 크기, SHA-256 해시 계산
     C->>A: POST /api/uploads<br/>"banner.jpg(해시 ...) 를 /images/banner 에 올려요" (토큰 포함)
     A->>A: 토큰으로 누구인지, 접속 IP, 서버 시각 확인
     A->>D: 기록 생성: 누가·언제·무엇을·어디에·어떻게 (상태: 업로드 중)
-    A-->>C: 기록 번호 (+ 임시 업로드 주소: 예정)
-    C->>S: 파일 업로드 (예정)
-    C->>A: POST /api/uploads/{번호}/complete "다 올렸어요"
-    A->>A: 본인 기록인지, 아직 안 끝난 기록인지 확인
-    A->>D: 기록 갱신 (상태: 완료)
+    A-->>C: 기록 번호
+    C->>A: PUT /api/uploads/{번호}/content (파일 내용)
+    A->>S: 받는 대로 임시 이름으로 저장 (메모리에 쌓지 않음)
+    A->>A: 받은 내용의 해시 = 처음 알린 해시?
+    alt 같음
+        A->>S: 진짜 이름으로 바꿈 (같은 이름 파일이 있으면 교체 = 덮어쓰기)
+        A->>D: 기록 갱신 (상태: 완료)
+    else 다름 / SFTP 오류
+        A->>S: 임시 파일 삭제 (기존 파일은 그대로)
+        A->>D: 기록 갱신 (상태: 실패, 이유)
+    end
+    A-->>C: 결과
 ```
 
-> **지금 되는 것:** 기록 남기기(시작 → 완료/실패)와 기록 검색·보기.
-> **아직 안 되는 것:** 실제 파일 전송(오브젝트 스토리지 연결)과 서버의 "파일이 정말 올라갔는지" 확인. 저장소가 정해지면 위 그림의 "예정" 부분을 채웁니다.
+- **"완료"는 서버가 정합니다.** 클라이언트가 "다 올렸어요"라고 말하는 게 아니라, 서버가 파일을 실제로 저장하고 해시까지 확인한 뒤에만 완료가 됩니다.
+- **임시 이름에 먼저 저장**하고 확인이 끝나야 진짜 이름으로 바꿉니다. 전송이 중간에 끊기거나 내용이 틀려도 CDN 에 나가던 기존 파일은 망가지지 않습니다.
+- 서버는 **SFTP 서버의 지문(host key fingerprint)을 확인**하고 접속합니다. 설정한 지문과 다른 서버에는 비밀번호도 파일도 보내지 않습니다.
+- 파일 이름과 폴더에 `..` 같은 값은 받지 않아서, 정해진 폴더 밖으로 파일을 쓸 수 없습니다.
 
 ### 기록을 믿을 수 있게 하는 규칙
 
@@ -96,7 +105,8 @@ sequenceDiagram
 |---|---|
 | "누가"는 토큰에서, "어디서(IP)"는 접속 정보에서 **서버가 직접** 꺼냄 | 클라이언트가 보낸 이름을 믿으면 다른 사람인 척할 수 있음 |
 | "언제"는 **서버 시각** | 사용자 PC 시계는 틀리거나 바꿀 수 있음 |
-| 기록은 **시작한 본인만** 완료/실패로 끝낼 수 있음 (다른 사람이면 403) | 남의 기록 결과를 바꿀 수 없게 |
+| 파일 내용은 **시작한 본인만** 보낼 수 있음 (다른 사람이면 403) | 남의 기록에 파일을 끼워 넣을 수 없게 |
+| 받은 내용의 해시가 처음 알린 해시와 다르면 **저장하지 않고 실패로 기록** | 기록과 실제 파일이 항상 일치하도록 |
 | 한 번 끝난 기록은 **다시 바꿀 수 없음** (409) | 완료된 기록을 나중에 실패로 고치는 등의 조작 방지 |
 | 파일 해시(SHA-256)를 함께 기록 | 같은 이름이라도 내용이 바뀌었는지, 어떤 내용이 올라갔는지 확인 |
 
@@ -123,12 +133,12 @@ flowchart LR
         DB[("DB<br/>업로드 기록<br/>파일 정보 천만 건<br/>사용자 계정")]
     end
 
-    Storage[("오브젝트 스토리지<br/>(실제 파일)")]
+    Storage[("SFTP 서버<br/>(오브젝트 스토리지, 실제 파일)")]
     CDN["CDN"]
 
-    Client -- "① 로그인, 폴더/파일 목록 요청<br/>(HTTP + JSON)" --> API
+    Client -- "로그인, 업로드 기록, 파일 내용<br/>(HTTP)" --> API
     API --> DB
-    Client -. "② 파일 업로드 (예정)" .-> Storage
+    API -- "SFTP (비밀번호는 서버만 가짐)" --> Storage
     Storage --> CDN
 ```
 
@@ -144,7 +154,8 @@ flowchart LR
 | API 서버 | Java 21 · Spring Boot 4.2 · Spring Security · Spring Data JPA · **Spring Modulith** |
 | 인증 | JWT (HS256), 비밀번호는 BCrypt로 암호화 |
 | DB | H2 (개발용) → 운영 DB로 교체 예정 |
-| 테스트 | JUnit 5 · MockMvc · ArchUnit (구조 규칙 검사) |
+| 파일 전송 | SFTP · Apache MINA SSHD |
+| 테스트 | JUnit 5 · MockMvc · ArchUnit (구조 규칙 검사) · 가짜 SFTP 서버 (Apache MINA SSHD) |
 
 ---
 
@@ -320,14 +331,14 @@ WARN  [e5f6a7b8] http                      : HTTP POST /api/auth/login -> 401 (2
 
 ## 6. 비밀값 관리
 
-**비밀값(JWT 비밀키, 관리자 비밀번호, DB 비밀번호)은 Git에 올리지 않습니다.**
+**비밀값(JWT 비밀키, 관리자 비밀번호, DB 비밀번호, SFTP 비밀번호)은 Git에 올리지 않습니다.**
 
 | 파일 | Git | 내용 |
 |---|---|---|
 | `application.yml` | ✅ 올림 | 비밀값 자리만 `${JWT_SECRET}` 처럼 비워 둠 |
 | `application-local.yaml` | ❌ 제외 (`.gitignore`) | 내 PC 전용 실제 비밀값 |
 | `application-local.yaml.example` | ✅ 올림 | 위 파일을 만들기 위한 견본 |
-| 운영 서버 | — | 환경변수로 넣음 (`JWT_SECRET`, `INIT_ADMIN_PASSWORD`, `DB_URL` …) |
+| 운영 서버 | — | 환경변수로 넣음 (`JWT_SECRET`, `INIT_ADMIN_PASSWORD`, `DB_URL`, `SFTP_PASSWORD` …) |
 
 배포용 jar 파일을 만들 때도 `application-local.yaml` 은 빠지도록 `build.gradle` 에 설정해 두었습니다.
 
@@ -347,18 +358,28 @@ cd api
 
 # 1) 내 PC 전용 설정 파일 만들기 (처음 한 번)
 cp src/main/resources/application-local.yaml.example src/main/resources/application-local.yaml
-#    → 파일을 열어 JWT 비밀키와 관리자 비밀번호를 채웁니다.
+#    → 파일을 열어 JWT 비밀키, 관리자 비밀번호, SFTP 접속 정보를 채웁니다.
 #      비밀키 만들기 (PowerShell):
 #      [Convert]::ToBase64String((1..48 | % { Get-Random -Max 256 }))
 
 # 2) 서버 실행 (http://localhost:18090)
 ./gradlew bootRun
 
-# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 업로드 기록 API, 29개)
+# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 업로드 API, 39개)
+#   테스트가 가짜 SFTP 서버를 직접 띄워서 실제 전송까지 확인하므로 SFTP 서버가 없어도 됩니다.
 ./gradlew test
 ```
 
 처음 실행하면 설정 파일에 적은 비밀번호로 관리자 계정(`admin`)이 자동으로 만들어집니다.
+
+**SFTP 서버 지문 넣기 (처음 한 번):** `host-key-fingerprint` 를 비워 둔 채 업로드를 한 번 해 보면, 서버가 접속을 거부하면서 로그에 이렇게 알려줍니다.
+
+```
+WARN SftpFileStorage : SFTP 서버 지문이 설정되지 않아 접속을 거부합니다. sftp.example.com/1.2.3.4:22 의 지문은 SHA256:ufZN7H... 입니다.
+```
+
+저장소 담당자에게 받은 지문과 같은지 확인한 뒤 그 값을 `host-key-fingerprint` 에 넣습니다.
+(확인하지 않고 아무 서버나 믿으면, 가짜 서버에 비밀번호와 파일을 보낼 수 있습니다)
 
 ### ② 데스크톱 프로그램
 
@@ -386,8 +407,8 @@ curl http://localhost:18090/api/auth/me -H "Authorization: Bearer <받은 토큰
 | POST | `/api/auth/login` | 로그인, 토큰 발급 | ✗ |
 | GET | `/api/auth/me` | 로그인한 사용자 정보 | ✓ |
 | POST | `/api/uploads` | 업로드 시작 → 기록 생성 (업로드 중) | ✓ |
-| POST | `/api/uploads/{id}/complete` | 업로드 완료로 기록 (본인만) | ✓ |
-| POST | `/api/uploads/{id}/fail` | 업로드 실패로 기록, 이유 포함 (본인만) | ✓ |
+| PUT | `/api/uploads/{id}/content` | 파일 내용 보내기 (`application/octet-stream`) → SFTP 저장, 해시 확인 후 완료 (본인만) | ✓ |
+| POST | `/api/uploads/{id}/fail` | 내 PC 쪽 문제로 못 보낼 때 실패로 기록, 이유 포함 (본인만) | ✓ |
 | GET | `/api/uploads?username=&folderPath=&fileName=&from=&to=&beforeId=&size=` | 기록 검색 (최근 것부터, 최대 100건씩) | ✓ |
 
 ---
@@ -413,7 +434,8 @@ ftp-updater/
 │     │  ├─ domain/                         UploadRecord (기록 규칙: 본인만, 한 번 끝나면 고정)
 │     │  ├─ application/                    UploadRecordService, port/in, port/out
 │     │  ├─ adapter/in/web/                 UploadController (HTTP)
-│     │  └─ adapter/out/persistence/        DB 저장, 검색 쿼리
+│     │  ├─ adapter/out/persistence/        DB 저장, 검색 쿼리
+│     │  └─ adapter/out/sftp/               SftpFileStorage (SFTP 로 파일 저장, 서버 지문 확인)
 │     └─ common/                         🧰 공통 (오류 응답, 요청 로그)
 │
 ├─ client/FtpUpdater.Client/FtpUpdater.Client/   C# 데스크톱 프로그램
@@ -447,7 +469,7 @@ ftp-updater/
 - [x] 비밀값 분리 (Git 제외, 환경변수)
 - [x] **업로드 기록** (누가·언제·무엇을·어디에·어떻게, 덮어씀 판단, 파일 해시) — 이 프로그램의 핵심
 - [x] 기록 조회 화면 (사람별·폴더별·파일 이름·기간 검색, 자세히 보기)
-- [ ] 실제 파일 전송 (오브젝트 스토리지 연결, 서버가 발급한 임시 업로드 주소)
+- [x] **실제 파일 전송** (API 서버 → SFTP, 해시 확인 후 완료, 임시 이름 → 교체)
 - [ ] 폴더/파일 목록 API (키셋 페이징) — 지금은 가짜 데이터
 - [ ] 파일 하나의 변경 이력 보기 (같은 파일의 이전 버전들)
 - [ ] 사용자 관리 (계정 추가·비활성화, 폴더별 권한)

@@ -16,6 +16,11 @@ app:
     secret: dGVzdC1vbmx5LXNlY3JldC1rZXktZm9yLXVuaXQtdGVzdHMtMTIzNDU2Nzg5MA==
   init-admin:
     password: test-password
+  # SFTP 는 실제로 쓰는 테스트(UploadRecordApiTests)에서 가짜 SFTP 서버를 띄우고 값을 덮어씁니다.
+  sftp:
+    host:
+    port: 22
+    timeout: 5s
 
 logging:
   file:

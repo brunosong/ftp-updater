@@ -42,6 +42,17 @@ app:
     password: ${INIT_ADMIN_PASSWORD}   # 비밀값
     display-name: 관리자
 
+  # ── 파일 저장소: SFTP ──
+  # 비어 있으면 서버는 뜨지만, 업로드할 때 "SFTP 설정이 없다"는 오류가 납니다.
+  sftp:
+    host: ${SFTP_HOST:}
+    port: ${SFTP_PORT:22}
+    username: ${SFTP_USERNAME:}
+    password: ${SFTP_PASSWORD:}                         # 비밀값
+    host-key-fingerprint: ${SFTP_HOST_KEY_FINGERPRINT:}  # 서버 지문 (예: SHA256:abc...)
+    base-path: ${SFTP_BASE_PATH:}                       # SFTP 서버 안에서 올릴 맨 위 폴더 (비우면 /)
+    timeout: 30s
+
 # ── 로그 ──
 # 콘솔에도 나오고, api/logs/ftpupdater-api.log 파일에도 저장됩니다. (하루/10MB마다 새 파일, 14일 보관)
 logging:

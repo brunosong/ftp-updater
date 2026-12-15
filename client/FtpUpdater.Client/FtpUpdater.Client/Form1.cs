@@ -358,7 +358,7 @@ namespace FtpUpdater.Client
 
             SetQueuePanelOpen(true); // 대기열이 닫혀 있었으면 열어서 보여줌
             lblQueue.Text = "업로드 대기열  (" + gridQueue.RowCount + "개)";
-            lblStatus.Text = addedCount + "개 파일을 대기열에 추가했습니다. [업로드 시작]을 누르세요.";
+            lblStatus.Text = addedCount + "개 파일을 대기열에 추가했습니다. [업로드 시작]을 누르면 서버를 거쳐 SFTP 로 올라갑니다.";
         }
 
         /// <summary>폴더를 선택했는지 확인합니다. 안 했으면 안내 창을 띄웁니다.</summary>
@@ -413,8 +413,8 @@ namespace FtpUpdater.Client
         /// 파일 하나를 올립니다. 성공하면 true.
         ///   1) 파일 크기와 해시(SHA-256, 파일 내용의 지문)를 구합니다.
         ///   2) 서버에 "올리기 시작"을 알립니다. → 서버가 기록을 만듦 (상태: 업로드 중)
-        ///   3) 실제 파일 전송 (오브젝트 스토리지 연결 후 이 자리에 들어갑니다)
-        ///   4) 서버에 "다 올렸음"을 알립니다. → 서버가 기록을 완료로 바꿈
+        ///   3) 파일 내용을 서버로 보냅니다. → 서버가 SFTP 에 저장하고, 해시가 맞으면 기록을 "완료"로 바꿈
+        /// "완료"는 서버가 파일을 실제로 저장하고 확인한 뒤에만 됩니다.
         /// </summary>
         private async Task<bool> UploadOneFileAsync(DataGridViewRow row)
         {
@@ -447,25 +447,49 @@ namespace FtpUpdater.Client
                 MarkQueueRowFailed(row, ex.Message);
                 return false;
             }
-            SetQueueRow(row, "50%", "업로드 중");
+            SetQueueRow(row, "...", "전송 중");
 
-            // 3) 실제 파일 전송
-            //    아직 오브젝트 스토리지를 연결하지 않아서 비어 있습니다. (기록만 남깁니다)
-            //    연결하면: 여기서 파일을 보내고, 실패하면 서버에 실패를 알립니다.
-
-            // 4) 서버에 완료 알림 → 기록 완료
+            // 3) 파일 내용 보내기 → 서버가 SFTP 에 저장하고 기록을 끝냄
             try
             {
-                await _api.CompleteUploadAsync(record.Id);
+                await _api.SendFileContentAsync(record.Id, localPath);
             }
             catch (ApiException ex)
             {
+                // 서버 쪽 실패(해시가 다름, SFTP 오류 등): 서버가 이미 기록을 "실패"로 남겼습니다.
                 MarkQueueRowFailed(row, ex.Message);
+                return false;
+            }
+            catch (IOException ex)
+            {
+                await ReportLocalFailureAsync(row, record.Id, "내 PC에서 파일을 열 수 없음: " + ex.Message);
+                return false;
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                await ReportLocalFailureAsync(row, record.Id, "내 PC에서 파일을 열 권한이 없음: " + ex.Message);
                 return false;
             }
 
             SetQueueRow(row, "100%", "완료 (" + DisplayText.UploadAction(record.Action) + ")");
             return true;
+        }
+
+        /// <summary>
+        /// 내 PC 쪽 문제로 파일을 못 보냈을 때: 서버에 알려서 기록을 "실패"로 남기고, 대기열에도 실패로 표시합니다.
+        /// (서버에 알리는 것까지 실패하면, 서버 기록은 "업로드 중"으로 남습니다)
+        /// </summary>
+        private async Task ReportLocalFailureAsync(DataGridViewRow row, long uploadId, string reason)
+        {
+            try
+            {
+                await _api.FailUploadAsync(uploadId, reason);
+            }
+            catch (ApiException)
+            {
+                // 서버에도 알리지 못함. 대기열 표시는 아래에서 합니다.
+            }
+            MarkQueueRowFailed(row, reason);
         }
 
         /// <summary>파일 내용으로 SHA-256 해시(64자리 글자)를 구합니다. 내용이 1바이트만 달라도 값이 달라집니다.</summary>

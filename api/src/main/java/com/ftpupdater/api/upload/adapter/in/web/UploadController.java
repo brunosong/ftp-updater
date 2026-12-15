@@ -1,19 +1,22 @@
 package com.ftpupdater.api.upload.adapter.in.web;
 
-import com.ftpupdater.api.upload.application.port.in.FinishUploadUseCase;
+import com.ftpupdater.api.upload.application.port.in.FailUploadUseCase;
 import com.ftpupdater.api.upload.application.port.in.SearchUploadRecordsUseCase;
 import com.ftpupdater.api.upload.application.port.in.StartUploadCommand;
 import com.ftpupdater.api.upload.application.port.in.StartUploadUseCase;
+import com.ftpupdater.api.upload.application.port.in.UploadContentUseCase;
 import com.ftpupdater.api.upload.application.port.in.UploadSearchCondition;
 import com.ftpupdater.api.upload.domain.UploadRecord;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.InputStream;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -30,10 +34,12 @@ import java.util.List;
 /**
  * [입력 어댑터] 업로드 기록 API.
  *
- *   POST /api/uploads                업로드 시작 → 기록 생성 (상태: 업로드 중)
- *   POST /api/uploads/{id}/complete  업로드 성공으로 기록
- *   POST /api/uploads/{id}/fail      업로드 실패로 기록 (이유 포함)
- *   GET  /api/uploads                기록 검색 (최근 것부터)
+ *   POST /api/uploads               ① 업로드 시작 → 기록 생성 (상태: 업로드 중)
+ *   PUT  /api/uploads/{id}/content  ② 파일 내용 보내기 → SFTP 저장, 해시가 맞으면 기록 완료
+ *   POST /api/uploads/{id}/fail        (클라이언트가 파일을 못 보낼 때) 실패로 기록
+ *   GET  /api/uploads                  기록 검색 (최근 것부터)
+ *
+ * "완료"는 클라이언트가 알리는 게 아니라, 서버가 파일을 실제로 저장하고 해시를 확인한 뒤에만 됩니다.
  *
  * "누가"는 토큰(jwt)에서, "어디서"는 접속 IP에서 꺼냅니다. 클라이언트가 보낸 값을 믿지 않습니다.
  */
@@ -49,14 +55,17 @@ class UploadController {
     private static final int MAX_CLIENT_VERSION_LENGTH = 50;
 
     private final StartUploadUseCase startUploadUseCase;
-    private final FinishUploadUseCase finishUploadUseCase;
+    private final UploadContentUseCase uploadContentUseCase;
+    private final FailUploadUseCase failUploadUseCase;
     private final SearchUploadRecordsUseCase searchUseCase;
 
     UploadController(StartUploadUseCase startUploadUseCase,
-                     FinishUploadUseCase finishUploadUseCase,
+                     UploadContentUseCase uploadContentUseCase,
+                     FailUploadUseCase failUploadUseCase,
                      SearchUploadRecordsUseCase searchUseCase) {
         this.startUploadUseCase = startUploadUseCase;
-        this.finishUploadUseCase = finishUploadUseCase;
+        this.uploadContentUseCase = uploadContentUseCase;
+        this.failUploadUseCase = failUploadUseCase;
         this.searchUseCase = searchUseCase;
     }
 
@@ -81,18 +90,22 @@ class UploadController {
         return UploadRecordResponse.from(record);
     }
 
-    /** 업로드 성공으로 기록합니다. 본인이 시작한 기록만 가능합니다. */
-    @PostMapping("/{id}/complete")
-    UploadRecordResponse complete(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
-        UploadRecord record = finishUploadUseCase.complete(id, jwt.getSubject());
+    /**
+     * 파일 내용을 받아 SFTP에 저장합니다. 요청 본문(body)이 파일 그 자체입니다. (Content-Type: application/octet-stream)
+     * 파일을 메모리에 다 올리지 않고, 받는 대로 SFTP로 흘려보냅니다. (큰 파일도 괜찮음)
+     */
+    @PutMapping(value = "/{id}/content", consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
+    UploadRecordResponse uploadContent(@AuthenticationPrincipal Jwt jwt, @PathVariable long id,
+                                       InputStream content) {
+        UploadRecord record = uploadContentUseCase.uploadContent(id, jwt.getSubject(), content);
         return UploadRecordResponse.from(record);
     }
 
-    /** 업로드 실패로 기록합니다. 본인이 시작한 기록만 가능합니다. */
+    /** 클라이언트 쪽 문제로 파일을 못 보낼 때 실패로 기록합니다. 본인이 시작한 기록만 가능합니다. */
     @PostMapping("/{id}/fail")
     UploadRecordResponse fail(@AuthenticationPrincipal Jwt jwt, @PathVariable long id,
                               @Valid @RequestBody FailUploadRequest request) {
-        UploadRecord record = finishUploadUseCase.fail(id, jwt.getSubject(), request.reason());
+        UploadRecord record = failUploadUseCase.fail(id, jwt.getSubject(), request.reason());
         return UploadRecordResponse.from(record);
     }
 

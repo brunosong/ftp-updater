@@ -33,6 +33,10 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	runtimeOnly 'com.h2database:h2'
+
+	// SFTP: 업로드한 파일을 SFTP 서버(오브젝트 스토리지 입구)로 보냅니다.
+	// 테스트에서는 같은 라이브러리로 가짜 SFTP 서버를 띄워 진짜 전송까지 확인합니다.
+	implementation 'org.apache.sshd:sshd-sftp:2.20.1'
 	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'

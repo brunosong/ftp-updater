@@ -1,11 +1,15 @@
 package com.ftpupdater.api.upload.application;
 
-import com.ftpupdater.api.upload.application.port.in.FinishUploadUseCase;
+import com.ftpupdater.api.upload.application.port.in.ContentMismatchException;
+import com.ftpupdater.api.upload.application.port.in.FailUploadUseCase;
 import com.ftpupdater.api.upload.application.port.in.SearchUploadRecordsUseCase;
 import com.ftpupdater.api.upload.application.port.in.StartUploadCommand;
 import com.ftpupdater.api.upload.application.port.in.StartUploadUseCase;
+import com.ftpupdater.api.upload.application.port.in.UploadContentUseCase;
 import com.ftpupdater.api.upload.application.port.in.UploadRecordNotFoundException;
 import com.ftpupdater.api.upload.application.port.in.UploadSearchCondition;
+import com.ftpupdater.api.upload.application.port.out.FileStorageException;
+import com.ftpupdater.api.upload.application.port.out.FileStoragePort;
 import com.ftpupdater.api.upload.application.port.out.LoadUploadRecordPort;
 import com.ftpupdater.api.upload.application.port.out.SaveUploadRecordPort;
 import com.ftpupdater.api.upload.domain.UploadAction;
@@ -13,19 +17,30 @@ import com.ftpupdater.api.upload.domain.UploadRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.InputStream;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.List;
 
 /**
- * [유스케이스 구현] 업로드 기록 남기기와 검색.
+ * [유스케이스 구현] 업로드 기록 남기기, 파일 저장, 기록 검색.
+ *
+ * 업로드 한 건의 흐름:
+ *   1) start()         기록 생성 (상태: 업로드 중)
+ *   2) uploadContent() 파일을 받아 저장소에 저장하고, 해시가 맞으면 기록 완료
+ *      (클라이언트가 파일을 못 보내게 되면 fail() 로 실패를 알림)
  *
  * "언제"는 항상 서버 시각(Instant.now())을 씁니다. 사용자 PC 시계는 틀리거나 바뀔 수 있어서 믿지 않습니다.
  */
 @Service
 @Transactional
-class UploadRecordService implements StartUploadUseCase, FinishUploadUseCase, SearchUploadRecordsUseCase {
+class UploadRecordService implements StartUploadUseCase, UploadContentUseCase, FailUploadUseCase, SearchUploadRecordsUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(UploadRecordService.class);
 
@@ -34,11 +49,15 @@ class UploadRecordService implements StartUploadUseCase, FinishUploadUseCase, Se
 
     private final LoadUploadRecordPort loadPort;
     private final SaveUploadRecordPort savePort;
+    private final FileStoragePort fileStorage;
 
-    UploadRecordService(LoadUploadRecordPort loadPort, SaveUploadRecordPort savePort) {
+    UploadRecordService(LoadUploadRecordPort loadPort, SaveUploadRecordPort savePort, FileStoragePort fileStorage) {
         this.loadPort = loadPort;
         this.savePort = savePort;
+        this.fileStorage = fileStorage;
     }
+
+    // ═════════════════════════ 1) 업로드 시작 ═════════════════════════
 
     @Override
     public UploadRecord start(StartUploadCommand command) {
@@ -64,15 +83,64 @@ class UploadRecordService implements StartUploadUseCase, FinishUploadUseCase, Se
         return UploadAction.NEW;
     }
 
-    @Override
-    public UploadRecord complete(long uploadId, String requesterUsername) {
-        UploadRecord record = findRecord(uploadId);
-        record.complete(requesterUsername, Instant.now()); // 본인 확인, 상태 확인은 도메인이 합니다
-        UploadRecord saved = savePort.save(record);
+    // ═════════════════════════ 2) 파일 받아서 저장 ═════════════════════════
 
+    /**
+     * 파일 전송은 오래 걸릴 수 있어서, 그동안 DB 트랜잭션을 잡고 있지 않습니다. (NOT_SUPPORTED)
+     * 기록 저장(savePort.save)은 그때그때 따로 저장됩니다.
+     */
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public UploadRecord uploadContent(long uploadId, String requesterUsername, InputStream content) {
+        UploadRecord record = findRecord(uploadId);
+        record.checkCanReceiveContent(requesterUsername); // 본인, 아직 안 끝난 기록인지 (받기 전에 확인)
+
+        // 받으면서 동시에 해시를 계산합니다. (파일을 한 번만 읽음)
+        MessageDigest sha256 = newSha256();
+        InputStream hashingContent = new DigestInputStream(content, sha256);
+
+        log.info("파일 저장 시작 #{}: {}/{}", uploadId, record.getFolderPath(), record.getFileName());
+        try {
+            fileStorage.store(record.getFolderPath(), record.getFileName(), hashingContent,
+                    () -> checkSameHash(record, sha256));  // 진짜 이름으로 바꾸기 직전에 해시 확인
+        } catch (ContentMismatchException | FileStorageException e) {
+            markFailed(record, requesterUsername, e.getMessage());
+            throw e;
+        } catch (RuntimeException e) {
+            // 예상하지 못한 오류여도 기록은 반드시 "실패"로 끝냅니다. ("업로드 중"으로 남아 있지 않게)
+            markFailed(record, requesterUsername, "서버 오류로 저장하지 못했습니다. (" + e.getClass().getSimpleName() + ")");
+            throw e;
+        }
+
+        record.complete(requesterUsername, Instant.now());
+        UploadRecord saved = savePort.save(record);
         log.info("업로드 완료 #{}: {}/{}", uploadId, saved.getFolderPath(), saved.getFileName());
         return saved;
     }
+
+    /** 받은 내용의 해시가 시작 때 알린 해시와 같은지 확인합니다. 다르면 저장소가 임시 파일을 지웁니다. */
+    private void checkSameHash(UploadRecord record, MessageDigest sha256) {
+        String receivedHash = HexFormat.of().formatHex(sha256.digest());
+        if (!receivedHash.equals(record.getFileHash())) {
+            throw new ContentMismatchException(record.getFileHash(), receivedHash);
+        }
+    }
+
+    private void markFailed(UploadRecord record, String requesterUsername, String reason) {
+        record.fail(requesterUsername, reason, Instant.now());
+        savePort.save(record);
+        log.warn("업로드 실패 #{}: {}/{} - {}", record.getId(), record.getFolderPath(), record.getFileName(), reason);
+    }
+
+    private static MessageDigest newSha256() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 을 쓸 수 없습니다.", e); // 자바에 항상 있어서 실제로는 일어나지 않음
+        }
+    }
+
+    // ═════════════════════════ 클라이언트가 알리는 실패 ═════════════════════════
 
     @Override
     public UploadRecord fail(long uploadId, String requesterUsername, String reason) {
@@ -80,13 +148,15 @@ class UploadRecordService implements StartUploadUseCase, FinishUploadUseCase, Se
         record.fail(requesterUsername, reason, Instant.now());
         UploadRecord saved = savePort.save(record);
 
-        log.warn("업로드 실패 #{}: {}/{} - {}", uploadId, saved.getFolderPath(), saved.getFileName(), reason);
+        log.warn("업로드 실패 #{} (클라이언트 알림): {}/{} - {}", uploadId, saved.getFolderPath(), saved.getFileName(), reason);
         return saved;
     }
 
     private UploadRecord findRecord(long uploadId) {
         return loadPort.findById(uploadId).orElseThrow(() -> new UploadRecordNotFoundException(uploadId));
     }
+
+    // ═════════════════════════ 기록 검색 ═════════════════════════
 
     @Override
     @Transactional(readOnly = true)

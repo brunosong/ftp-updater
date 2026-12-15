@@ -1,7 +1,9 @@
 package com.ftpupdater.api.upload.adapter.in.web;
 
 import com.ftpupdater.api.common.web.ApiError;
+import com.ftpupdater.api.upload.application.port.in.ContentMismatchException;
 import com.ftpupdater.api.upload.application.port.in.UploadRecordNotFoundException;
+import com.ftpupdater.api.upload.application.port.out.FileStorageException;
 import com.ftpupdater.api.upload.domain.NotUploadOwnerException;
 import com.ftpupdater.api.upload.domain.UploadAlreadyFinishedException;
 import org.slf4j.Logger;
@@ -34,6 +36,20 @@ class UploadExceptionHandler {
     ApiError handleNotOwner(NotUploadOwnerException e) {
         log.warn("다른 사람의 업로드 기록을 바꾸려는 요청: {}", e.getMessage());
         return new ApiError("NOT_UPLOAD_OWNER", e.getMessage());
+    }
+
+    /** 받은 파일 내용이 시작 때 알린 해시와 다름 → 기록은 이미 "실패"로 남음 */
+    @ExceptionHandler(ContentMismatchException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    ApiError handleContentMismatch(ContentMismatchException e) {
+        return new ApiError("CONTENT_MISMATCH", e.getMessage());
+    }
+
+    /** 파일 저장소(SFTP) 쪽 문제 → 502 (이 서버 뒤의 다른 서버가 실패). 기록은 이미 "실패"로 남음 */
+    @ExceptionHandler(FileStorageException.class)
+    @ResponseStatus(HttpStatus.BAD_GATEWAY)
+    ApiError handleStorageError(FileStorageException e) {
+        return new ApiError("STORAGE_ERROR", e.getMessage());
     }
 
     @ExceptionHandler(UploadAlreadyFinishedException.class)

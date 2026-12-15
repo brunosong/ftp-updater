@@ -14,13 +14,17 @@ namespace FtpUpdater.Client.Services
     /// </summary>
     public class ApiClient
     {
+        // 서버 응답을 기다리는 최대 시간
+        private static readonly TimeSpan NormalTimeout = TimeSpan.FromSeconds(15);  // 보통 요청
+        private static readonly TimeSpan FileSendTimeout = TimeSpan.FromHours(1);   // 파일 보내기 (큰 동영상도 끝나게)
+
         private readonly HttpClient _http;
 
         public ApiClient(string baseUrl)
         {
             _http = new HttpClient();
             _http.BaseAddress = new Uri(baseUrl);
-            _http.Timeout = TimeSpan.FromSeconds(15);
+            _http.Timeout = Timeout.InfiniteTimeSpan; // 요청마다 위의 시간을 따로 정합니다 (SendAsync)
 
             // 모든 요청에 프로그램 버전을 붙입니다. 서버가 업로드 기록에 "어떤 버전으로 올렸는지" 남깁니다.
             _http.DefaultRequestHeaders.Add("X-Client-Version", GetProgramVersion());
@@ -77,10 +81,33 @@ namespace FtpUpdater.Client.Services
             return await ReadBodyAsync<UploadRecord>(response);
         }
 
-        /// <summary>업로드 성공을 서버에 알립니다.</summary>
-        public async Task<UploadRecord> CompleteUploadAsync(long uploadId)
+        /// <summary>
+        /// 파일 내용을 서버로 보냅니다. 서버가 SFTP 에 저장하고, 내용이 시작 때 알린 해시와 같으면 기록을 "완료"로 바꿉니다.
+        /// 내 PC의 파일을 열 수 없으면 IOException 이 납니다. (서버 문제는 ApiException)
+        /// </summary>
+        public async Task<UploadRecord> SendFileContentAsync(long uploadId, string localPath)
         {
-            HttpResponseMessage response = await PostAsync("/api/uploads/" + uploadId + "/complete", null);
+            using (FileStream file = File.OpenRead(localPath))
+            {
+                // 파일을 메모리에 다 올리지 않고, 읽는 대로 보냅니다.
+                var body = new StreamContent(file);
+                body.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+
+                var request = new HttpRequestMessage(HttpMethod.Put, "/api/uploads/" + uploadId + "/content");
+                request.Content = body;
+
+                HttpResponseMessage response = await SendAsync(request, FileSendTimeout);
+                return await ReadBodyAsync<UploadRecord>(response);
+            }
+        }
+
+        /// <summary>내 PC 쪽 문제로 파일을 못 보냈을 때, 이유와 함께 서버에 실패를 알립니다.</summary>
+        public async Task<UploadRecord> FailUploadAsync(long uploadId, string reason)
+        {
+            var body = new FailUploadRequest();
+            body.Reason = reason;
+
+            HttpResponseMessage response = await PostAsync("/api/uploads/" + uploadId + "/fail", body);
             return await ReadBodyAsync<UploadRecord>(response);
         }
 
@@ -126,42 +153,42 @@ namespace FtpUpdater.Client.Services
 
         // ═════════════════════════ 공통: 보내기 / 받기 ═════════════════════════
 
-        /// <summary>POST 요청. body 를 JSON 으로 보냅니다. 실패 응답이면 ApiException.</summary>
-        private async Task<HttpResponseMessage> PostAsync(string url, object? body)
+        /// <summary>POST 요청. body 를 JSON 으로 보냅니다.</summary>
+        private async Task<HttpResponseMessage> PostAsync(string url, object body)
         {
-            HttpResponseMessage response;
-            try
-            {
-                response = await _http.PostAsJsonAsync(url, body);
-            }
-            catch (HttpRequestException)
-            {
-                throw new ApiException("서버에 연결할 수 없습니다.\n(" + BaseUrl + ")");
-            }
-            catch (TaskCanceledException)
-            {
-                throw new ApiException("서버 응답이 너무 늦습니다.\n(" + BaseUrl + ")");
-            }
-
-            await ThrowIfFailedAsync(response);
-            return response;
+            var request = new HttpRequestMessage(HttpMethod.Post, url);
+            request.Content = JsonContent.Create(body);
+            return await SendAsync(request, NormalTimeout);
         }
 
-        /// <summary>GET 요청. 실패 응답이면 ApiException.</summary>
+        /// <summary>GET 요청.</summary>
         private async Task<HttpResponseMessage> GetAsync(string url)
         {
+            var request = new HttpRequestMessage(HttpMethod.Get, url);
+            return await SendAsync(request, NormalTimeout);
+        }
+
+        /// <summary>
+        /// 요청을 보내고 응답을 받습니다. 모든 서버 호출이 여기를 지나갑니다.
+        /// timeout 안에 응답이 없거나, 연결이 안 되거나, 실패 응답이면 ApiException.
+        /// </summary>
+        private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, TimeSpan timeout)
+        {
             HttpResponseMessage response;
-            try
+            using (var timer = new CancellationTokenSource(timeout))
             {
-                response = await _http.GetAsync(url);
-            }
-            catch (HttpRequestException)
-            {
-                throw new ApiException("서버에 연결할 수 없습니다.\n(" + BaseUrl + ")");
-            }
-            catch (TaskCanceledException)
-            {
-                throw new ApiException("서버 응답이 너무 늦습니다.\n(" + BaseUrl + ")");
+                try
+                {
+                    response = await _http.SendAsync(request, timer.Token);
+                }
+                catch (HttpRequestException)
+                {
+                    throw new ApiException("서버에 연결할 수 없습니다.\n(" + BaseUrl + ")");
+                }
+                catch (TaskCanceledException)
+                {
+                    throw new ApiException("서버 응답이 너무 늦습니다.\n(" + BaseUrl + ")");
+                }
             }
 
             await ThrowIfFailedAsync(response);
@@ -255,6 +282,12 @@ namespace FtpUpdater.Client.Services
         public long FileSize { get; set; }
         public string FileHash { get; set; } = "";
         public string FolderPath { get; set; } = "";
+    }
+
+    /// <summary>업로드 실패 알림 (보내는 것)</summary>
+    public class FailUploadRequest
+    {
+        public string Reason { get; set; } = "";
     }
 
     /// <summary>업로드 기록 검색 조건. 비워 둔 조건은 쓰지 않습니다.</summary>

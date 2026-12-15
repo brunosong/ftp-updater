@@ -25,3 +25,15 @@ app:
 
   init-admin:
     password: <최초 관리자 비밀번호>
+
+  # SFTP 접속 정보 (오브젝트 스토리지 쪽에서 안내받은 값)
+  sftp:
+    host: <SFTP 서버 주소>
+    port: 22
+    username: <SFTP 아이디>
+    password: <SFTP 비밀번호>
+    # 서버 지문: 처음엔 비워 두고 업로드를 한 번 해 보면, API 로그에
+    #   "SFTP 서버 지문이 설정되지 않아 접속을 거부합니다. ... 의 지문은 SHA256:xxxx 입니다."
+    # 가 나옵니다. 안내받은 서버가 맞는지 확인한 뒤 그 값을 넣으세요.
+    host-key-fingerprint: <SHA256:...>
+    base-path: <올릴 맨 위 폴더, 예: /upload (비우면 /)>

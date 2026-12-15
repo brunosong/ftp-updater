@@ -80,6 +80,14 @@ public class UploadRecord {
                 action, clientIp, clientVersion, startedAt, finishedAt, status, failReason);
     }
 
+    /**
+     * 파일 내용을 받기 전에 확인합니다. 기록을 끝낼 때와 같은 규칙(본인만, 아직 안 끝난 기록만)입니다.
+     * 파일을 다 받은 뒤가 아니라 받기 "전에" 확인해서, 남의 기록에 파일을 보내는 일을 막습니다.
+     */
+    public void checkCanReceiveContent(String requesterUsername) {
+        checkCanFinish(requesterUsername);
+    }
+
     /** 업로드 성공으로 끝냅니다. */
     public void complete(String requesterUsername, Instant now) {
         checkCanFinish(requesterUsername);
