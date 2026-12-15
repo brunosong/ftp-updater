@@ -1,4 +1,5 @@
-﻿using FtpUpdater.Client.Models;
+﻿using System.Security.Cryptography;
+using FtpUpdater.Client.Models;
 using FtpUpdater.Client.Services;
 
 namespace FtpUpdater.Client
@@ -6,7 +7,7 @@ namespace FtpUpdater.Client
     /// <summary>
     /// 메인 화면.
     ///
-    ///   맨 왼쪽 : 아이콘 버튼 (탐색기 열기/닫기, 업로드 대기열 열기/닫기, 계정)
+    ///   맨 왼쪽 : 아이콘 버튼 (탐색기 열기/닫기, 업로드 대기열 열기/닫기, 업로드 기록, 계정)
     ///   왼쪽    : 폴더 트리 (탐색기)
     ///   가운데  : 선택한 폴더의 파일 목록
     ///   아래    : 업로드 대기열
@@ -18,7 +19,7 @@ namespace FtpUpdater.Client
     /// 참고: 아이콘 버튼(btnExplorer 등)은 Button 이 아니라 클릭할 수 있는 Label 입니다.
     ///   (어두운 모드에서 Button 은 테두리가 생겨서 Label 로 만들었습니다. Click 이벤트는 똑같이 씁니다)
     ///   아이콘은 그림 파일이 아니라 Windows 기본 아이콘 글꼴(Segoe MDL2 Assets)의 글자입니다.
-    ///   U+ED25 폴더, U+E898 업로드, U+E77B 사람, U+E8F4 새 폴더, U+E72C 새로고침, U+E711 닫기(X)
+    ///   U+ED25 폴더, U+E898 업로드, U+E81C 기록(시계), U+E77B 사람, U+E8F4 새 폴더, U+E72C 새로고침, U+E711 닫기(X)
     /// </summary>
     public partial class Form1 : Form
     {
@@ -185,7 +186,7 @@ namespace FtpUpdater.Client
             }
 
             _currentFolder = (FolderItem)e.Node.Tag;
-            _currentFolderPath = "/" + e.Node.FullPath.Replace("\\", "/");
+            _currentFolderPath = GetFolderPath(e.Node);
             _lastFileId = null;
             _hasMoreFiles = true;
             gridFiles.Rows.Clear();
@@ -196,7 +197,23 @@ namespace FtpUpdater.Client
             await LoadNextFilesAsync();
         }
 
-        /// <summary>"images  ›  product" 처럼 보여줄 경로 글자를 만듭니다.</summary>
+        /// <summary>
+        /// 서버에 보낼 폴더 경로 "/images/product" 를 만듭니다.
+        /// (노드 글자에는 "(800)" 같은 파일 수가 붙어 있어서, 노드에 붙여둔 폴더 이름을 씁니다)
+        /// </summary>
+        private string GetFolderPath(TreeNode node)
+        {
+            string path = "/" + ((FolderItem)node.Tag!).Name;
+            TreeNode? parent = node.Parent;
+            while (parent != null)
+            {
+                path = "/" + ((FolderItem)parent.Tag!).Name + path;
+                parent = parent.Parent;
+            }
+            return path;
+        }
+
+        /// <summary>"images  ›  product" 처럼 화면에 보여줄 경로 글자를 만듭니다.</summary>
         private string GetFolderPathText(TreeNode node)
         {
             string text = ((FolderItem)node.Tag!).Name;
@@ -237,7 +254,7 @@ namespace FtpUpdater.Client
 
             foreach (FileItem file in files)
             {
-                string size = FormatFileSize(file.Size);
+                string size = DisplayText.FileSize(file.Size);
                 string type = Path.GetExtension(file.Name).TrimStart('.').ToUpper();
                 string updatedAt = file.UpdatedAt.ToString("yyyy-MM-dd HH:mm");
                 gridFiles.Rows.Add(file.Name, size, type, updatedAt);
@@ -341,7 +358,7 @@ namespace FtpUpdater.Client
 
             SetQueuePanelOpen(true); // 대기열이 닫혀 있었으면 열어서 보여줌
             lblQueue.Text = "업로드 대기열  (" + gridQueue.RowCount + "개)";
-            lblStatus.Text = addedCount + "개 파일을 대기열에 추가했습니다. (실제 업로드는 다음 단계에서 연결)";
+            lblStatus.Text = addedCount + "개 파일을 대기열에 추가했습니다. [업로드 시작]을 누르세요.";
         }
 
         /// <summary>폴더를 선택했는지 확인합니다. 안 했으면 안내 창을 띄웁니다.</summary>
@@ -355,6 +372,135 @@ namespace FtpUpdater.Client
             MessageBox.Show(this, "업로드할 폴더를 왼쪽 탐색기에서 먼저 선택하세요.", "알림",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return false;
+        }
+
+        // ═════════════════════════ 업로드 실행 (기록 남기기) ═════════════════════════
+
+        /// <summary>
+        /// [업로드 시작] 버튼: 대기열에서 "대기" 상태인 파일을 하나씩 올립니다.
+        /// 파일마다 서버에 "시작"과 "완료"를 알려서, 서버가 누가·언제·무엇을 올렸는지 기록합니다.
+        /// </summary>
+        private async void btnStartUpload_Click(object? sender, EventArgs e)
+        {
+            btnStartUpload.Enabled = false;
+            int successCount = 0;
+            int failCount = 0;
+
+            foreach (DataGridViewRow row in gridQueue.Rows)
+            {
+                string status = Convert.ToString(row.Cells[colQueueStatus.Index].Value) ?? "";
+                if (status != "대기")
+                {
+                    continue; // 이미 끝났거나 실패한 파일은 건너뜀
+                }
+
+                bool success = await UploadOneFileAsync(row);
+                if (success)
+                {
+                    successCount++;
+                }
+                else
+                {
+                    failCount++;
+                }
+            }
+
+            btnStartUpload.Enabled = true;
+            lblStatus.Text = "업로드 끝: 성공 " + successCount + "개, 실패 " + failCount + "개";
+        }
+
+        /// <summary>
+        /// 파일 하나를 올립니다. 성공하면 true.
+        ///   1) 파일 크기와 해시(SHA-256, 파일 내용의 지문)를 구합니다.
+        ///   2) 서버에 "올리기 시작"을 알립니다. → 서버가 기록을 만듦 (상태: 업로드 중)
+        ///   3) 실제 파일 전송 (오브젝트 스토리지 연결 후 이 자리에 들어갑니다)
+        ///   4) 서버에 "다 올렸음"을 알립니다. → 서버가 기록을 완료로 바꿈
+        /// </summary>
+        private async Task<bool> UploadOneFileAsync(DataGridViewRow row)
+        {
+            string localPath = (string)row.Tag!;
+            string folderPath = Convert.ToString(row.Cells[colQueueTarget.Index].Value) ?? "/";
+
+            // 1) 파일 크기와 해시
+            SetQueueRow(row, "0%", "확인 중");
+            long fileSize;
+            string fileHash;
+            try
+            {
+                fileSize = new FileInfo(localPath).Length;
+                fileHash = await ComputeFileHashAsync(localPath);
+            }
+            catch (Exception ex)
+            {
+                MarkQueueRowFailed(row, "파일을 읽을 수 없습니다: " + ex.Message);
+                return false;
+            }
+
+            // 2) 서버에 시작 알림 → 기록 생성
+            UploadRecord record;
+            try
+            {
+                record = await _api.StartUploadAsync(Path.GetFileName(localPath), fileSize, fileHash, folderPath);
+            }
+            catch (ApiException ex)
+            {
+                MarkQueueRowFailed(row, ex.Message);
+                return false;
+            }
+            SetQueueRow(row, "50%", "업로드 중");
+
+            // 3) 실제 파일 전송
+            //    아직 오브젝트 스토리지를 연결하지 않아서 비어 있습니다. (기록만 남깁니다)
+            //    연결하면: 여기서 파일을 보내고, 실패하면 서버에 실패를 알립니다.
+
+            // 4) 서버에 완료 알림 → 기록 완료
+            try
+            {
+                await _api.CompleteUploadAsync(record.Id);
+            }
+            catch (ApiException ex)
+            {
+                MarkQueueRowFailed(row, ex.Message);
+                return false;
+            }
+
+            SetQueueRow(row, "100%", "완료 (" + DisplayText.UploadAction(record.Action) + ")");
+            return true;
+        }
+
+        /// <summary>파일 내용으로 SHA-256 해시(64자리 글자)를 구합니다. 내용이 1바이트만 달라도 값이 달라집니다.</summary>
+        private static async Task<string> ComputeFileHashAsync(string path)
+        {
+            using (FileStream stream = File.OpenRead(path))
+            {
+                byte[] hash = await SHA256.HashDataAsync(stream);
+                return Convert.ToHexString(hash).ToLowerInvariant();
+            }
+        }
+
+        private void SetQueueRow(DataGridViewRow row, string progress, string status)
+        {
+            row.Cells[colQueueProgress.Index].Value = progress;
+            row.Cells[colQueueStatus.Index].Value = status;
+        }
+
+        /// <summary>실패로 표시하고, 상태 칸에 마우스를 올리면 이유가 보이게 합니다.</summary>
+        private void MarkQueueRowFailed(DataGridViewRow row, string reason)
+        {
+            SetQueueRow(row, "-", "실패");
+            row.Cells[colQueueStatus.Index].ToolTipText = reason;
+            lblStatus.Text = "실패: " + reason;
+        }
+
+        // ═════════════════════════ 업로드 기록 보기 ═════════════════════════
+
+        /// <summary>맨 왼쪽 시계 아이콘: 업로드 기록 창을 엽니다.</summary>
+        private void btnHistory_Click(object? sender, EventArgs e)
+        {
+            using (var historyForm = new UploadHistoryForm(_api))
+            {
+                historyForm.ShowDialog(this);
+            }
         }
 
         // ═════════════════════════ 탐색기 위쪽 작은 버튼 ═════════════════════════
@@ -374,26 +520,6 @@ namespace FtpUpdater.Client
             lblCurrentFolder.Text = "왼쪽 탐색기에서 폴더를 선택하세요.";
 
             await LoadTopFoldersAsync();
-        }
-
-        // ═════════════════════════ 도우미 ═════════════════════════
-
-        /// <summary>바이트 수를 "1.2 MB" 같은 읽기 쉬운 글자로 바꿉니다.</summary>
-        private static string FormatFileSize(long bytes)
-        {
-            if (bytes >= 1024L * 1024 * 1024)
-            {
-                return (bytes / (1024.0 * 1024 * 1024)).ToString("0.#") + " GB";
-            }
-            if (bytes >= 1024L * 1024)
-            {
-                return (bytes / (1024.0 * 1024)).ToString("0.#") + " MB";
-            }
-            if (bytes >= 1024)
-            {
-                return (bytes / 1024.0).ToString("0.#") + " KB";
-            }
-            return bytes + " B";
         }
     }
 }

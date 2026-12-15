@@ -12,6 +12,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /**
  * 모든 모듈에 공통으로 적용되는 오류 처리.
@@ -41,6 +42,14 @@ public class CommonExceptionHandler {
     public ApiError handleUnreadable(HttpMessageNotReadableException e) {
         log.info("읽을 수 없는 요청 본문: {}", e.getMessage());
         return new ApiError("INVALID_REQUEST", "요청 형식이 올바르지 않습니다.");
+    }
+
+    /** 주소에 붙은 값의 모양이 틀렸을 때 (예: 날짜 자리에 from=abc, 번호 자리에 글자) */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiError handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        log.info("잘못된 요청 값: {}={}", e.getName(), e.getValue());
+        return new ApiError("INVALID_REQUEST", "요청 값이 올바르지 않습니다. (" + e.getName() + ")");
     }
 
     @ExceptionHandler(Exception.class)

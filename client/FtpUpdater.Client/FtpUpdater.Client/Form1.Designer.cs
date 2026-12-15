@@ -37,6 +37,7 @@
             DataGridViewCellStyle dataGridViewCellStyle6 = new DataGridViewCellStyle();
             activityBar = new Panel();
             btnAccount = new Label();
+            btnHistory = new Label();
             btnQueue = new Label();
             btnExplorer = new Label();
             splitMain = new SplitContainer();
@@ -62,6 +63,7 @@
             colQueueStatus = new DataGridViewTextBoxColumn();
             pnlQueueHeader = new Panel();
             lblQueue = new Label();
+            btnStartUpload = new Button();
             btnClosePanel = new Label();
             statusStrip = new StatusStrip();
             lblStatusUser = new ToolStripStatusLabel();
@@ -94,6 +96,7 @@
             //
             activityBar.BackColor = Color.FromArgb(51, 51, 51);
             activityBar.Controls.Add(btnAccount);
+            activityBar.Controls.Add(btnHistory);
             activityBar.Controls.Add(btnQueue);
             activityBar.Controls.Add(btnExplorer);
             activityBar.Dock = DockStyle.Left;
@@ -117,6 +120,22 @@
             btnAccount.Text = "\uE77B";
             toolTip.SetToolTip(btnAccount, "계정");
             btnAccount.Click += btnAccount_Click;
+            //
+            // btnHistory
+            //
+            btnHistory.BackColor = Color.FromArgb(51, 51, 51);
+            btnHistory.Cursor = Cursors.Hand;
+            btnHistory.Dock = DockStyle.Top;
+            btnHistory.Font = new Font("Segoe MDL2 Assets", 16F);
+            btnHistory.ForeColor = Color.FromArgb(157, 157, 157);
+            btnHistory.Location = new Point(0, 96);
+            btnHistory.Name = "btnHistory";
+            btnHistory.Size = new Size(48, 48);
+            btnHistory.TabIndex = 3;
+            btnHistory.Text = "\uE81C";
+            btnHistory.TextAlign = ContentAlignment.MiddleCenter;
+            toolTip.SetToolTip(btnHistory, "업로드 기록 보기");
+            btnHistory.Click += btnHistory_Click;
             //
             // btnQueue
             //
@@ -474,10 +493,11 @@
             colQueueStatus.HeaderText = "상태";
             colQueueStatus.Name = "colQueueStatus";
             colQueueStatus.ReadOnly = true;
-            colQueueStatus.Width = 90;
+            colQueueStatus.Width = 140;
             //
             // pnlQueueHeader
             //
+            pnlQueueHeader.Controls.Add(btnStartUpload);
             pnlQueueHeader.Controls.Add(lblQueue);
             pnlQueueHeader.Controls.Add(btnClosePanel);
             pnlQueueHeader.Dock = DockStyle.Top;
@@ -497,6 +517,25 @@
             lblQueue.TabIndex = 0;
             lblQueue.Text = "업로드 대기열  (파일을 여기로 끌어다 놓아도 됩니다)";
             lblQueue.TextAlign = ContentAlignment.MiddleLeft;
+            //
+            // btnStartUpload
+            //
+            btnStartUpload.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnStartUpload.BackColor = Color.FromArgb(14, 99, 156);
+            btnStartUpload.Cursor = Cursors.Hand;
+            btnStartUpload.FlatAppearance.BorderColor = Color.FromArgb(14, 99, 156);
+            btnStartUpload.FlatAppearance.BorderSize = 0;
+            btnStartUpload.FlatAppearance.MouseDownBackColor = Color.FromArgb(11, 90, 142);
+            btnStartUpload.FlatAppearance.MouseOverBackColor = Color.FromArgb(17, 119, 187);
+            btnStartUpload.FlatStyle = FlatStyle.Flat;
+            btnStartUpload.ForeColor = Color.White;
+            btnStartUpload.Location = new Point(734, 4);
+            btnStartUpload.Name = "btnStartUpload";
+            btnStartUpload.Size = new Size(110, 27);
+            btnStartUpload.TabIndex = 2;
+            btnStartUpload.Text = "업로드 시작";
+            btnStartUpload.UseVisualStyleBackColor = false;
+            btnStartUpload.Click += btnStartUpload_Click;
             //
             // btnClosePanel
             //
@@ -612,6 +651,7 @@
         private Panel activityBar;
         private Label btnExplorer;
         private Label btnQueue;
+        private Label btnHistory;
         private Label btnAccount;
         private SplitContainer splitMain;
         private TreeView treeFolders;
@@ -637,6 +677,7 @@
         private Panel pnlQueueHeader;
         private Label lblQueue;
         private Label btnClosePanel;
+        private Button btnStartUpload;
         private StatusStrip statusStrip;
         private ToolStripStatusLabel lblStatusUser;
         private ToolStripStatusLabel lblStatusServer;
