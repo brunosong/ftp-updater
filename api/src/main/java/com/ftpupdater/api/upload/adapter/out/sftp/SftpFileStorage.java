@@ -4,6 +4,7 @@ import com.ftpupdater.api.upload.application.port.out.FileStorageException;
 import com.ftpupdater.api.upload.application.port.out.FileStoragePort;
 import com.ftpupdater.api.upload.application.port.out.StorageFileInfo;
 import com.ftpupdater.api.upload.application.port.out.StorageFolderVisitor;
+import com.ftpupdater.api.upload.application.port.out.UploadTarget;
 import com.ftpupdater.api.upload.domain.FolderPaths;
 import org.apache.sshd.client.SshClient;
 import org.apache.sshd.client.session.ClientSession;
@@ -15,6 +16,7 @@ import org.apache.sshd.sftp.common.SftpException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -27,6 +29,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -35,11 +38,15 @@ import java.util.UUID;
  * 업로드 한 건마다 SFTP 서버에 접속 → 로그인 → 저장 → 접속 끊기 를 합니다.
  * 저장소 훑기(동기화)는 한 번 접속해서 모든 폴더를 다 읽고 끊습니다.
  *
+ * 설정 app.storage.type 이 sftp 일 때(또는 비어 있을 때) 씁니다.
+ * SFTP 에는 "임시 업로드 주소" 기능이 없어서, 파일은 클라이언트 → API 서버 → SFTP 로 갑니다.
+ *
  * 보안:
  *   - 접속할 서버가 진짜인지 "서버 지문"으로 확인합니다. (가짜 서버에 비밀번호와 파일을 보내지 않게)
  *   - 비밀번호는 로그에 남기지 않습니다.
  */
 @Component
+@ConditionalOnProperty(name = "app.storage.type", havingValue = "sftp", matchIfMissing = true)
 class SftpFileStorage implements FileStoragePort, DisposableBean {
 
     private static final Logger log = LoggerFactory.getLogger(SftpFileStorage.class);
@@ -58,6 +65,31 @@ class SftpFileStorage implements FileStoragePort, DisposableBean {
     @Override
     public void destroy() {
         sshClient.stop();
+    }
+
+    /** SFTP 는 클라이언트가 직접 올릴 수 없으므로 "API 서버로 보내라"고 알려줍니다. */
+    @Override
+    public UploadTarget prepareUpload(String folderPath, String fileName, String sha256Hex) {
+        return UploadTarget.throughServer();
+    }
+
+    /** SFTP 는 파일 해시를 알려주지 않아서 sha256Hex 는 null 입니다. */
+    @Override
+    public Optional<StorageFileInfo> findFile(String folderPath, String fileName) {
+        checkConfigured();
+        String path = joinPath(remoteDirectory(folderPath), fileName);
+
+        try (ClientSession session = openSession();
+             SftpClient sftp = SftpClientFactory.instance().createSftpClient(session)) {
+            if (!exists(sftp, path)) {
+                return Optional.empty();
+            }
+            SftpClient.Attributes attributes = sftp.stat(path);
+            return Optional.of(new StorageFileInfo(fileName, attributes.getSize(),
+                    attributes.getModifyTime().toInstant(), null));
+        } catch (IOException e) {
+            throw new FileStorageException("파일 저장소(SFTP)에서 파일을 확인하지 못했습니다: " + e.getMessage(), e);
+        }
     }
 
     @Override
@@ -125,7 +157,7 @@ class SftpFileStorage implements FileStoragePort, DisposableBean {
             if (attributes.isDirectory()) {
                 foldersToRead.add(FolderPaths.child(folderPath, name));
             } else if (attributes.isRegularFile()) {
-                files.add(new StorageFileInfo(name, attributes.getSize(), attributes.getModifyTime().toInstant()));
+                files.add(new StorageFileInfo(name, attributes.getSize(), attributes.getModifyTime().toInstant(), null));
             }
         }
         return files;

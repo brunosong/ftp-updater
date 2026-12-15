@@ -4,6 +4,7 @@ import com.ftpupdater.api.common.web.ApiError;
 import com.ftpupdater.api.upload.application.port.in.ContentMismatchException;
 import com.ftpupdater.api.upload.application.port.in.SyncAlreadyRunningException;
 import com.ftpupdater.api.upload.application.port.in.UploadRecordNotFoundException;
+import com.ftpupdater.api.upload.application.port.in.UploadedFileNotFoundException;
 import com.ftpupdater.api.upload.application.port.out.FileStorageException;
 import com.ftpupdater.api.upload.domain.NotUploadOwnerException;
 import com.ftpupdater.api.upload.domain.UploadAlreadyFinishedException;
@@ -44,6 +45,13 @@ class UploadExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     ApiError handleContentMismatch(ContentMismatchException e) {
         return new ApiError("CONTENT_MISMATCH", e.getMessage());
+    }
+
+    /** "다 올렸어요" 했는데 저장소에 파일이 없음 → 기록은 이미 "실패"로 남음 */
+    @ExceptionHandler(UploadedFileNotFoundException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    ApiError handleUploadedFileNotFound(UploadedFileNotFoundException e) {
+        return new ApiError("FILE_NOT_IN_STORAGE", e.getMessage());
     }
 
     /** 파일 저장소(SFTP) 쪽 문제 → 502 (이 서버 뒤의 다른 서버가 실패). 기록은 이미 "실패"로 남음 */

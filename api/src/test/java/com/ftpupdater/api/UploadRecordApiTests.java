@@ -149,7 +149,10 @@ class UploadRecordApiTests {
                 .andExpect(jsonPath("$.status").value("UPLOADING"))
                 .andExpect(jsonPath("$.clientIp").value("127.0.0.1"))
                 .andExpect(jsonPath("$.clientVersion").value("1.2.3"))
-                .andExpect(jsonPath("$.startedAt").isNotEmpty());
+                .andExpect(jsonPath("$.startedAt").isNotEmpty())
+                // SFTP 저장소: 파일은 이 서버로 보내라고 알려줌
+                .andExpect(jsonPath("$.uploadTarget.direct").value(false))
+                .andExpect(jsonPath("$.uploadTarget.url").value(org.hamcrest.Matchers.endsWith("/content")));
     }
 
     @Test

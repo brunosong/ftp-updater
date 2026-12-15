@@ -42,7 +42,24 @@ app:
     password: ${INIT_ADMIN_PASSWORD}   # 비밀값
     display-name: 관리자
 
-  # ── 파일 저장소: SFTP ──
+  # ── 파일 저장소 종류 ──
+  #   s3   : S3 방식 오브젝트 스토리지 (운영). 앱이 임시 업로드 주소로 직접 올림 → 서버 부담 없음
+  #   sftp : SFTP 서버 (예: NAS, 개발·시험용). 앱 → API 서버 → SFTP
+  storage:
+    type: ${STORAGE_TYPE:sftp}
+
+  # ── 파일 저장소: S3 방식 (storage.type 이 s3 일 때) ──
+  s3:
+    endpoint: ${S3_ENDPOINT:}               # AWS S3 면 비워 둠. 예: https://kr.object.ncloudstorage.com
+    region: ${S3_REGION:us-east-1}          # 예: ap-northeast-2(AWS 서울), kr-standard(네이버)
+    bucket: ${S3_BUCKET:}
+    access-key: ${S3_ACCESS_KEY:}
+    secret-key: ${S3_SECRET_KEY:}           # 비밀값
+    base-prefix: ${S3_BASE_PREFIX:}         # 버킷 안에서 올릴 맨 위 폴더 (비우면 버킷 맨 위)
+    path-style: ${S3_PATH_STYLE:false}      # MinIO 는 true
+    upload-url-expiry: 15m                  # 임시 업로드 주소를 쓸 수 있는 시간
+
+  # ── 파일 저장소: SFTP (storage.type 이 sftp 일 때) ──
   # 비어 있으면 서버는 뜨지만, 업로드할 때 "SFTP 설정이 없다"는 오류가 납니다.
   sftp:
     host: ${SFTP_HOST:}

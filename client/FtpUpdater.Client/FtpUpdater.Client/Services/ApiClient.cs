@@ -22,8 +22,12 @@ namespace FtpUpdater.Client.Services
 
         private readonly HttpClient _http;
 
+        // 저장소(S3 등)에 직접 올릴 때 쓰는 것. 로그인 토큰을 붙이지 않습니다. (저장소에 우리 토큰을 보내면 안 됨)
+        private readonly HttpClient _storageHttp = new HttpClient();
+
         public ApiClient(string baseUrl)
         {
+            _storageHttp.Timeout = Timeout.InfiniteTimeSpan;
             _http = new HttpClient();
             _http.BaseAddress = new Uri(baseUrl);
             _http.Timeout = Timeout.InfiniteTimeSpan; // 요청마다 위의 시간을 따로 정합니다 (SendAsync)
@@ -119,23 +123,99 @@ namespace FtpUpdater.Client.Services
         }
 
         /// <summary>
-        /// 파일 내용을 서버로 보냅니다. 서버가 SFTP 에 저장하고, 내용이 시작 때 알린 해시와 같으면 기록을 "완료"로 바꿉니다.
-        /// 내 PC의 파일을 열 수 없으면 IOException 이 납니다. (서버 문제는 ApiException)
+        /// 파일 내용을 보냅니다. 보낼 곳은 업로드 시작 때 서버가 알려줍니다. (started.UploadTarget)
+        ///   - 저장소에 직접 (S3)  : 임시 업로드 주소로 올리고 → 서버에 "다 올렸어요" → 서버가 저장소에서 확인 후 완료
+        ///   - 서버로 (SFTP)       : 서버가 받아서 저장하고 확인까지 끝냄
+        /// 파일은 메모리에 다 올리지 않고, 읽는 대로 보냅니다.
+        ///
+        /// 내 PC의 파일을 열 수 없으면 IOException,
+        /// 저장소가 거부하면 StorageUploadException (서버에는 아직 실패가 안 알려진 상태),
+        /// 서버가 거부하면 ApiException (서버가 이미 실패로 기록한 상태)
         /// </summary>
-        public async Task<UploadRecord> SendFileContentAsync(long uploadId, string localPath)
+        public async Task<UploadRecord> SendFileContentAsync(UploadRecord started, string localPath)
+        {
+            UploadTarget? target = started.UploadTarget;
+            if (target == null)
+            {
+                throw new ApiException("서버가 파일을 보낼 곳을 알려주지 않았습니다.");
+            }
+
+            if (!target.Direct)
+            {
+                return await SendToServerAsync(target.Url, localPath);
+            }
+
+            await PutToStorageAsync(target, localPath);
+            var completeRequest = new HttpRequestMessage(HttpMethod.Post, "/api/uploads/" + started.Id + "/complete");
+            HttpResponseMessage response = await SendAsync(completeRequest, NormalTimeout);
+            return await ReadBodyAsync<UploadRecord>(response);
+        }
+
+        /// <summary>(SFTP) 이 서버로 파일을 보냅니다. 서버가 저장하고 확인까지 끝낸 기록을 돌려줍니다.</summary>
+        private async Task<UploadRecord> SendToServerAsync(string url, string localPath)
         {
             using (FileStream file = File.OpenRead(localPath))
             {
-                // 파일을 메모리에 다 올리지 않고, 읽는 대로 보냅니다.
                 var body = new StreamContent(file);
                 body.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
 
-                var request = new HttpRequestMessage(HttpMethod.Put, "/api/uploads/" + uploadId + "/content");
+                var request = new HttpRequestMessage(HttpMethod.Put, url);
                 request.Content = body;
 
                 HttpResponseMessage response = await SendAsync(request, FileSendTimeout);
                 return await ReadBodyAsync<UploadRecord>(response);
             }
+        }
+
+        /// <summary>
+        /// (S3) 임시 업로드 주소로 저장소에 직접 올립니다.
+        /// 서버가 알려준 머리글(파일 해시, 파일 종류)을 그대로 붙여야 합니다. 저장소가 서명과 해시를 확인합니다.
+        /// </summary>
+        private async Task PutToStorageAsync(UploadTarget target, string localPath)
+        {
+            using (FileStream file = File.OpenRead(localPath))
+            {
+                var request = new HttpRequestMessage(HttpMethod.Put, target.Url);
+                request.Content = new StreamContent(file);
+                foreach (KeyValuePair<string, string> header in target.Headers)
+                {
+                    AddStorageHeader(request, header.Key, header.Value);
+                }
+
+                HttpResponseMessage response;
+                using (var timer = new CancellationTokenSource(FileSendTimeout))
+                {
+                    try
+                    {
+                        response = await _storageHttp.SendAsync(request, timer.Token);
+                    }
+                    catch (HttpRequestException)
+                    {
+                        throw new StorageUploadException("파일 저장소에 연결할 수 없습니다.");
+                    }
+                    catch (TaskCanceledException)
+                    {
+                        throw new StorageUploadException("파일 저장소 응답이 너무 늦습니다.");
+                    }
+                }
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    throw new StorageUploadException("파일 저장소가 파일을 거부했습니다. (" + (int)response.StatusCode + ")\n"
+                        + "파일 내용이 바뀌었거나 업로드 주소가 만료되었을 수 있습니다.");
+                }
+            }
+        }
+
+        /// <summary>Content-Type 같은 "내용"에 대한 머리글은 Content 에, 나머지(x-amz-...)는 요청에 붙입니다.</summary>
+        private static void AddStorageHeader(HttpRequestMessage request, string name, string value)
+        {
+            if (name.StartsWith("Content-", StringComparison.OrdinalIgnoreCase))
+            {
+                request.Content!.Headers.TryAddWithoutValidation(name, value);
+                return;
+            }
+            request.Headers.TryAddWithoutValidation(name, value);
         }
 
         /// <summary>내 PC 쪽 문제로 파일을 못 보냈을 때, 이유와 함께 서버에 실패를 알립니다.</summary>
@@ -376,6 +456,9 @@ namespace FtpUpdater.Client.Services
         public DateTimeOffset StartedAt { get; set; }
         public DateTimeOffset? FinishedAt { get; set; }
 
+        // 파일을 보낼 곳 (업로드 시작 응답에만 들어 있음)
+        public UploadTarget? UploadTarget { get; set; }
+
         // 결과: Status 는 "UPLOADING"(업로드 중), "COMPLETED"(완료), "FAILED"(실패)
         public string Status { get; set; } = "";
         public string? FailReason { get; set; }
@@ -394,5 +477,27 @@ namespace FtpUpdater.Client.Services
         public ApiException(string message) : base(message)
         {
         }
+    }
+
+    /// <summary>
+    /// 파일 저장소(S3 등)에 직접 올리다 실패했을 때.
+    /// 서버는 아직 모르는 실패라서, 받은 쪽에서 서버에 실패를 알려야 합니다. (FailUploadAsync)
+    /// </summary>
+    public class StorageUploadException : ApiException
+    {
+        public StorageUploadException(string message) : base(message)
+        {
+        }
+    }
+
+    /// <summary>
+    /// 파일을 보낼 곳 (업로드 시작 때 서버가 알려줌).
+    /// Direct 가 true 면 Url 은 저장소의 임시 업로드 주소, false 면 이 API 서버의 주소입니다.
+    /// </summary>
+    public class UploadTarget
+    {
+        public bool Direct { get; set; }
+        public string Url { get; set; } = "";
+        public Dictionary<string, string> Headers { get; set; } = new Dictionary<string, string>();
     }
 }

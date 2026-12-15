@@ -6,7 +6,9 @@ import com.ftpupdater.api.upload.application.port.out.FileStoragePort;
 import com.ftpupdater.api.upload.application.port.out.LoadStoredFilePort;
 import com.ftpupdater.api.upload.application.port.out.LoadUploadRecordPort;
 import com.ftpupdater.api.upload.application.port.out.SaveStoredFilePort;
+import com.ftpupdater.api.upload.application.port.out.StorageFileInfo;
 import com.ftpupdater.api.upload.application.port.out.StorageFolderVisitor;
+import com.ftpupdater.api.upload.application.port.out.UploadTarget;
 import com.ftpupdater.api.upload.application.port.out.SaveUploadRecordPort;
 import com.ftpupdater.api.upload.domain.StoredFile;
 import com.ftpupdater.api.upload.domain.UploadRecord;
@@ -33,6 +35,16 @@ class UploadRecordServiceTest {
 
     /** 저장할 때 항상 예상하지 못한 오류를 내는 가짜 저장소 */
     private static class BrokenStorage implements FileStoragePort {
+        @Override
+        public UploadTarget prepareUpload(String folderPath, String fileName, String sha256Hex) {
+            return UploadTarget.throughServer();
+        }
+
+        @Override
+        public Optional<StorageFileInfo> findFile(String folderPath, String fileName) {
+            return Optional.empty();
+        }
+
         @Override
         public Instant store(String folderPath, String fileName, InputStream content, Runnable checkBeforeReplace) {
             throw new IllegalStateException("라이브러리 내부 오류 흉내");
@@ -99,7 +111,7 @@ class UploadRecordServiceTest {
         UploadRecordService service = new UploadRecordService(records, records, new BrokenStorage(), fileList, fileList);
 
         UploadRecord started = service.start(new StartUploadCommand("hong", "홍길동", "a.jpg", 1,
-                "a".repeat(64), "/images", "127.0.0.1", "1.0.0"));
+                "a".repeat(64), "/images", "127.0.0.1", "1.0.0")).record();
 
         assertThatThrownBy(() -> service.uploadContent(started.getId(), "hong", new ByteArrayInputStream(new byte[]{1})))
                 .isInstanceOf(IllegalStateException.class);

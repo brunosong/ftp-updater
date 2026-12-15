@@ -375,7 +375,7 @@ namespace FtpUpdater.Client
 
             SetQueuePanelOpen(true); // 대기열이 닫혀 있었으면 열어서 보여줌
             lblQueue.Text = "업로드 대기열  (" + gridQueue.RowCount + "개)";
-            lblStatus.Text = addedCount + "개 파일을 대기열에 추가했습니다. [업로드 시작]을 누르면 서버를 거쳐 SFTP 로 올라갑니다.";
+            lblStatus.Text = addedCount + "개 파일을 대기열에 추가했습니다. [업로드 시작]을 누르세요.";
         }
 
         /// <summary>폴더를 선택했는지 확인합니다. 안 했으면 안내 창을 띄웁니다.</summary>
@@ -449,7 +449,9 @@ namespace FtpUpdater.Client
         /// 파일 하나를 올립니다. 성공하면 true.
         ///   1) 파일 크기와 해시(SHA-256, 파일 내용의 지문)를 구합니다.
         ///   2) 서버에 "올리기 시작"을 알립니다. → 서버가 기록을 만듦 (상태: 업로드 중)
-        ///   3) 파일 내용을 서버로 보냅니다. → 서버가 SFTP 에 저장하고, 해시가 맞으면 기록을 "완료"로 바꿈
+        ///   3) 파일 내용을 보냅니다. 보낼 곳은 서버가 알려줍니다.
+        ///      - 운영(S3): 저장소에 직접 올리고 → 서버가 저장소에서 확인한 뒤 기록을 "완료"로 바꿈
+        ///      - NAS(SFTP): 서버로 보내면 → 서버가 저장하고 해시가 맞으면 기록을 "완료"로 바꿈
         /// "완료"는 서버가 파일을 실제로 저장하고 확인한 뒤에만 됩니다.
         /// </summary>
         private async Task<bool> UploadOneFileAsync(DataGridViewRow row)
@@ -485,10 +487,16 @@ namespace FtpUpdater.Client
             }
             SetQueueRow(row, "...", "전송 중");
 
-            // 3) 파일 내용 보내기 → 서버가 SFTP 에 저장하고 기록을 끝냄
+            // 3) 파일 내용 보내기 (S3: 저장소에 직접 / SFTP: 서버로) → 서버가 확인하고 기록을 끝냄
             try
             {
-                await _api.SendFileContentAsync(record.Id, localPath);
+                await _api.SendFileContentAsync(record, localPath);
+            }
+            catch (StorageUploadException ex)
+            {
+                // 저장소가 거부함 (내용이 다름, 주소 만료 등): 서버는 아직 모르므로 실패를 알립니다.
+                await ReportLocalFailureAsync(row, record.Id, ex.Message);
+                return false;
             }
             catch (ApiException ex)
             {

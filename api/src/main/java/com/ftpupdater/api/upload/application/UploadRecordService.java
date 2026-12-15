@@ -1,19 +1,24 @@
 package com.ftpupdater.api.upload.application;
 
+import com.ftpupdater.api.upload.application.port.in.CompleteUploadUseCase;
 import com.ftpupdater.api.upload.application.port.in.ContentMismatchException;
 import com.ftpupdater.api.upload.application.port.in.FailUploadUseCase;
 import com.ftpupdater.api.upload.application.port.in.SearchUploadRecordsUseCase;
 import com.ftpupdater.api.upload.application.port.in.StartUploadCommand;
 import com.ftpupdater.api.upload.application.port.in.StartUploadUseCase;
+import com.ftpupdater.api.upload.application.port.in.StartedUpload;
 import com.ftpupdater.api.upload.application.port.in.UploadContentUseCase;
 import com.ftpupdater.api.upload.application.port.in.UploadRecordNotFoundException;
 import com.ftpupdater.api.upload.application.port.in.UploadSearchCondition;
+import com.ftpupdater.api.upload.application.port.in.UploadedFileNotFoundException;
 import com.ftpupdater.api.upload.application.port.out.FileStorageException;
 import com.ftpupdater.api.upload.application.port.out.FileStoragePort;
 import com.ftpupdater.api.upload.application.port.out.LoadStoredFilePort;
 import com.ftpupdater.api.upload.application.port.out.SaveStoredFilePort;
 import com.ftpupdater.api.upload.application.port.out.LoadUploadRecordPort;
 import com.ftpupdater.api.upload.application.port.out.SaveUploadRecordPort;
+import com.ftpupdater.api.upload.application.port.out.StorageFileInfo;
+import com.ftpupdater.api.upload.application.port.out.UploadTarget;
 import com.ftpupdater.api.upload.domain.StoredFile;
 import com.ftpupdater.api.upload.domain.UploadAction;
 import com.ftpupdater.api.upload.domain.UploadRecord;
@@ -27,28 +32,42 @@ import java.io.InputStream;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * [유스케이스 구현] 업로드 기록 남기기, 파일 저장, 기록 검색.
  *
  * 업로드 한 건의 흐름:
- *   1) start()         기록 생성 (상태: 업로드 중)
- *   2) uploadContent() 파일을 받아 저장소에 저장하고, 해시가 맞으면 기록 완료 + 파일 목록(DB)에 반영
- *      (클라이언트가 파일을 못 보내게 되면 fail() 로 실패를 알림)
+ *   1) start()  기록 생성 (상태: 업로드 중) + 파일을 보낼 곳을 알려줌
+ *   2) 저장소 종류에 따라:
+ *      - S3   : 클라이언트가 임시 업로드 주소로 저장소에 직접 올리고 → complete()
+ *               서버가 저장소에서 파일(크기, 해시)을 확인한 뒤 기록 완료
+ *      - SFTP : 클라이언트가 API 서버로 보내면 → uploadContent()
+ *               서버가 받아서 저장하고, 해시가 맞으면 기록 완료
+ *   3) 완료되면 파일 목록(DB)에도 반영
+ *   (클라이언트가 파일을 못 보내게 되면 fail() 로 실패를 알림)
  *
  * "언제"는 항상 서버 시각(Instant.now())을 씁니다. 사용자 PC 시계는 틀리거나 바뀔 수 있어서 믿지 않습니다.
  */
 @Service
 @Transactional
-class UploadRecordService implements StartUploadUseCase, UploadContentUseCase, FailUploadUseCase, SearchUploadRecordsUseCase {
+class UploadRecordService implements StartUploadUseCase, UploadContentUseCase, CompleteUploadUseCase,
+        FailUploadUseCase, SearchUploadRecordsUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(UploadRecordService.class);
 
     /** 검색 한 번에 돌려주는 최대 개수 (너무 많이 요청해서 서버가 느려지지 않게) */
     private static final int MAX_SEARCH_SIZE = 100;
+
+    /**
+     * 저장소가 해시를 알려주지 않을 때, "이번 업로드로 올라온 파일인지"를 수정 시각으로 봅니다.
+     * 이 서버와 저장소의 시계가 조금 다를 수 있어서 그만큼 여유를 둡니다.
+     */
+    private static final Duration CLOCK_TOLERANCE = Duration.ofMinutes(5);
 
     private final LoadUploadRecordPort loadPort;
     private final SaveUploadRecordPort savePort;
@@ -68,7 +87,7 @@ class UploadRecordService implements StartUploadUseCase, UploadContentUseCase, F
     // ═════════════════════════ 1) 업로드 시작 ═════════════════════════
 
     @Override
-    public UploadRecord start(StartUploadCommand command) {
+    public StartedUpload start(StartUploadCommand command) {
         UploadAction action = decideAction(command.folderPath(), command.fileName());
 
         UploadRecord record = UploadRecord.start(
@@ -80,7 +99,9 @@ class UploadRecordService implements StartUploadUseCase, UploadContentUseCase, F
 
         log.info("업로드 시작 #{}: {} → {}/{} ({}, {}바이트)", saved.getId(), saved.getUsername(),
                 saved.getFolderPath(), saved.getFileName(), action, saved.getFileSize());
-        return saved;
+
+        UploadTarget target = fileStorage.prepareUpload(saved.getFolderPath(), saved.getFileName(), saved.getFileHash());
+        return new StartedUpload(saved, target);
     }
 
     /**
@@ -98,7 +119,66 @@ class UploadRecordService implements StartUploadUseCase, UploadContentUseCase, F
         return UploadAction.NEW;
     }
 
-    // ═════════════════════════ 2) 파일 받아서 저장 ═════════════════════════
+    // ═════════════════════════ 2-1) S3: 직접 올린 뒤 확인 ═════════════════════════
+
+    /**
+     * 클라이언트가 "다 올렸어요" 하면, 저장소에서 파일을 직접 확인합니다.
+     *   - 파일이 있는지
+     *   - 크기가 시작 때 알린 크기와 같은지
+     *   - 해시가 같은지 (저장소가 해시를 알려줄 때) / 이번에 올라온 파일인지 (해시를 모를 때 수정 시각으로)
+     * 하나라도 아니면 기록을 "실패"로 남기고 오류를 냅니다.
+     */
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public UploadRecord complete(long uploadId, String requesterUsername) {
+        UploadRecord record = findRecord(uploadId);
+        record.checkCanReceiveContent(requesterUsername); // 본인, 아직 안 끝난 기록인지
+
+        StorageFileInfo stored;
+        try {
+            stored = checkUploadedFile(record);
+        } catch (UploadedFileNotFoundException | ContentMismatchException | FileStorageException e) {
+            markFailed(record, requesterUsername, e.getMessage());
+            throw e;
+        }
+
+        record.complete(requesterUsername, Instant.now());
+        UploadRecord saved = savePort.save(record);
+        log.info("업로드 완료 #{} (저장소 확인): {}/{}", uploadId, saved.getFolderPath(), saved.getFileName());
+
+        updateFileList(saved, stored.modifiedAt());
+        return saved;
+    }
+
+    private StorageFileInfo checkUploadedFile(UploadRecord record) {
+        Optional<StorageFileInfo> found = fileStorage.findFile(record.getFolderPath(), record.getFileName());
+        if (found.isEmpty()) {
+            throw new UploadedFileNotFoundException(record.getFolderPath(), record.getFileName());
+        }
+
+        StorageFileInfo stored = found.get();
+        if (stored.size() != record.getFileSize()) {
+            throw new ContentMismatchException(record.getFileSize(), stored.size());
+        }
+
+        if (stored.sha256Hex() != null) {
+            if (!stored.sha256Hex().equals(record.getFileHash())) {
+                throw new ContentMismatchException(record.getFileHash(), stored.sha256Hex());
+            }
+            return stored;
+        }
+
+        // 저장소가 해시를 모름: 업로드 시작 뒤에 바뀐 파일인지로 확인 (예전부터 있던 같은 크기 파일로 속지 않게)
+        log.warn("저장소가 해시를 알려주지 않아 크기와 수정 시각으로만 확인합니다: {}/{}",
+                record.getFolderPath(), record.getFileName());
+        Instant earliest = record.getStartedAt().minus(CLOCK_TOLERANCE);
+        if (stored.modifiedAt().isBefore(earliest)) {
+            throw new UploadedFileNotFoundException(record.getFolderPath(), record.getFileName());
+        }
+        return stored;
+    }
+
+    // ═════════════════════════ 2-2) SFTP: 서버가 파일 받아서 저장 ═════════════════════════
 
     /**
      * 파일 전송은 오래 걸릴 수 있어서, 그동안 DB 트랜잭션을 잡고 있지 않습니다. (NOT_SUPPORTED)

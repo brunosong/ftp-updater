@@ -26,7 +26,25 @@ app:
   init-admin:
     password: <최초 관리자 비밀번호>
 
-  # SFTP 접속 정보 (오브젝트 스토리지 쪽에서 안내받은 값)
+  # 파일 저장소 종류: s3 (오브젝트 스토리지) 또는 sftp (NAS 등)
+  storage:
+    type: sftp
+
+  # S3 방식 오브젝트 스토리지 (storage.type: s3 일 때)
+  #   이 PC에서 시험 (S3 방식 무료 저장소 RustFS, 열쇠는 아무 값이나 정해서):
+  #     docker run -d --name s3-dev -p 9000:9000 -p 9001:9001 -e RUSTFS_ACCESS_KEY=<열쇠 아이디> -e RUSTFS_SECRET_KEY=<열쇠 비밀값> rustfs/rustfs
+  #   → http://127.0.0.1:9001 (관리 화면)에서 버킷을 만들고, 위 열쇠를 아래에 넣으세요. path-style 은 true.
+  s3:
+    # 내 PC의 Docker 저장소는 localhost 대신 127.0.0.1 을 쓰세요. (localhost 는 IPv6 를 먼저 시도해서 첫 업로드가 20초쯤 늦어짐)
+    endpoint: <저장소 주소, AWS S3 면 비워 둠. 내 PC 예: http://127.0.0.1:9000>
+    region: <지역, 예: ap-northeast-2 / kr-standard / us-east-1(MinIO)>
+    bucket: <버킷 이름>
+    access-key: <열쇠 아이디>
+    secret-key: <열쇠 비밀값>
+    base-prefix: <버킷 안의 맨 위 폴더, 예: cdn (비우면 버킷 맨 위)>
+    path-style: false   # MinIO 는 true
+
+  # SFTP 접속 정보 (storage.type: sftp 일 때)
   sftp:
     host: <SFTP 서버 주소>
     port: 22
