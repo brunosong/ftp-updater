@@ -35,301 +35,600 @@
             DataGridViewCellStyle dataGridViewCellStyle4 = new DataGridViewCellStyle();
             DataGridViewCellStyle dataGridViewCellStyle5 = new DataGridViewCellStyle();
             DataGridViewCellStyle dataGridViewCellStyle6 = new DataGridViewCellStyle();
-            activityBar = new Panel();
-            btnAccount = new Label();
-            btnHistory = new Label();
-            btnQueue = new Label();
-            btnExplorer = new Label();
+            DataGridViewCellStyle dataGridViewCellStyle7 = new DataGridViewCellStyle();
+            DataGridViewCellStyle dataGridViewCellStyle8 = new DataGridViewCellStyle();
+            DataGridViewCellStyle dataGridViewCellStyle9 = new DataGridViewCellStyle();
+            DataGridViewCellStyle dataGridViewCellStyle10 = new DataGridViewCellStyle();
+            DataGridViewCellStyle dataGridViewCellStyle11 = new DataGridViewCellStyle();
+            DataGridViewCellStyle dataGridViewCellStyle12 = new DataGridViewCellStyle();
+            menuMain = new MenuStrip();
+            menuFile = new ToolStripMenuItem();
+            menuFileUploadFiles = new ToolStripMenuItem();
+            menuFileUploadFolder = new ToolStripMenuItem();
+            menuFileSeparator1 = new ToolStripSeparator();
+            menuFileLogout = new ToolStripMenuItem();
+            menuFileExit = new ToolStripMenuItem();
+            menuServer = new ToolStripMenuItem();
+            menuServerRefresh = new ToolStripMenuItem();
+            menuServerSeparator1 = new ToolStripSeparator();
+            menuServerDownload = new ToolStripMenuItem();
+            menuServerNewFolder = new ToolStripMenuItem();
+            menuServerRename = new ToolStripMenuItem();
+            menuServerDelete = new ToolStripMenuItem();
+            menuServerSeparator2 = new ToolStripSeparator();
+            menuServerSync = new ToolStripMenuItem();
+            menuServerHistory = new ToolStripMenuItem();
+            menuTransfer = new ToolStripMenuItem();
+            menuTransferStart = new ToolStripMenuItem();
+            menuTransferStop = new ToolStripMenuItem();
+            menuTransferSeparator1 = new ToolStripSeparator();
+            menuAutoStart = new ToolStripMenuItem();
+            menuTransferSeparator2 = new ToolStripSeparator();
+            menuTransferRetry = new ToolStripMenuItem();
+            menuTransferClearDone = new ToolStripMenuItem();
+            menuView = new ToolStripMenuItem();
+            menuViewLocal = new ToolStripMenuItem();
+            menuViewTransfers = new ToolStripMenuItem();
+            menuHelp = new ToolStripMenuItem();
+            menuHelpUsage = new ToolStripMenuItem();
+            menuHelpAbout = new ToolStripMenuItem();
+            toolMain = new ToolStrip();
+            tbUploadFiles = new ToolStripButton();
+            tbUploadFolder = new ToolStripButton();
+            tbDownload = new ToolStripButton();
+            tbSeparator1 = new ToolStripSeparator();
+            tbStartTransfer = new ToolStripButton();
+            tbStopTransfer = new ToolStripButton();
+            tbSeparator2 = new ToolStripSeparator();
+            tbRefresh = new ToolStripButton();
+            tbNewFolder = new ToolStripButton();
+            tbRename = new ToolStripButton();
+            tbDelete = new ToolStripButton();
+            tbSeparator3 = new ToolStripSeparator();
+            tbSync = new ToolStripButton();
+            tbHistory = new ToolStripButton();
+            tbAccount = new ToolStripDropDownButton();
+            menuUserName = new ToolStripMenuItem();
+            menuAccountSeparator = new ToolStripSeparator();
+            menuLogout = new ToolStripMenuItem();
             splitMain = new SplitContainer();
-            treeFolders = new TreeView();
-            pnlExplorerHeader = new Panel();
-            lblExplorer = new Label();
-            btnNewFolder = new Label();
-            btnRefresh = new Label();
-            btnSync = new Label();
-            splitRight = new SplitContainer();
-            gridFiles = new DataGridView();
-            colFileName = new DataGridViewTextBoxColumn();
-            colFileSize = new DataGridViewTextBoxColumn();
-            colFileType = new DataGridViewTextBoxColumn();
-            colUpdatedAt = new DataGridViewTextBoxColumn();
-            colUploadedBy = new DataGridViewTextBoxColumn();
-            lblCurrentFolder = new Label();
-            pnlTabBar = new Panel();
-            btnUpload = new Button();
-            lblTab = new Label();
+            splitPanes = new SplitContainer();
+            splitLocal = new SplitContainer();
+            treeLocal = new TreeView();
+            gridLocal = new DataGridView();
+            colLocalName = new DataGridViewTextBoxColumn();
+            colLocalSize = new DataGridViewTextBoxColumn();
+            colLocalType = new DataGridViewTextBoxColumn();
+            colLocalModified = new DataGridViewTextBoxColumn();
+            localMenu = new ContextMenuStrip(components);
+            menuLocalUpload = new ToolStripMenuItem();
+            menuLocalSeparator1 = new ToolStripSeparator();
+            menuLocalOpen = new ToolStripMenuItem();
+            menuLocalShowInExplorer = new ToolStripMenuItem();
+            menuLocalSeparator2 = new ToolStripSeparator();
+            menuLocalRefresh = new ToolStripMenuItem();
+            pnlLocalAddress = new Panel();
+            txtLocalPath = new TextBox();
+            btnLocalUp = new Button();
+            lblLocalTitle = new Label();
+            splitRemote = new SplitContainer();
+            treeRemote = new TreeView();
+            gridRemote = new DataGridView();
+            colRemoteName = new DataGridViewTextBoxColumn();
+            colRemoteSize = new DataGridViewTextBoxColumn();
+            colRemoteType = new DataGridViewTextBoxColumn();
+            colRemoteModified = new DataGridViewTextBoxColumn();
+            colRemoteUploadedBy = new DataGridViewTextBoxColumn();
+            remoteMenu = new ContextMenuStrip(components);
+            menuRemoteDownload = new ToolStripMenuItem();
+            menuRemoteSeparator1 = new ToolStripSeparator();
+            menuRemoteNewFolder = new ToolStripMenuItem();
+            menuRemoteRename = new ToolStripMenuItem();
+            menuRemoteDelete = new ToolStripMenuItem();
+            menuRemoteSeparator2 = new ToolStripSeparator();
+            menuRemoteHistory = new ToolStripMenuItem();
+            menuRemoteSeparator3 = new ToolStripSeparator();
+            menuRemoteRefresh = new ToolStripMenuItem();
+            pnlRemoteAddress = new Panel();
+            txtRemotePath = new TextBox();
+            btnRemoteUp = new Button();
+            lblRemoteTitle = new Label();
+            tabTransfer = new TabControl();
+            tabQueue = new TabPage();
             gridQueue = new DataGridView();
-            colQueueFile = new DataGridViewTextBoxColumn();
-            colQueueTarget = new DataGridViewTextBoxColumn();
-            colQueueProgress = new DataGridViewTextBoxColumn();
+            colQueueDirection = new DataGridViewTextBoxColumn();
+            colQueueLocal = new DataGridViewTextBoxColumn();
+            colQueueRemote = new DataGridViewTextBoxColumn();
+            colQueueSize = new DataGridViewTextBoxColumn();
             colQueueStatus = new DataGridViewTextBoxColumn();
-            pnlQueueHeader = new Panel();
-            lblQueue = new Label();
-            btnStartUpload = new Button();
-            btnClosePanel = new Label();
+            queueMenu = new ContextMenuStrip(components);
+            menuQueueRemove = new ToolStripMenuItem();
+            menuQueueClear = new ToolStripMenuItem();
+            tabDone = new TabPage();
+            gridDone = new DataGridView();
+            colDoneTime = new DataGridViewTextBoxColumn();
+            colDoneDirection = new DataGridViewTextBoxColumn();
+            colDoneLocal = new DataGridViewTextBoxColumn();
+            colDoneRemote = new DataGridViewTextBoxColumn();
+            colDoneSize = new DataGridViewTextBoxColumn();
+            colDoneResult = new DataGridViewTextBoxColumn();
+            colDoneReason = new DataGridViewTextBoxColumn();
+            doneMenu = new ContextMenuStrip(components);
+            menuDoneRetry = new ToolStripMenuItem();
+            menuDoneClear = new ToolStripMenuItem();
+            tabLog = new TabPage();
+            listLog = new ListBox();
             statusStrip = new StatusStrip();
             lblStatusUser = new ToolStripStatusLabel();
             lblStatusServer = new ToolStripStatusLabel();
             lblStatus = new ToolStripStatusLabel();
-            accountMenu = new ContextMenuStrip(components);
-            menuUserName = new ToolStripMenuItem();
-            menuSeparator = new ToolStripSeparator();
-            menuLogout = new ToolStripMenuItem();
+            progressTransfer = new ToolStripProgressBar();
             toolTip = new ToolTip(components);
-            activityBar.SuspendLayout();
+            menuMain.SuspendLayout();
+            toolMain.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)splitMain).BeginInit();
             splitMain.Panel1.SuspendLayout();
             splitMain.Panel2.SuspendLayout();
             splitMain.SuspendLayout();
-            pnlExplorerHeader.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)splitRight).BeginInit();
-            splitRight.Panel1.SuspendLayout();
-            splitRight.Panel2.SuspendLayout();
-            splitRight.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)gridFiles).BeginInit();
-            pnlTabBar.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)splitPanes).BeginInit();
+            splitPanes.Panel1.SuspendLayout();
+            splitPanes.Panel2.SuspendLayout();
+            splitPanes.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)splitLocal).BeginInit();
+            splitLocal.Panel1.SuspendLayout();
+            splitLocal.Panel2.SuspendLayout();
+            splitLocal.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)gridLocal).BeginInit();
+            localMenu.SuspendLayout();
+            pnlLocalAddress.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)splitRemote).BeginInit();
+            splitRemote.Panel1.SuspendLayout();
+            splitRemote.Panel2.SuspendLayout();
+            splitRemote.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)gridRemote).BeginInit();
+            remoteMenu.SuspendLayout();
+            pnlRemoteAddress.SuspendLayout();
+            tabTransfer.SuspendLayout();
+            tabQueue.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)gridQueue).BeginInit();
-            pnlQueueHeader.SuspendLayout();
+            queueMenu.SuspendLayout();
+            tabDone.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)gridDone).BeginInit();
+            doneMenu.SuspendLayout();
+            tabLog.SuspendLayout();
             statusStrip.SuspendLayout();
-            accountMenu.SuspendLayout();
             SuspendLayout();
             //
-            // activityBar
+            // menuMain (맨 위 메뉴: 파일 / 서버 / 전송 / 보기 / 도움말)
             //
-            activityBar.BackColor = Color.FromArgb(51, 51, 51);
-            activityBar.Controls.Add(btnAccount);
-            activityBar.Controls.Add(btnHistory);
-            activityBar.Controls.Add(btnQueue);
-            activityBar.Controls.Add(btnExplorer);
-            activityBar.Dock = DockStyle.Left;
-            activityBar.Location = new Point(0, 0);
-            activityBar.Name = "activityBar";
-            activityBar.Size = new Size(48, 658);
-            activityBar.TabIndex = 0;
+            menuMain.Items.AddRange(new ToolStripItem[] { menuFile, menuServer, menuTransfer, menuView, menuHelp });
+            menuMain.Location = new Point(0, 0);
+            menuMain.Name = "menuMain";
+            menuMain.Size = new Size(1280, 24);
+            menuMain.TabIndex = 0;
             //
-            // btnAccount
+            // menuFile
             //
-            btnAccount.Dock = DockStyle.Bottom;
-            btnAccount.BackColor = Color.FromArgb(51, 51, 51);
-            btnAccount.Font = new Font("Segoe MDL2 Assets", 16F);
-            btnAccount.ForeColor = Color.FromArgb(157, 157, 157);
-            btnAccount.Location = new Point(0, 610);
-            btnAccount.Cursor = Cursors.Hand;
-            btnAccount.Name = "btnAccount";
-            btnAccount.TextAlign = ContentAlignment.MiddleCenter;
-            btnAccount.Size = new Size(48, 48);
-            btnAccount.TabIndex = 2;
-            btnAccount.Text = "\uE77B";
-            toolTip.SetToolTip(btnAccount, "계정");
-            btnAccount.Click += btnAccount_Click;
+            menuFile.DropDownItems.AddRange(new ToolStripItem[] { menuFileUploadFiles, menuFileUploadFolder, menuFileSeparator1, menuFileLogout, menuFileExit });
+            menuFile.Name = "menuFile";
+            menuFile.Text = "파일(&F)";
             //
-            // btnHistory
+            // menuFileUploadFiles
             //
-            btnHistory.BackColor = Color.FromArgb(51, 51, 51);
-            btnHistory.Cursor = Cursors.Hand;
-            btnHistory.Dock = DockStyle.Top;
-            btnHistory.Font = new Font("Segoe MDL2 Assets", 16F);
-            btnHistory.ForeColor = Color.FromArgb(157, 157, 157);
-            btnHistory.Location = new Point(0, 96);
-            btnHistory.Name = "btnHistory";
-            btnHistory.Size = new Size(48, 48);
-            btnHistory.TabIndex = 3;
-            btnHistory.Text = "\uE81C";
-            btnHistory.TextAlign = ContentAlignment.MiddleCenter;
-            toolTip.SetToolTip(btnHistory, "업로드 기록 보기");
-            btnHistory.Click += btnHistory_Click;
+            menuFileUploadFiles.Name = "menuFileUploadFiles";
+            menuFileUploadFiles.ShortcutKeys = Keys.Control | Keys.U;
+            menuFileUploadFiles.Text = "파일 올리기...";
+            menuFileUploadFiles.Click += UploadFiles_Click;
             //
-            // btnQueue
+            // menuFileUploadFolder
             //
-            btnQueue.Dock = DockStyle.Top;
-            btnQueue.BackColor = Color.FromArgb(51, 51, 51);
-            btnQueue.Font = new Font("Segoe MDL2 Assets", 16F);
-            btnQueue.ForeColor = Color.White;
-            btnQueue.Location = new Point(0, 48);
-            btnQueue.Cursor = Cursors.Hand;
-            btnQueue.Name = "btnQueue";
-            btnQueue.TextAlign = ContentAlignment.MiddleCenter;
-            btnQueue.Size = new Size(48, 48);
-            btnQueue.TabIndex = 1;
-            btnQueue.Text = "\uE898";
-            toolTip.SetToolTip(btnQueue, "업로드 대기열 열기/닫기");
-            btnQueue.Click += btnQueue_Click;
+            menuFileUploadFolder.Name = "menuFileUploadFolder";
+            menuFileUploadFolder.Text = "폴더 통째로 올리기...";
+            menuFileUploadFolder.Click += UploadFolder_Click;
             //
-            // btnExplorer
+            // menuFileSeparator1
             //
-            btnExplorer.Dock = DockStyle.Top;
-            btnExplorer.BackColor = Color.FromArgb(51, 51, 51);
-            btnExplorer.Font = new Font("Segoe MDL2 Assets", 16F);
-            btnExplorer.ForeColor = Color.White;
-            btnExplorer.Location = new Point(0, 0);
-            btnExplorer.Cursor = Cursors.Hand;
-            btnExplorer.Name = "btnExplorer";
-            btnExplorer.TextAlign = ContentAlignment.MiddleCenter;
-            btnExplorer.Size = new Size(48, 48);
-            btnExplorer.TabIndex = 0;
-            btnExplorer.Text = "\uED25";
-            toolTip.SetToolTip(btnExplorer, "탐색기 열기/닫기");
-            btnExplorer.Click += btnExplorer_Click;
+            menuFileSeparator1.Name = "menuFileSeparator1";
             //
-            // splitMain
+            // menuFileLogout
             //
-            splitMain.BackColor = Color.FromArgb(43, 43, 43);
+            menuFileLogout.Name = "menuFileLogout";
+            menuFileLogout.Text = "로그아웃";
+            menuFileLogout.Click += Logout_Click;
+            //
+            // menuFileExit
+            //
+            menuFileExit.Name = "menuFileExit";
+            menuFileExit.Text = "끝내기";
+            menuFileExit.Click += Exit_Click;
+            //
+            // menuServer
+            //
+            menuServer.DropDownItems.AddRange(new ToolStripItem[] { menuServerRefresh, menuServerSeparator1, menuServerDownload, menuServerNewFolder, menuServerRename, menuServerDelete, menuServerSeparator2, menuServerSync, menuServerHistory });
+            menuServer.Name = "menuServer";
+            menuServer.Text = "서버(&S)";
+            //
+            // menuServerRefresh
+            //
+            menuServerRefresh.Name = "menuServerRefresh";
+            menuServerRefresh.ShortcutKeys = Keys.F5;
+            menuServerRefresh.Text = "새로고침";
+            menuServerRefresh.Click += Refresh_Click;
+            //
+            // menuServerSeparator1
+            //
+            menuServerSeparator1.Name = "menuServerSeparator1";
+            //
+            // menuServerDownload
+            //
+            menuServerDownload.Name = "menuServerDownload";
+            menuServerDownload.Text = "내려받기";
+            menuServerDownload.Click += Download_Click;
+            //
+            // menuServerNewFolder
+            //
+            menuServerNewFolder.Name = "menuServerNewFolder";
+            menuServerNewFolder.Text = "새 폴더";
+            menuServerNewFolder.Click += NewFolder_Click;
+            //
+            // menuServerRename
+            //
+            menuServerRename.Name = "menuServerRename";
+            menuServerRename.ShortcutKeyDisplayString = "F2";
+            menuServerRename.Text = "이름 바꾸기";
+            menuServerRename.Click += Rename_Click;
+            //
+            // menuServerDelete
+            //
+            menuServerDelete.Name = "menuServerDelete";
+            menuServerDelete.ShortcutKeyDisplayString = "Del";
+            menuServerDelete.Text = "삭제";
+            menuServerDelete.Click += Delete_Click;
+            //
+            // menuServerSeparator2
+            //
+            menuServerSeparator2.Name = "menuServerSeparator2";
+            //
+            // menuServerSync
+            //
+            menuServerSync.Name = "menuServerSync";
+            menuServerSync.Text = "저장소와 목록 맞추기 (동기화)";
+            menuServerSync.Click += Sync_Click;
+            //
+            // menuServerHistory
+            //
+            menuServerHistory.Name = "menuServerHistory";
+            menuServerHistory.ShortcutKeys = Keys.Control | Keys.H;
+            menuServerHistory.Text = "업로드 기록 보기";
+            menuServerHistory.Click += History_Click;
+            //
+            // menuTransfer
+            //
+            menuTransfer.DropDownItems.AddRange(new ToolStripItem[] { menuTransferStart, menuTransferStop, menuTransferSeparator1, menuAutoStart, menuTransferSeparator2, menuTransferRetry, menuTransferClearDone });
+            menuTransfer.Name = "menuTransfer";
+            menuTransfer.Text = "전송(&T)";
+            //
+            // menuTransferStart
+            //
+            menuTransferStart.Name = "menuTransferStart";
+            menuTransferStart.Text = "전송 시작";
+            menuTransferStart.Click += StartTransfer_Click;
+            //
+            // menuTransferStop
+            //
+            menuTransferStop.Enabled = false;
+            menuTransferStop.Name = "menuTransferStop";
+            menuTransferStop.Text = "전송 멈춤 (지금 파일까지만)";
+            menuTransferStop.Click += StopTransfer_Click;
+            //
+            // menuTransferSeparator1
+            //
+            menuTransferSeparator1.Name = "menuTransferSeparator1";
+            //
+            // menuAutoStart
+            //
+            menuAutoStart.Checked = true;
+            menuAutoStart.CheckOnClick = true;
+            menuAutoStart.CheckState = CheckState.Checked;
+            menuAutoStart.Name = "menuAutoStart";
+            menuAutoStart.Text = "목록에 넣으면 바로 전송";
+            //
+            // menuTransferSeparator2
+            //
+            menuTransferSeparator2.Name = "menuTransferSeparator2";
+            //
+            // menuTransferRetry
+            //
+            menuTransferRetry.Name = "menuTransferRetry";
+            menuTransferRetry.Text = "실패한 전송 다시 시도";
+            menuTransferRetry.Click += RetryFailed_Click;
+            //
+            // menuTransferClearDone
+            //
+            menuTransferClearDone.Name = "menuTransferClearDone";
+            menuTransferClearDone.Text = "끝난 전송 목록 지우기";
+            menuTransferClearDone.Click += ClearDone_Click;
+            //
+            // menuView
+            //
+            menuView.DropDownItems.AddRange(new ToolStripItem[] { menuViewLocal, menuViewTransfers });
+            menuView.Name = "menuView";
+            menuView.Text = "보기(&V)";
+            //
+            // menuViewLocal
+            //
+            menuViewLocal.Checked = true;
+            menuViewLocal.CheckOnClick = true;
+            menuViewLocal.CheckState = CheckState.Checked;
+            menuViewLocal.Name = "menuViewLocal";
+            menuViewLocal.Text = "내 PC 창";
+            menuViewLocal.CheckedChanged += menuViewLocal_CheckedChanged;
+            //
+            // menuViewTransfers
+            //
+            menuViewTransfers.Checked = true;
+            menuViewTransfers.CheckOnClick = true;
+            menuViewTransfers.CheckState = CheckState.Checked;
+            menuViewTransfers.Name = "menuViewTransfers";
+            menuViewTransfers.Text = "전송 창";
+            menuViewTransfers.CheckedChanged += menuViewTransfers_CheckedChanged;
+            //
+            // menuHelp
+            //
+            menuHelp.DropDownItems.AddRange(new ToolStripItem[] { menuHelpUsage, menuHelpAbout });
+            menuHelp.Name = "menuHelp";
+            menuHelp.Text = "도움말(&H)";
+            //
+            // menuHelpUsage
+            //
+            menuHelpUsage.Name = "menuHelpUsage";
+            menuHelpUsage.ShortcutKeys = Keys.F1;
+            menuHelpUsage.Text = "사용법";
+            menuHelpUsage.Click += menuHelpUsage_Click;
+            //
+            // menuHelpAbout
+            //
+            menuHelpAbout.Name = "menuHelpAbout";
+            menuHelpAbout.Text = "프로그램 정보";
+            menuHelpAbout.Click += menuHelpAbout_Click;
+            //
+            // toolMain (메뉴 아래 버튼 줄)
+            //
+            toolMain.GripStyle = ToolStripGripStyle.Hidden;
+            toolMain.Items.AddRange(new ToolStripItem[] { tbUploadFiles, tbUploadFolder, tbDownload, tbSeparator1, tbStartTransfer, tbStopTransfer, tbSeparator2, tbRefresh, tbNewFolder, tbRename, tbDelete, tbSeparator3, tbSync, tbHistory, tbAccount });
+            toolMain.Location = new Point(0, 24);
+            toolMain.Name = "toolMain";
+            toolMain.Padding = new Padding(6, 2, 6, 2);
+            toolMain.Size = new Size(1280, 29);
+            toolMain.TabIndex = 1;
+            //
+            // tbUploadFiles
+            //
+            tbUploadFiles.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            tbUploadFiles.Name = "tbUploadFiles";
+            tbUploadFiles.Text = "↑ 파일 올리기";
+            tbUploadFiles.ToolTipText = "내 PC의 파일을 골라서 지금 보고 있는 서버 폴더에 올립니다. (Ctrl+U)";
+            tbUploadFiles.Click += UploadFiles_Click;
+            //
+            // tbUploadFolder
+            //
+            tbUploadFolder.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            tbUploadFolder.Name = "tbUploadFolder";
+            tbUploadFolder.Text = "↑ 폴더 올리기";
+            tbUploadFolder.ToolTipText = "내 PC의 폴더를 안의 파일까지 통째로 올립니다.";
+            tbUploadFolder.Click += UploadFolder_Click;
+            //
+            // tbDownload
+            //
+            tbDownload.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            tbDownload.Name = "tbDownload";
+            tbDownload.Text = "↓ 내려받기";
+            tbDownload.ToolTipText = "서버에서 고른 파일을 내 PC 폴더로 내려받습니다.";
+            tbDownload.Click += Download_Click;
+            //
+            // tbSeparator1
+            //
+            tbSeparator1.Name = "tbSeparator1";
+            //
+            // tbStartTransfer
+            //
+            tbStartTransfer.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            tbStartTransfer.Name = "tbStartTransfer";
+            tbStartTransfer.Text = "▶ 전송 시작";
+            tbStartTransfer.ToolTipText = "전송 대기열에 있는 파일을 차례로 보냅니다.";
+            tbStartTransfer.Click += StartTransfer_Click;
+            //
+            // tbStopTransfer
+            //
+            tbStopTransfer.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            tbStopTransfer.Enabled = false;
+            tbStopTransfer.Name = "tbStopTransfer";
+            tbStopTransfer.Text = "■ 멈춤";
+            tbStopTransfer.ToolTipText = "지금 보내는 파일까지만 보내고 멈춥니다.";
+            tbStopTransfer.Click += StopTransfer_Click;
+            //
+            // tbSeparator2
+            //
+            tbSeparator2.Name = "tbSeparator2";
+            //
+            // tbRefresh
+            //
+            tbRefresh.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            tbRefresh.Name = "tbRefresh";
+            tbRefresh.Text = "새로고침";
+            tbRefresh.ToolTipText = "내 PC 목록과 서버 목록을 다시 불러옵니다. (F5)";
+            tbRefresh.Click += Refresh_Click;
+            //
+            // tbNewFolder
+            //
+            tbNewFolder.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            tbNewFolder.Name = "tbNewFolder";
+            tbNewFolder.Text = "새 폴더";
+            tbNewFolder.ToolTipText = "서버의 지금 폴더 안에 새 폴더를 만듭니다.";
+            tbNewFolder.Click += NewFolder_Click;
+            //
+            // tbRename
+            //
+            tbRename.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            tbRename.Name = "tbRename";
+            tbRename.Text = "이름 바꾸기";
+            tbRename.ToolTipText = "서버에서 고른 파일의 이름을 바꿉니다. (F2)";
+            tbRename.Click += Rename_Click;
+            //
+            // tbDelete
+            //
+            tbDelete.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            tbDelete.Name = "tbDelete";
+            tbDelete.Text = "삭제";
+            tbDelete.ToolTipText = "서버에서 고른 파일을 지웁니다. (Del)";
+            tbDelete.Click += Delete_Click;
+            //
+            // tbSeparator3
+            //
+            tbSeparator3.Name = "tbSeparator3";
+            //
+            // tbSync
+            //
+            tbSync.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            tbSync.Name = "tbSync";
+            tbSync.Text = "동기화";
+            tbSync.ToolTipText = "저장소 전체를 훑어서 서버의 파일 목록을 맞춥니다.";
+            tbSync.Click += Sync_Click;
+            //
+            // tbHistory
+            //
+            tbHistory.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            tbHistory.Name = "tbHistory";
+            tbHistory.Text = "업로드 기록";
+            tbHistory.ToolTipText = "누가·언제·무엇을·어디에 올렸는지 봅니다. (Ctrl+H)";
+            tbHistory.Click += History_Click;
+            //
+            // tbAccount (툴바 맨 오른쪽: 사용자 이름, 로그아웃)
+            //
+            tbAccount.Alignment = ToolStripItemAlignment.Right;
+            tbAccount.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            tbAccount.DropDownItems.AddRange(new ToolStripItem[] { menuUserName, menuAccountSeparator, menuLogout });
+            tbAccount.Name = "tbAccount";
+            tbAccount.Text = "사용자";
+            //
+            // menuUserName
+            //
+            menuUserName.Enabled = false;
+            menuUserName.Name = "menuUserName";
+            menuUserName.Text = "사용자";
+            //
+            // menuAccountSeparator
+            //
+            menuAccountSeparator.Name = "menuAccountSeparator";
+            //
+            // menuLogout
+            //
+            menuLogout.Name = "menuLogout";
+            menuLogout.Text = "로그아웃";
+            menuLogout.Click += Logout_Click;
+            //
+            // splitMain (위: 내 PC + 서버 / 아래: 전송 창)
+            //
             splitMain.Dock = DockStyle.Fill;
-            splitMain.Location = new Point(48, 0);
+            splitMain.FixedPanel = FixedPanel.Panel2;
+            splitMain.Location = new Point(0, 53);
             splitMain.Name = "splitMain";
+            splitMain.Orientation = Orientation.Horizontal;
             //
             // splitMain.Panel1
             //
-            splitMain.Panel1.BackColor = Color.FromArgb(37, 37, 38);
-            splitMain.Panel1.Controls.Add(treeFolders);
-            splitMain.Panel1.Controls.Add(pnlExplorerHeader);
+            splitMain.Panel1.Controls.Add(splitPanes);
             //
             // splitMain.Panel2
             //
-            splitMain.Panel2.BackColor = Color.FromArgb(30, 30, 30);
-            splitMain.Panel2.Controls.Add(splitRight);
-            splitMain.Size = new Size(1152, 658);
-            splitMain.SplitterDistance = 260;
-            splitMain.SplitterWidth = 3;
-            splitMain.TabIndex = 1;
+            splitMain.Panel2.Controls.Add(tabTransfer);
+            splitMain.Size = new Size(1280, 725);
+            splitMain.SplitterDistance = 545;
+            splitMain.SplitterWidth = 5;
+            splitMain.TabIndex = 2;
             splitMain.TabStop = false;
             //
-            // treeFolders
+            // splitPanes (왼쪽: 내 PC / 오른쪽: 서버)
             //
-            treeFolders.BackColor = Color.FromArgb(37, 37, 38);
-            treeFolders.BorderStyle = BorderStyle.None;
-            treeFolders.Dock = DockStyle.Fill;
-            treeFolders.ForeColor = Color.FromArgb(204, 204, 204);
-            treeFolders.FullRowSelect = true;
-            treeFolders.HideSelection = false;
-            treeFolders.Indent = 14;
-            treeFolders.ItemHeight = 24;
-            treeFolders.Location = new Point(0, 35);
-            treeFolders.Name = "treeFolders";
-            treeFolders.ShowLines = false;
-            treeFolders.Size = new Size(260, 623);
-            treeFolders.TabIndex = 1;
-            treeFolders.BeforeExpand += treeFolders_BeforeExpand;
-            treeFolders.AfterSelect += treeFolders_AfterSelect;
+            splitPanes.Dock = DockStyle.Fill;
+            splitPanes.Location = new Point(0, 0);
+            splitPanes.Name = "splitPanes";
             //
-            // pnlExplorerHeader
+            // splitPanes.Panel1
             //
-            pnlExplorerHeader.Controls.Add(lblExplorer);
-            pnlExplorerHeader.Controls.Add(btnNewFolder);
-            pnlExplorerHeader.Controls.Add(btnRefresh);
-            pnlExplorerHeader.Controls.Add(btnSync);
-            pnlExplorerHeader.Dock = DockStyle.Top;
-            pnlExplorerHeader.Location = new Point(0, 0);
-            pnlExplorerHeader.Name = "pnlExplorerHeader";
-            pnlExplorerHeader.Padding = new Padding(0, 0, 6, 0);
-            pnlExplorerHeader.Size = new Size(260, 35);
-            pnlExplorerHeader.TabIndex = 0;
+            splitPanes.Panel1.Controls.Add(splitLocal);
+            splitPanes.Panel1.Controls.Add(pnlLocalAddress);
             //
-            // lblExplorer
+            // splitPanes.Panel2
             //
-            lblExplorer.Dock = DockStyle.Fill;
-            lblExplorer.Font = new Font("맑은 고딕", 8.25F, FontStyle.Bold);
-            lblExplorer.ForeColor = Color.FromArgb(157, 157, 157);
-            lblExplorer.Location = new Point(0, 0);
-            lblExplorer.Name = "lblExplorer";
-            lblExplorer.Padding = new Padding(12, 0, 0, 0);
-            lblExplorer.Size = new Size(190, 35);
-            lblExplorer.TabIndex = 0;
-            lblExplorer.Text = "탐색기";
-            lblExplorer.TextAlign = ContentAlignment.MiddleLeft;
+            splitPanes.Panel2.Controls.Add(splitRemote);
+            splitPanes.Panel2.Controls.Add(pnlRemoteAddress);
+            splitPanes.Size = new Size(1280, 545);
+            splitPanes.SplitterDistance = 620;
+            splitPanes.SplitterWidth = 5;
+            splitPanes.TabIndex = 0;
+            splitPanes.TabStop = false;
             //
-            // btnNewFolder
+            // splitLocal (내 PC: 위 폴더 트리 / 아래 파일 목록)
             //
-            btnNewFolder.Dock = DockStyle.Right;
-            btnNewFolder.BackColor = Color.FromArgb(37, 37, 38);
-            btnNewFolder.Font = new Font("Segoe MDL2 Assets", 10F);
-            btnNewFolder.Location = new Point(190, 0);
-            btnNewFolder.Cursor = Cursors.Hand;
-            btnNewFolder.Name = "btnNewFolder";
-            btnNewFolder.TextAlign = ContentAlignment.MiddleCenter;
-            btnNewFolder.Size = new Size(32, 35);
-            btnNewFolder.TabIndex = 1;
-            btnNewFolder.Text = "\uE8F4";
-            toolTip.SetToolTip(btnNewFolder, "새 폴더");
-            btnNewFolder.Click += btnNewFolder_Click;
+            splitLocal.Dock = DockStyle.Fill;
+            splitLocal.Location = new Point(0, 32);
+            splitLocal.Name = "splitLocal";
+            splitLocal.Orientation = Orientation.Horizontal;
             //
-            // btnRefresh
+            // splitLocal.Panel1
             //
-            btnRefresh.Dock = DockStyle.Right;
-            btnRefresh.BackColor = Color.FromArgb(37, 37, 38);
-            btnRefresh.Font = new Font("Segoe MDL2 Assets", 10F);
-            btnRefresh.Location = new Point(222, 0);
-            btnRefresh.Cursor = Cursors.Hand;
-            btnRefresh.Name = "btnRefresh";
-            btnRefresh.TextAlign = ContentAlignment.MiddleCenter;
-            btnRefresh.Size = new Size(32, 35);
-            btnRefresh.TabIndex = 2;
-            btnRefresh.Text = "\uE72C";
-            toolTip.SetToolTip(btnRefresh, "새로고침");
-            btnRefresh.Click += btnRefresh_Click;
+            splitLocal.Panel1.Controls.Add(treeLocal);
             //
-            // btnSync
+            // splitLocal.Panel2
             //
-            btnSync.Dock = DockStyle.Right;
-            btnSync.BackColor = Color.FromArgb(37, 37, 38);
-            btnSync.Font = new Font("Segoe MDL2 Assets", 10F);
-            btnSync.Location = new Point(254, 0);
-            btnSync.Cursor = Cursors.Hand;
-            btnSync.Name = "btnSync";
-            btnSync.TextAlign = ContentAlignment.MiddleCenter;
-            btnSync.Size = new Size(32, 35);
-            btnSync.TabIndex = 3;
-            btnSync.Text = "\uE895";
-            toolTip.SetToolTip(btnSync, "저장소와 목록 맞추기 (동기화)");
-            btnSync.Click += btnSync_Click;
+            splitLocal.Panel2.Controls.Add(gridLocal);
+            splitLocal.Size = new Size(620, 468);
+            splitLocal.SplitterDistance = 160;
+            splitLocal.SplitterWidth = 4;
+            splitLocal.TabIndex = 1;
+            splitLocal.TabStop = false;
             //
-            // splitRight
+            // treeLocal
             //
-            splitRight.BackColor = Color.FromArgb(43, 43, 43);
-            splitRight.Dock = DockStyle.Fill;
-            splitRight.Location = new Point(0, 0);
-            splitRight.Name = "splitRight";
-            splitRight.Orientation = Orientation.Horizontal;
+            treeLocal.BackColor = Color.FromArgb(37, 37, 38);
+            treeLocal.BorderStyle = BorderStyle.None;
+            treeLocal.Dock = DockStyle.Fill;
+            treeLocal.ForeColor = Color.FromArgb(204, 204, 204);
+            treeLocal.FullRowSelect = true;
+            treeLocal.HideSelection = false;
+            treeLocal.Indent = 14;
+            treeLocal.ItemHeight = 22;
+            treeLocal.Location = new Point(0, 0);
+            treeLocal.Name = "treeLocal";
+            treeLocal.ShowLines = false;
+            treeLocal.Size = new Size(620, 160);
+            treeLocal.TabIndex = 0;
+            treeLocal.BeforeExpand += treeLocal_BeforeExpand;
+            treeLocal.AfterSelect += treeLocal_AfterSelect;
             //
-            // splitRight.Panel1
+            // gridLocal (내 PC 파일 목록. 여기서 서버 목록으로 끌어다 놓으면 업로드)
             //
-            splitRight.Panel1.BackColor = Color.FromArgb(30, 30, 30);
-            splitRight.Panel1.Controls.Add(gridFiles);
-            splitRight.Panel1.Controls.Add(lblCurrentFolder);
-            splitRight.Panel1.Controls.Add(pnlTabBar);
-            //
-            // splitRight.Panel2
-            //
-            splitRight.Panel2.BackColor = Color.FromArgb(30, 30, 30);
-            splitRight.Panel2.Controls.Add(gridQueue);
-            splitRight.Panel2.Controls.Add(pnlQueueHeader);
-            splitRight.Size = new Size(889, 658);
-            splitRight.SplitterDistance = 440;
-            splitRight.SplitterWidth = 3;
-            splitRight.TabIndex = 0;
-            splitRight.TabStop = false;
-            //
-            // gridFiles
-            //
-            gridFiles.AllowDrop = true;
-            gridFiles.AllowUserToAddRows = false;
-            gridFiles.AllowUserToDeleteRows = false;
-            gridFiles.AllowUserToResizeRows = false;
-            gridFiles.BackgroundColor = Color.FromArgb(30, 30, 30);
-            gridFiles.BorderStyle = BorderStyle.None;
-            gridFiles.CellBorderStyle = DataGridViewCellBorderStyle.None;
-            gridFiles.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+            gridLocal.AllowDrop = true;
+            gridLocal.AllowUserToAddRows = false;
+            gridLocal.AllowUserToDeleteRows = false;
+            gridLocal.AllowUserToResizeRows = false;
+            gridLocal.BackgroundColor = Color.FromArgb(30, 30, 30);
+            gridLocal.BorderStyle = BorderStyle.None;
+            gridLocal.CellBorderStyle = DataGridViewCellBorderStyle.None;
+            gridLocal.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             dataGridViewCellStyle1.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle1.BackColor = Color.FromArgb(30, 30, 30);
+            dataGridViewCellStyle1.BackColor = Color.FromArgb(37, 37, 38);
             dataGridViewCellStyle1.ForeColor = Color.FromArgb(157, 157, 157);
             dataGridViewCellStyle1.Padding = new Padding(8, 0, 0, 0);
-            dataGridViewCellStyle1.SelectionBackColor = Color.FromArgb(30, 30, 30);
+            dataGridViewCellStyle1.SelectionBackColor = Color.FromArgb(37, 37, 38);
             dataGridViewCellStyle1.SelectionForeColor = Color.FromArgb(157, 157, 157);
             dataGridViewCellStyle1.WrapMode = DataGridViewTriState.False;
-            gridFiles.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle1;
-            gridFiles.ColumnHeadersHeight = 28;
-            gridFiles.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            gridFiles.Columns.AddRange(new DataGridViewColumn[] { colFileName, colFileSize, colFileType, colUpdatedAt, colUploadedBy });
+            gridLocal.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle1;
+            gridLocal.ColumnHeadersHeight = 26;
+            gridLocal.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            gridLocal.Columns.AddRange(new DataGridViewColumn[] { colLocalName, colLocalSize, colLocalType, colLocalModified });
+            gridLocal.ContextMenuStrip = localMenu;
             dataGridViewCellStyle2.Alignment = DataGridViewContentAlignment.MiddleLeft;
             dataGridViewCellStyle2.BackColor = Color.FromArgb(30, 30, 30);
             dataGridViewCellStyle2.ForeColor = Color.FromArgb(204, 204, 204);
@@ -337,116 +636,405 @@
             dataGridViewCellStyle2.SelectionBackColor = Color.FromArgb(4, 57, 94);
             dataGridViewCellStyle2.SelectionForeColor = Color.White;
             dataGridViewCellStyle2.WrapMode = DataGridViewTriState.False;
-            gridFiles.DefaultCellStyle = dataGridViewCellStyle2;
-            gridFiles.Dock = DockStyle.Fill;
-            gridFiles.EnableHeadersVisualStyles = false;
-            gridFiles.GridColor = Color.FromArgb(43, 43, 43);
-            gridFiles.Location = new Point(0, 61);
-            gridFiles.Name = "gridFiles";
-            gridFiles.ReadOnly = true;
-            gridFiles.RowHeadersVisible = false;
-            gridFiles.RowTemplate.Height = 26;
-            gridFiles.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            gridFiles.Size = new Size(889, 379);
-            gridFiles.TabIndex = 2;
-            gridFiles.Scroll += gridFiles_Scroll;
-            gridFiles.DragDrop += Grid_DragDrop;
-            gridFiles.DragEnter += Grid_DragEnter;
+            gridLocal.DefaultCellStyle = dataGridViewCellStyle2;
+            gridLocal.Dock = DockStyle.Fill;
+            gridLocal.EnableHeadersVisualStyles = false;
+            gridLocal.GridColor = Color.FromArgb(43, 43, 43);
+            gridLocal.Location = new Point(0, 0);
+            gridLocal.Name = "gridLocal";
+            gridLocal.ReadOnly = true;
+            gridLocal.RowHeadersVisible = false;
+            gridLocal.RowTemplate.Height = 24;
+            gridLocal.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            gridLocal.Size = new Size(620, 304);
+            gridLocal.TabIndex = 0;
+            gridLocal.CellDoubleClick += gridLocal_CellDoubleClick;
+            gridLocal.CellMouseDown += Grid_CellMouseDown;
+            gridLocal.DragDrop += gridLocal_DragDrop;
+            gridLocal.DragEnter += gridLocal_DragEnter;
+            gridLocal.KeyDown += gridLocal_KeyDown;
+            gridLocal.MouseDown += gridLocal_MouseDown;
+            gridLocal.MouseMove += gridLocal_MouseMove;
             //
-            // colFileName
+            // colLocalName
             //
-            colFileName.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-            colFileName.HeaderText = "파일명";
-            colFileName.MinimumWidth = 200;
-            colFileName.Name = "colFileName";
-            colFileName.ReadOnly = true;
+            colLocalName.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+            colLocalName.HeaderText = "이름";
+            colLocalName.MinimumWidth = 160;
+            colLocalName.Name = "colLocalName";
+            colLocalName.ReadOnly = true;
+            colLocalName.SortMode = DataGridViewColumnSortMode.NotSortable;
             //
-            // colFileSize
+            // colLocalSize
             //
             dataGridViewCellStyle3.Alignment = DataGridViewContentAlignment.MiddleRight;
-            colFileSize.DefaultCellStyle = dataGridViewCellStyle3;
-            colFileSize.HeaderText = "크기";
-            colFileSize.Name = "colFileSize";
-            colFileSize.ReadOnly = true;
+            colLocalSize.DefaultCellStyle = dataGridViewCellStyle3;
+            colLocalSize.HeaderText = "크기";
+            colLocalSize.Name = "colLocalSize";
+            colLocalSize.ReadOnly = true;
+            colLocalSize.SortMode = DataGridViewColumnSortMode.NotSortable;
+            colLocalSize.Width = 90;
             //
-            // colFileType
+            // colLocalType
             //
-            colFileType.HeaderText = "형식";
-            colFileType.Name = "colFileType";
-            colFileType.ReadOnly = true;
-            colFileType.Width = 80;
+            colLocalType.HeaderText = "형식";
+            colLocalType.Name = "colLocalType";
+            colLocalType.ReadOnly = true;
+            colLocalType.SortMode = DataGridViewColumnSortMode.NotSortable;
+            colLocalType.Width = 70;
             //
-            // colUpdatedAt
+            // colLocalModified
             //
-            colUpdatedAt.HeaderText = "수정일";
-            colUpdatedAt.Name = "colUpdatedAt";
-            colUpdatedAt.ReadOnly = true;
-            colUpdatedAt.Width = 150;
+            colLocalModified.HeaderText = "수정일";
+            colLocalModified.Name = "colLocalModified";
+            colLocalModified.ReadOnly = true;
+            colLocalModified.SortMode = DataGridViewColumnSortMode.NotSortable;
+            colLocalModified.Width = 140;
             //
-            // colUploadedBy
+            // localMenu (내 PC 목록 오른쪽 클릭 메뉴)
             //
-            colUploadedBy.HeaderText = "올린 사람";
-            colUploadedBy.Name = "colUploadedBy";
-            colUploadedBy.ReadOnly = true;
-            colUploadedBy.Width = 120;
+            localMenu.Items.AddRange(new ToolStripItem[] { menuLocalUpload, menuLocalSeparator1, menuLocalOpen, menuLocalShowInExplorer, menuLocalSeparator2, menuLocalRefresh });
+            localMenu.Name = "localMenu";
             //
-            // lblCurrentFolder
+            // menuLocalUpload
             //
-            lblCurrentFolder.Dock = DockStyle.Top;
-            lblCurrentFolder.ForeColor = Color.FromArgb(157, 157, 157);
-            lblCurrentFolder.Location = new Point(0, 35);
-            lblCurrentFolder.Name = "lblCurrentFolder";
-            lblCurrentFolder.Padding = new Padding(12, 0, 0, 0);
-            lblCurrentFolder.Size = new Size(889, 26);
-            lblCurrentFolder.TabIndex = 1;
-            lblCurrentFolder.Text = "왼쪽 탐색기에서 폴더를 선택하세요.";
-            lblCurrentFolder.TextAlign = ContentAlignment.MiddleLeft;
+            menuLocalUpload.Font = new Font("맑은 고딕", 9.75F, FontStyle.Bold);
+            menuLocalUpload.Name = "menuLocalUpload";
+            menuLocalUpload.Text = "↑ 서버에 올리기";
+            menuLocalUpload.Click += menuLocalUpload_Click;
             //
-            // pnlTabBar
+            // menuLocalSeparator1
             //
-            pnlTabBar.BackColor = Color.FromArgb(37, 37, 38);
-            pnlTabBar.Controls.Add(btnUpload);
-            pnlTabBar.Controls.Add(lblTab);
-            pnlTabBar.Dock = DockStyle.Top;
-            pnlTabBar.Location = new Point(0, 0);
-            pnlTabBar.Name = "pnlTabBar";
-            pnlTabBar.Size = new Size(889, 35);
-            pnlTabBar.TabIndex = 0;
+            menuLocalSeparator1.Name = "menuLocalSeparator1";
             //
-            // btnUpload
+            // menuLocalOpen
             //
-            btnUpload.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnUpload.BackColor = Color.FromArgb(14, 99, 156);
-            btnUpload.Cursor = Cursors.Hand;
-            btnUpload.FlatAppearance.BorderColor = Color.FromArgb(14, 99, 156);
-            btnUpload.FlatAppearance.BorderSize = 0;
-            btnUpload.FlatAppearance.MouseDownBackColor = Color.FromArgb(11, 90, 142);
-            btnUpload.FlatAppearance.MouseOverBackColor = Color.FromArgb(17, 119, 187);
-            btnUpload.FlatStyle = FlatStyle.Flat;
-            btnUpload.ForeColor = Color.White;
-            btnUpload.Location = new Point(769, 4);
-            btnUpload.Name = "btnUpload";
-            btnUpload.Size = new Size(110, 27);
-            btnUpload.TabIndex = 1;
-            btnUpload.Text = "파일 업로드";
-            btnUpload.UseVisualStyleBackColor = false;
-            btnUpload.Click += btnUpload_Click;
+            menuLocalOpen.Name = "menuLocalOpen";
+            menuLocalOpen.Text = "열기";
+            menuLocalOpen.Click += menuLocalOpen_Click;
             //
-            // lblTab
+            // menuLocalShowInExplorer
             //
-            lblTab.AutoEllipsis = true;
-            lblTab.BackColor = Color.FromArgb(30, 30, 30);
-            lblTab.Dock = DockStyle.Left;
-            lblTab.ForeColor = Color.White;
-            lblTab.Location = new Point(0, 0);
-            lblTab.Name = "lblTab";
-            lblTab.Padding = new Padding(12, 0, 0, 0);
-            lblTab.Size = new Size(170, 35);
-            lblTab.TabIndex = 0;
-            lblTab.Text = "파일 목록";
-            lblTab.TextAlign = ContentAlignment.MiddleLeft;
+            menuLocalShowInExplorer.Name = "menuLocalShowInExplorer";
+            menuLocalShowInExplorer.Text = "Windows 탐색기에서 보기";
+            menuLocalShowInExplorer.Click += menuLocalShowInExplorer_Click;
             //
-            // gridQueue
+            // menuLocalSeparator2
+            //
+            menuLocalSeparator2.Name = "menuLocalSeparator2";
+            //
+            // menuLocalRefresh
+            //
+            menuLocalRefresh.Name = "menuLocalRefresh";
+            menuLocalRefresh.Text = "새로고침";
+            menuLocalRefresh.Click += menuLocalRefresh_Click;
+            //
+            // pnlLocalAddress (내 PC 주소 줄: 제목, 위로, 경로 입력 칸)
+            //
+            pnlLocalAddress.BackColor = Color.FromArgb(45, 45, 48);
+            pnlLocalAddress.Controls.Add(txtLocalPath);
+            pnlLocalAddress.Controls.Add(btnLocalUp);
+            pnlLocalAddress.Controls.Add(lblLocalTitle);
+            pnlLocalAddress.Dock = DockStyle.Top;
+            pnlLocalAddress.Location = new Point(0, 0);
+            pnlLocalAddress.Name = "pnlLocalAddress";
+            pnlLocalAddress.Padding = new Padding(0, 4, 6, 3);
+            pnlLocalAddress.Size = new Size(620, 32);
+            pnlLocalAddress.TabIndex = 0;
+            //
+            // txtLocalPath
+            //
+            txtLocalPath.Dock = DockStyle.Fill;
+            txtLocalPath.Location = new Point(132, 4);
+            txtLocalPath.Name = "txtLocalPath";
+            txtLocalPath.Size = new Size(482, 25);
+            txtLocalPath.TabIndex = 2;
+            toolTip.SetToolTip(txtLocalPath, "폴더 경로를 입력하고 Enter 를 누르면 그 폴더로 갑니다.");
+            txtLocalPath.KeyDown += txtLocalPath_KeyDown;
+            //
+            // btnLocalUp
+            //
+            btnLocalUp.Dock = DockStyle.Left;
+            btnLocalUp.Location = new Point(80, 4);
+            btnLocalUp.Name = "btnLocalUp";
+            btnLocalUp.Size = new Size(52, 25);
+            btnLocalUp.TabIndex = 1;
+            btnLocalUp.Text = "↑ 위로";
+            toolTip.SetToolTip(btnLocalUp, "상위 폴더로 (Backspace)");
+            btnLocalUp.Click += btnLocalUp_Click;
+            //
+            // lblLocalTitle
+            //
+            lblLocalTitle.Dock = DockStyle.Left;
+            lblLocalTitle.Font = new Font("맑은 고딕", 9.75F, FontStyle.Bold);
+            lblLocalTitle.ForeColor = Color.White;
+            lblLocalTitle.Location = new Point(0, 4);
+            lblLocalTitle.Name = "lblLocalTitle";
+            lblLocalTitle.Padding = new Padding(10, 0, 0, 0);
+            lblLocalTitle.Size = new Size(80, 25);
+            lblLocalTitle.TabIndex = 0;
+            lblLocalTitle.Text = "내 PC";
+            lblLocalTitle.TextAlign = ContentAlignment.MiddleLeft;
+            //
+            // splitRemote (서버: 위 폴더 트리 / 아래 파일 목록)
+            //
+            splitRemote.Dock = DockStyle.Fill;
+            splitRemote.Location = new Point(0, 32);
+            splitRemote.Name = "splitRemote";
+            splitRemote.Orientation = Orientation.Horizontal;
+            //
+            // splitRemote.Panel1
+            //
+            splitRemote.Panel1.Controls.Add(treeRemote);
+            //
+            // splitRemote.Panel2
+            //
+            splitRemote.Panel2.Controls.Add(gridRemote);
+            splitRemote.Size = new Size(655, 468);
+            splitRemote.SplitterDistance = 160;
+            splitRemote.SplitterWidth = 4;
+            splitRemote.TabIndex = 1;
+            splitRemote.TabStop = false;
+            //
+            // treeRemote (서버 폴더 트리. 폴더 위에 파일을 놓으면 그 폴더로 업로드)
+            //
+            treeRemote.AllowDrop = true;
+            treeRemote.BackColor = Color.FromArgb(37, 37, 38);
+            treeRemote.BorderStyle = BorderStyle.None;
+            treeRemote.Dock = DockStyle.Fill;
+            treeRemote.ForeColor = Color.FromArgb(204, 204, 204);
+            treeRemote.FullRowSelect = true;
+            treeRemote.HideSelection = false;
+            treeRemote.Indent = 14;
+            treeRemote.ItemHeight = 22;
+            treeRemote.Location = new Point(0, 0);
+            treeRemote.Name = "treeRemote";
+            treeRemote.ShowLines = false;
+            treeRemote.Size = new Size(655, 160);
+            treeRemote.TabIndex = 0;
+            treeRemote.BeforeExpand += treeRemote_BeforeExpand;
+            treeRemote.AfterSelect += treeRemote_AfterSelect;
+            treeRemote.DragDrop += treeRemote_DragDrop;
+            treeRemote.DragEnter += Remote_DragEnter;
+            //
+            // gridRemote (서버 파일 목록. 여기에 파일을 끌어다 놓으면 업로드)
+            //
+            gridRemote.AllowDrop = true;
+            gridRemote.AllowUserToAddRows = false;
+            gridRemote.AllowUserToDeleteRows = false;
+            gridRemote.AllowUserToResizeRows = false;
+            gridRemote.BackgroundColor = Color.FromArgb(30, 30, 30);
+            gridRemote.BorderStyle = BorderStyle.None;
+            gridRemote.CellBorderStyle = DataGridViewCellBorderStyle.None;
+            gridRemote.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+            dataGridViewCellStyle4.Alignment = DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle4.BackColor = Color.FromArgb(37, 37, 38);
+            dataGridViewCellStyle4.ForeColor = Color.FromArgb(157, 157, 157);
+            dataGridViewCellStyle4.Padding = new Padding(8, 0, 0, 0);
+            dataGridViewCellStyle4.SelectionBackColor = Color.FromArgb(37, 37, 38);
+            dataGridViewCellStyle4.SelectionForeColor = Color.FromArgb(157, 157, 157);
+            dataGridViewCellStyle4.WrapMode = DataGridViewTriState.False;
+            gridRemote.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle4;
+            gridRemote.ColumnHeadersHeight = 26;
+            gridRemote.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            gridRemote.Columns.AddRange(new DataGridViewColumn[] { colRemoteName, colRemoteSize, colRemoteType, colRemoteModified, colRemoteUploadedBy });
+            gridRemote.ContextMenuStrip = remoteMenu;
+            dataGridViewCellStyle5.Alignment = DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle5.BackColor = Color.FromArgb(30, 30, 30);
+            dataGridViewCellStyle5.ForeColor = Color.FromArgb(204, 204, 204);
+            dataGridViewCellStyle5.Padding = new Padding(8, 0, 8, 0);
+            dataGridViewCellStyle5.SelectionBackColor = Color.FromArgb(4, 57, 94);
+            dataGridViewCellStyle5.SelectionForeColor = Color.White;
+            dataGridViewCellStyle5.WrapMode = DataGridViewTriState.False;
+            gridRemote.DefaultCellStyle = dataGridViewCellStyle5;
+            gridRemote.Dock = DockStyle.Fill;
+            gridRemote.EnableHeadersVisualStyles = false;
+            gridRemote.GridColor = Color.FromArgb(43, 43, 43);
+            gridRemote.Location = new Point(0, 0);
+            gridRemote.Name = "gridRemote";
+            gridRemote.ReadOnly = true;
+            gridRemote.RowHeadersVisible = false;
+            gridRemote.RowTemplate.Height = 24;
+            gridRemote.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            gridRemote.Size = new Size(655, 304);
+            gridRemote.TabIndex = 0;
+            gridRemote.CellDoubleClick += gridRemote_CellDoubleClick;
+            gridRemote.CellMouseDown += Grid_CellMouseDown;
+            gridRemote.Scroll += gridRemote_Scroll;
+            gridRemote.DragDrop += gridRemote_DragDrop;
+            gridRemote.DragEnter += Remote_DragEnter;
+            gridRemote.KeyDown += gridRemote_KeyDown;
+            gridRemote.MouseDown += gridRemote_MouseDown;
+            gridRemote.MouseMove += gridRemote_MouseMove;
+            //
+            // colRemoteName
+            //
+            colRemoteName.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+            colRemoteName.HeaderText = "이름";
+            colRemoteName.MinimumWidth = 160;
+            colRemoteName.Name = "colRemoteName";
+            colRemoteName.ReadOnly = true;
+            colRemoteName.SortMode = DataGridViewColumnSortMode.NotSortable;
+            //
+            // colRemoteSize
+            //
+            dataGridViewCellStyle6.Alignment = DataGridViewContentAlignment.MiddleRight;
+            colRemoteSize.DefaultCellStyle = dataGridViewCellStyle6;
+            colRemoteSize.HeaderText = "크기";
+            colRemoteSize.Name = "colRemoteSize";
+            colRemoteSize.ReadOnly = true;
+            colRemoteSize.SortMode = DataGridViewColumnSortMode.NotSortable;
+            colRemoteSize.Width = 90;
+            //
+            // colRemoteType
+            //
+            colRemoteType.HeaderText = "형식";
+            colRemoteType.Name = "colRemoteType";
+            colRemoteType.ReadOnly = true;
+            colRemoteType.SortMode = DataGridViewColumnSortMode.NotSortable;
+            colRemoteType.Width = 70;
+            //
+            // colRemoteModified
+            //
+            colRemoteModified.HeaderText = "수정일";
+            colRemoteModified.Name = "colRemoteModified";
+            colRemoteModified.ReadOnly = true;
+            colRemoteModified.SortMode = DataGridViewColumnSortMode.NotSortable;
+            colRemoteModified.Width = 140;
+            //
+            // colRemoteUploadedBy
+            //
+            colRemoteUploadedBy.HeaderText = "올린 사람";
+            colRemoteUploadedBy.Name = "colRemoteUploadedBy";
+            colRemoteUploadedBy.ReadOnly = true;
+            colRemoteUploadedBy.SortMode = DataGridViewColumnSortMode.NotSortable;
+            colRemoteUploadedBy.Width = 100;
+            //
+            // remoteMenu (서버 목록 오른쪽 클릭 메뉴)
+            //
+            remoteMenu.Items.AddRange(new ToolStripItem[] { menuRemoteDownload, menuRemoteSeparator1, menuRemoteNewFolder, menuRemoteRename, menuRemoteDelete, menuRemoteSeparator2, menuRemoteHistory, menuRemoteSeparator3, menuRemoteRefresh });
+            remoteMenu.Name = "remoteMenu";
+            //
+            // menuRemoteDownload
+            //
+            menuRemoteDownload.Font = new Font("맑은 고딕", 9.75F, FontStyle.Bold);
+            menuRemoteDownload.Name = "menuRemoteDownload";
+            menuRemoteDownload.Text = "↓ 내 PC로 내려받기";
+            menuRemoteDownload.Click += Download_Click;
+            //
+            // menuRemoteSeparator1
+            //
+            menuRemoteSeparator1.Name = "menuRemoteSeparator1";
+            //
+            // menuRemoteNewFolder
+            //
+            menuRemoteNewFolder.Name = "menuRemoteNewFolder";
+            menuRemoteNewFolder.Text = "새 폴더";
+            menuRemoteNewFolder.Click += NewFolder_Click;
+            //
+            // menuRemoteRename
+            //
+            menuRemoteRename.Name = "menuRemoteRename";
+            menuRemoteRename.ShortcutKeyDisplayString = "F2";
+            menuRemoteRename.Text = "이름 바꾸기";
+            menuRemoteRename.Click += Rename_Click;
+            //
+            // menuRemoteDelete
+            //
+            menuRemoteDelete.Name = "menuRemoteDelete";
+            menuRemoteDelete.ShortcutKeyDisplayString = "Del";
+            menuRemoteDelete.Text = "삭제";
+            menuRemoteDelete.Click += Delete_Click;
+            //
+            // menuRemoteSeparator2
+            //
+            menuRemoteSeparator2.Name = "menuRemoteSeparator2";
+            //
+            // menuRemoteHistory
+            //
+            menuRemoteHistory.Name = "menuRemoteHistory";
+            menuRemoteHistory.Text = "이 파일의 업로드 기록 보기";
+            menuRemoteHistory.Click += menuRemoteHistory_Click;
+            //
+            // menuRemoteSeparator3
+            //
+            menuRemoteSeparator3.Name = "menuRemoteSeparator3";
+            //
+            // menuRemoteRefresh
+            //
+            menuRemoteRefresh.Name = "menuRemoteRefresh";
+            menuRemoteRefresh.Text = "새로고침";
+            menuRemoteRefresh.Click += Refresh_Click;
+            //
+            // pnlRemoteAddress (서버 주소 줄: 제목, 위로, 지금 폴더 경로)
+            //
+            pnlRemoteAddress.BackColor = Color.FromArgb(45, 45, 48);
+            pnlRemoteAddress.Controls.Add(txtRemotePath);
+            pnlRemoteAddress.Controls.Add(btnRemoteUp);
+            pnlRemoteAddress.Controls.Add(lblRemoteTitle);
+            pnlRemoteAddress.Dock = DockStyle.Top;
+            pnlRemoteAddress.Location = new Point(0, 0);
+            pnlRemoteAddress.Name = "pnlRemoteAddress";
+            pnlRemoteAddress.Padding = new Padding(0, 4, 6, 3);
+            pnlRemoteAddress.Size = new Size(655, 32);
+            pnlRemoteAddress.TabIndex = 0;
+            //
+            // txtRemotePath
+            //
+            txtRemotePath.Dock = DockStyle.Fill;
+            txtRemotePath.Location = new Point(132, 4);
+            txtRemotePath.Name = "txtRemotePath";
+            txtRemotePath.ReadOnly = true;
+            txtRemotePath.Size = new Size(517, 25);
+            txtRemotePath.TabIndex = 2;
+            txtRemotePath.Text = "/";
+            //
+            // btnRemoteUp
+            //
+            btnRemoteUp.Dock = DockStyle.Left;
+            btnRemoteUp.Location = new Point(80, 4);
+            btnRemoteUp.Name = "btnRemoteUp";
+            btnRemoteUp.Size = new Size(52, 25);
+            btnRemoteUp.TabIndex = 1;
+            btnRemoteUp.Text = "↑ 위로";
+            toolTip.SetToolTip(btnRemoteUp, "상위 폴더로 (Backspace)");
+            btnRemoteUp.Click += btnRemoteUp_Click;
+            //
+            // lblRemoteTitle
+            //
+            lblRemoteTitle.Dock = DockStyle.Left;
+            lblRemoteTitle.Font = new Font("맑은 고딕", 9.75F, FontStyle.Bold);
+            lblRemoteTitle.ForeColor = Color.White;
+            lblRemoteTitle.Location = new Point(0, 4);
+            lblRemoteTitle.Name = "lblRemoteTitle";
+            lblRemoteTitle.Padding = new Padding(10, 0, 0, 0);
+            lblRemoteTitle.Size = new Size(80, 25);
+            lblRemoteTitle.TabIndex = 0;
+            lblRemoteTitle.Text = "서버";
+            lblRemoteTitle.TextAlign = ContentAlignment.MiddleLeft;
+            //
+            // tabTransfer (아래 전송 창: 대기열 / 끝난 전송 / 작업 메시지)
+            //
+            tabTransfer.Controls.Add(tabQueue);
+            tabTransfer.Controls.Add(tabDone);
+            tabTransfer.Controls.Add(tabLog);
+            tabTransfer.Dock = DockStyle.Fill;
+            tabTransfer.Location = new Point(0, 0);
+            tabTransfer.Name = "tabTransfer";
+            tabTransfer.SelectedIndex = 0;
+            tabTransfer.Size = new Size(1280, 220);
+            tabTransfer.TabIndex = 0;
+            //
+            // tabQueue
+            //
+            tabQueue.Controls.Add(gridQueue);
+            tabQueue.Location = new Point(4, 26);
+            tabQueue.Name = "tabQueue";
+            tabQueue.Size = new Size(1272, 190);
+            tabQueue.TabIndex = 0;
+            tabQueue.Text = "전송 대기열 (0)";
+            //
+            // gridQueue (보낼 파일 목록. 여기에 파일을 끌어다 놓아도 됨)
             //
             gridQueue.AllowDrop = true;
             gridQueue.AllowUserToAddRows = false;
@@ -456,263 +1044,479 @@
             gridQueue.BorderStyle = BorderStyle.None;
             gridQueue.CellBorderStyle = DataGridViewCellBorderStyle.None;
             gridQueue.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
-            dataGridViewCellStyle4.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle4.BackColor = Color.FromArgb(30, 30, 30);
-            dataGridViewCellStyle4.ForeColor = Color.FromArgb(157, 157, 157);
-            dataGridViewCellStyle4.Padding = new Padding(8, 0, 0, 0);
-            dataGridViewCellStyle4.SelectionBackColor = Color.FromArgb(30, 30, 30);
-            dataGridViewCellStyle4.SelectionForeColor = Color.FromArgb(157, 157, 157);
-            dataGridViewCellStyle4.WrapMode = DataGridViewTriState.False;
-            gridQueue.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle4;
-            gridQueue.ColumnHeadersHeight = 28;
+            dataGridViewCellStyle7.Alignment = DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle7.BackColor = Color.FromArgb(37, 37, 38);
+            dataGridViewCellStyle7.ForeColor = Color.FromArgb(157, 157, 157);
+            dataGridViewCellStyle7.Padding = new Padding(8, 0, 0, 0);
+            dataGridViewCellStyle7.SelectionBackColor = Color.FromArgb(37, 37, 38);
+            dataGridViewCellStyle7.SelectionForeColor = Color.FromArgb(157, 157, 157);
+            dataGridViewCellStyle7.WrapMode = DataGridViewTriState.False;
+            gridQueue.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle7;
+            gridQueue.ColumnHeadersHeight = 26;
             gridQueue.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            gridQueue.Columns.AddRange(new DataGridViewColumn[] { colQueueFile, colQueueTarget, colQueueProgress, colQueueStatus });
-            dataGridViewCellStyle5.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle5.BackColor = Color.FromArgb(30, 30, 30);
-            dataGridViewCellStyle5.ForeColor = Color.FromArgb(204, 204, 204);
-            dataGridViewCellStyle5.Padding = new Padding(8, 0, 8, 0);
-            dataGridViewCellStyle5.SelectionBackColor = Color.FromArgb(4, 57, 94);
-            dataGridViewCellStyle5.SelectionForeColor = Color.White;
-            dataGridViewCellStyle5.WrapMode = DataGridViewTriState.False;
-            gridQueue.DefaultCellStyle = dataGridViewCellStyle5;
+            gridQueue.Columns.AddRange(new DataGridViewColumn[] { colQueueDirection, colQueueLocal, colQueueRemote, colQueueSize, colQueueStatus });
+            gridQueue.ContextMenuStrip = queueMenu;
+            dataGridViewCellStyle8.Alignment = DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle8.BackColor = Color.FromArgb(30, 30, 30);
+            dataGridViewCellStyle8.ForeColor = Color.FromArgb(204, 204, 204);
+            dataGridViewCellStyle8.Padding = new Padding(8, 0, 8, 0);
+            dataGridViewCellStyle8.SelectionBackColor = Color.FromArgb(4, 57, 94);
+            dataGridViewCellStyle8.SelectionForeColor = Color.White;
+            dataGridViewCellStyle8.WrapMode = DataGridViewTriState.False;
+            gridQueue.DefaultCellStyle = dataGridViewCellStyle8;
             gridQueue.Dock = DockStyle.Fill;
             gridQueue.EnableHeadersVisualStyles = false;
             gridQueue.GridColor = Color.FromArgb(43, 43, 43);
-            gridQueue.Location = new Point(0, 35);
+            gridQueue.Location = new Point(0, 0);
             gridQueue.Name = "gridQueue";
             gridQueue.ReadOnly = true;
             gridQueue.RowHeadersVisible = false;
-            gridQueue.RowTemplate.Height = 26;
+            gridQueue.RowTemplate.Height = 24;
             gridQueue.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            gridQueue.Size = new Size(889, 180);
-            gridQueue.TabIndex = 1;
-            gridQueue.DragDrop += Grid_DragDrop;
-            gridQueue.DragEnter += Grid_DragEnter;
+            gridQueue.Size = new Size(1272, 190);
+            gridQueue.TabIndex = 0;
+            gridQueue.CellMouseDown += Grid_CellMouseDown;
+            gridQueue.DragDrop += gridQueue_DragDrop;
+            gridQueue.DragEnter += Remote_DragEnter;
             //
-            // colQueueFile
+            // colQueueDirection
             //
-            colQueueFile.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-            colQueueFile.HeaderText = "파일명";
-            colQueueFile.MinimumWidth = 200;
-            colQueueFile.Name = "colQueueFile";
-            colQueueFile.ReadOnly = true;
+            colQueueDirection.HeaderText = "방향";
+            colQueueDirection.Name = "colQueueDirection";
+            colQueueDirection.ReadOnly = true;
+            colQueueDirection.SortMode = DataGridViewColumnSortMode.NotSortable;
+            colQueueDirection.Width = 80;
             //
-            // colQueueTarget
+            // colQueueLocal
             //
-            colQueueTarget.HeaderText = "올릴 폴더";
-            colQueueTarget.Name = "colQueueTarget";
-            colQueueTarget.ReadOnly = true;
-            colQueueTarget.Width = 180;
+            colQueueLocal.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+            colQueueLocal.HeaderText = "내 PC 파일";
+            colQueueLocal.MinimumWidth = 200;
+            colQueueLocal.Name = "colQueueLocal";
+            colQueueLocal.ReadOnly = true;
+            colQueueLocal.SortMode = DataGridViewColumnSortMode.NotSortable;
             //
-            // colQueueProgress
+            // colQueueRemote
             //
-            dataGridViewCellStyle6.Alignment = DataGridViewContentAlignment.MiddleRight;
-            colQueueProgress.DefaultCellStyle = dataGridViewCellStyle6;
-            colQueueProgress.HeaderText = "진행률";
-            colQueueProgress.Name = "colQueueProgress";
-            colQueueProgress.ReadOnly = true;
-            colQueueProgress.Width = 80;
+            colQueueRemote.HeaderText = "서버 폴더";
+            colQueueRemote.Name = "colQueueRemote";
+            colQueueRemote.ReadOnly = true;
+            colQueueRemote.SortMode = DataGridViewColumnSortMode.NotSortable;
+            colQueueRemote.Width = 220;
+            //
+            // colQueueSize
+            //
+            dataGridViewCellStyle9.Alignment = DataGridViewContentAlignment.MiddleRight;
+            colQueueSize.DefaultCellStyle = dataGridViewCellStyle9;
+            colQueueSize.HeaderText = "크기";
+            colQueueSize.Name = "colQueueSize";
+            colQueueSize.ReadOnly = true;
+            colQueueSize.SortMode = DataGridViewColumnSortMode.NotSortable;
+            colQueueSize.Width = 90;
             //
             // colQueueStatus
             //
             colQueueStatus.HeaderText = "상태";
             colQueueStatus.Name = "colQueueStatus";
             colQueueStatus.ReadOnly = true;
+            colQueueStatus.SortMode = DataGridViewColumnSortMode.NotSortable;
             colQueueStatus.Width = 140;
             //
-            // pnlQueueHeader
+            // queueMenu (대기열 오른쪽 클릭 메뉴)
             //
-            pnlQueueHeader.Controls.Add(btnStartUpload);
-            pnlQueueHeader.Controls.Add(lblQueue);
-            pnlQueueHeader.Controls.Add(btnClosePanel);
-            pnlQueueHeader.Dock = DockStyle.Top;
-            pnlQueueHeader.Location = new Point(0, 0);
-            pnlQueueHeader.Name = "pnlQueueHeader";
-            pnlQueueHeader.Size = new Size(889, 35);
-            pnlQueueHeader.TabIndex = 0;
+            queueMenu.Items.AddRange(new ToolStripItem[] { menuQueueRemove, menuQueueClear });
+            queueMenu.Name = "queueMenu";
             //
-            // lblQueue
+            // menuQueueRemove
             //
-            lblQueue.Dock = DockStyle.Fill;
-            lblQueue.ForeColor = Color.White;
-            lblQueue.Location = new Point(0, 0);
-            lblQueue.Name = "lblQueue";
-            lblQueue.Padding = new Padding(12, 0, 0, 0);
-            lblQueue.Size = new Size(854, 35);
-            lblQueue.TabIndex = 0;
-            lblQueue.Text = "업로드 대기열  (파일을 여기로 끌어다 놓아도 됩니다)";
-            lblQueue.TextAlign = ContentAlignment.MiddleLeft;
+            menuQueueRemove.Name = "menuQueueRemove";
+            menuQueueRemove.Text = "고른 파일을 대기열에서 빼기";
+            menuQueueRemove.Click += menuQueueRemove_Click;
             //
-            // btnStartUpload
+            // menuQueueClear
             //
-            btnStartUpload.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnStartUpload.BackColor = Color.FromArgb(14, 99, 156);
-            btnStartUpload.Cursor = Cursors.Hand;
-            btnStartUpload.FlatAppearance.BorderColor = Color.FromArgb(14, 99, 156);
-            btnStartUpload.FlatAppearance.BorderSize = 0;
-            btnStartUpload.FlatAppearance.MouseDownBackColor = Color.FromArgb(11, 90, 142);
-            btnStartUpload.FlatAppearance.MouseOverBackColor = Color.FromArgb(17, 119, 187);
-            btnStartUpload.FlatStyle = FlatStyle.Flat;
-            btnStartUpload.ForeColor = Color.White;
-            btnStartUpload.Location = new Point(734, 4);
-            btnStartUpload.Name = "btnStartUpload";
-            btnStartUpload.Size = new Size(110, 27);
-            btnStartUpload.TabIndex = 2;
-            btnStartUpload.Text = "업로드 시작";
-            btnStartUpload.UseVisualStyleBackColor = false;
-            btnStartUpload.Click += btnStartUpload_Click;
+            menuQueueClear.Name = "menuQueueClear";
+            menuQueueClear.Text = "대기 중인 파일 모두 빼기";
+            menuQueueClear.Click += menuQueueClear_Click;
             //
-            // btnClosePanel
+            // tabDone
             //
-            btnClosePanel.Dock = DockStyle.Right;
-            btnClosePanel.BackColor = Color.FromArgb(30, 30, 30);
-            btnClosePanel.Font = new Font("Segoe MDL2 Assets", 9F);
-            btnClosePanel.Location = new Point(854, 0);
-            btnClosePanel.Cursor = Cursors.Hand;
-            btnClosePanel.Name = "btnClosePanel";
-            btnClosePanel.TextAlign = ContentAlignment.MiddleCenter;
-            btnClosePanel.Size = new Size(35, 35);
-            btnClosePanel.TabIndex = 1;
-            btnClosePanel.Text = "\uE711";
-            toolTip.SetToolTip(btnClosePanel, "패널 닫기");
-            btnClosePanel.Click += btnQueue_Click;
+            tabDone.Controls.Add(gridDone);
+            tabDone.Location = new Point(4, 26);
+            tabDone.Name = "tabDone";
+            tabDone.Size = new Size(1272, 190);
+            tabDone.TabIndex = 1;
+            tabDone.Text = "끝난 전송";
             //
-            // statusStrip
+            // gridDone (끝난 전송: 성공/실패와 실패 이유)
+            //
+            gridDone.AllowUserToAddRows = false;
+            gridDone.AllowUserToDeleteRows = false;
+            gridDone.AllowUserToResizeRows = false;
+            gridDone.BackgroundColor = Color.FromArgb(30, 30, 30);
+            gridDone.BorderStyle = BorderStyle.None;
+            gridDone.CellBorderStyle = DataGridViewCellBorderStyle.None;
+            gridDone.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+            dataGridViewCellStyle10.Alignment = DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle10.BackColor = Color.FromArgb(37, 37, 38);
+            dataGridViewCellStyle10.ForeColor = Color.FromArgb(157, 157, 157);
+            dataGridViewCellStyle10.Padding = new Padding(8, 0, 0, 0);
+            dataGridViewCellStyle10.SelectionBackColor = Color.FromArgb(37, 37, 38);
+            dataGridViewCellStyle10.SelectionForeColor = Color.FromArgb(157, 157, 157);
+            dataGridViewCellStyle10.WrapMode = DataGridViewTriState.False;
+            gridDone.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle10;
+            gridDone.ColumnHeadersHeight = 26;
+            gridDone.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            gridDone.Columns.AddRange(new DataGridViewColumn[] { colDoneTime, colDoneDirection, colDoneLocal, colDoneRemote, colDoneSize, colDoneResult, colDoneReason });
+            gridDone.ContextMenuStrip = doneMenu;
+            dataGridViewCellStyle11.Alignment = DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle11.BackColor = Color.FromArgb(30, 30, 30);
+            dataGridViewCellStyle11.ForeColor = Color.FromArgb(204, 204, 204);
+            dataGridViewCellStyle11.Padding = new Padding(8, 0, 8, 0);
+            dataGridViewCellStyle11.SelectionBackColor = Color.FromArgb(4, 57, 94);
+            dataGridViewCellStyle11.SelectionForeColor = Color.White;
+            dataGridViewCellStyle11.WrapMode = DataGridViewTriState.False;
+            gridDone.DefaultCellStyle = dataGridViewCellStyle11;
+            gridDone.Dock = DockStyle.Fill;
+            gridDone.EnableHeadersVisualStyles = false;
+            gridDone.GridColor = Color.FromArgb(43, 43, 43);
+            gridDone.Location = new Point(0, 0);
+            gridDone.Name = "gridDone";
+            gridDone.ReadOnly = true;
+            gridDone.RowHeadersVisible = false;
+            gridDone.RowTemplate.Height = 24;
+            gridDone.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            gridDone.Size = new Size(1272, 190);
+            gridDone.TabIndex = 0;
+            gridDone.CellMouseDown += Grid_CellMouseDown;
+            //
+            // colDoneTime
+            //
+            colDoneTime.HeaderText = "시각";
+            colDoneTime.Name = "colDoneTime";
+            colDoneTime.ReadOnly = true;
+            colDoneTime.SortMode = DataGridViewColumnSortMode.NotSortable;
+            colDoneTime.Width = 140;
+            //
+            // colDoneDirection
+            //
+            colDoneDirection.HeaderText = "방향";
+            colDoneDirection.Name = "colDoneDirection";
+            colDoneDirection.ReadOnly = true;
+            colDoneDirection.SortMode = DataGridViewColumnSortMode.NotSortable;
+            colDoneDirection.Width = 80;
+            //
+            // colDoneLocal
+            //
+            colDoneLocal.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+            colDoneLocal.HeaderText = "내 PC 파일";
+            colDoneLocal.MinimumWidth = 200;
+            colDoneLocal.Name = "colDoneLocal";
+            colDoneLocal.ReadOnly = true;
+            colDoneLocal.SortMode = DataGridViewColumnSortMode.NotSortable;
+            //
+            // colDoneRemote
+            //
+            colDoneRemote.HeaderText = "서버 폴더";
+            colDoneRemote.Name = "colDoneRemote";
+            colDoneRemote.ReadOnly = true;
+            colDoneRemote.SortMode = DataGridViewColumnSortMode.NotSortable;
+            colDoneRemote.Width = 200;
+            //
+            // colDoneSize
+            //
+            dataGridViewCellStyle12.Alignment = DataGridViewContentAlignment.MiddleRight;
+            colDoneSize.DefaultCellStyle = dataGridViewCellStyle12;
+            colDoneSize.HeaderText = "크기";
+            colDoneSize.Name = "colDoneSize";
+            colDoneSize.ReadOnly = true;
+            colDoneSize.SortMode = DataGridViewColumnSortMode.NotSortable;
+            colDoneSize.Width = 90;
+            //
+            // colDoneResult
+            //
+            colDoneResult.HeaderText = "결과";
+            colDoneResult.Name = "colDoneResult";
+            colDoneResult.ReadOnly = true;
+            colDoneResult.SortMode = DataGridViewColumnSortMode.NotSortable;
+            colDoneResult.Width = 130;
+            //
+            // colDoneReason
+            //
+            colDoneReason.HeaderText = "실패 이유";
+            colDoneReason.Name = "colDoneReason";
+            colDoneReason.ReadOnly = true;
+            colDoneReason.SortMode = DataGridViewColumnSortMode.NotSortable;
+            colDoneReason.Width = 260;
+            //
+            // doneMenu (끝난 전송 오른쪽 클릭 메뉴)
+            //
+            doneMenu.Items.AddRange(new ToolStripItem[] { menuDoneRetry, menuDoneClear });
+            doneMenu.Name = "doneMenu";
+            //
+            // menuDoneRetry
+            //
+            menuDoneRetry.Name = "menuDoneRetry";
+            menuDoneRetry.Text = "실패한 전송 다시 시도";
+            menuDoneRetry.Click += RetryFailed_Click;
+            //
+            // menuDoneClear
+            //
+            menuDoneClear.Name = "menuDoneClear";
+            menuDoneClear.Text = "목록 지우기";
+            menuDoneClear.Click += ClearDone_Click;
+            //
+            // tabLog
+            //
+            tabLog.Controls.Add(listLog);
+            tabLog.Location = new Point(4, 26);
+            tabLog.Name = "tabLog";
+            tabLog.Size = new Size(1272, 190);
+            tabLog.TabIndex = 2;
+            tabLog.Text = "작업 메시지";
+            //
+            // listLog (프로그램이 한 일을 시간순으로 보여줌)
+            //
+            listLog.BackColor = Color.FromArgb(30, 30, 30);
+            listLog.BorderStyle = BorderStyle.None;
+            listLog.Dock = DockStyle.Fill;
+            listLog.ForeColor = Color.FromArgb(204, 204, 204);
+            listLog.HorizontalScrollbar = true;
+            listLog.IntegralHeight = false;
+            listLog.Location = new Point(0, 0);
+            listLog.Name = "listLog";
+            listLog.Size = new Size(1272, 190);
+            listLog.TabIndex = 0;
+            //
+            // statusStrip (맨 아래 상태 표시줄)
             //
             statusStrip.BackColor = Color.FromArgb(0, 122, 204);
             statusStrip.ForeColor = Color.White;
-            statusStrip.Items.AddRange(new ToolStripItem[] { lblStatusUser, lblStatusServer, lblStatus });
-            statusStrip.Location = new Point(0, 658);
+            statusStrip.Items.AddRange(new ToolStripItem[] { lblStatusUser, lblStatusServer, lblStatus, progressTransfer });
+            statusStrip.Location = new Point(0, 778);
             statusStrip.Name = "statusStrip";
             statusStrip.RenderMode = ToolStripRenderMode.Professional;
-            statusStrip.Size = new Size(1200, 22);
+            statusStrip.Size = new Size(1280, 22);
             statusStrip.SizingGrip = false;
-            statusStrip.TabIndex = 2;
+            statusStrip.TabIndex = 3;
             //
             // lblStatusUser
             //
             lblStatusUser.Name = "lblStatusUser";
             lblStatusUser.Padding = new Padding(4, 0, 8, 0);
-            lblStatusUser.Size = new Size(12, 17);
             //
             // lblStatusServer
             //
             lblStatusServer.Name = "lblStatusServer";
             lblStatusServer.Padding = new Padding(4, 0, 8, 0);
-            lblStatusServer.Size = new Size(12, 17);
             //
             // lblStatus
             //
             lblStatus.Name = "lblStatus";
-            lblStatus.Size = new Size(1161, 17);
             lblStatus.Spring = true;
             lblStatus.Text = "준비";
             lblStatus.TextAlign = ContentAlignment.MiddleRight;
             //
-            // accountMenu
+            // progressTransfer (전송 중일 때만 보임: 몇 개째 보내는지)
             //
-            accountMenu.Items.AddRange(new ToolStripItem[] { menuUserName, menuSeparator, menuLogout });
-            accountMenu.Name = "accountMenu";
-            accountMenu.ShowImageMargin = false;
-            accountMenu.Size = new Size(156, 54);
-            //
-            // menuUserName
-            //
-            menuUserName.Enabled = false;
-            menuUserName.Name = "menuUserName";
-            menuUserName.Size = new Size(155, 22);
-            menuUserName.Text = "사용자";
-            //
-            // menuSeparator
-            //
-            menuSeparator.Name = "menuSeparator";
-            menuSeparator.Size = new Size(152, 6);
-            //
-            // menuLogout
-            //
-            menuLogout.Name = "menuLogout";
-            menuLogout.Size = new Size(155, 22);
-            menuLogout.Text = "로그아웃";
-            menuLogout.Click += menuLogout_Click;
+            progressTransfer.Name = "progressTransfer";
+            progressTransfer.Size = new Size(160, 16);
+            progressTransfer.Visible = false;
             //
             // Form1
             //
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = Color.FromArgb(30, 30, 30);
-            ClientSize = new Size(1200, 680);
+            ClientSize = new Size(1280, 800);
             Controls.Add(splitMain);
-            Controls.Add(activityBar);
             Controls.Add(statusStrip);
+            Controls.Add(toolMain);
+            Controls.Add(menuMain);
             ForeColor = Color.FromArgb(204, 204, 204);
-            MinimumSize = new Size(800, 500);
+            KeyPreview = false;
+            MainMenuStrip = menuMain;
+            MinimumSize = new Size(900, 600);
             Name = "Form1";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "FTP Updater";
+            FormClosing += Form1_FormClosing;
             Load += Form1_Load;
-            activityBar.ResumeLayout(false);
+            menuMain.ResumeLayout(false);
+            menuMain.PerformLayout();
+            toolMain.ResumeLayout(false);
+            toolMain.PerformLayout();
             splitMain.Panel1.ResumeLayout(false);
             splitMain.Panel2.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)splitMain).EndInit();
             splitMain.ResumeLayout(false);
-            pnlExplorerHeader.ResumeLayout(false);
-            splitRight.Panel1.ResumeLayout(false);
-            splitRight.Panel2.ResumeLayout(false);
-            ((System.ComponentModel.ISupportInitialize)splitRight).EndInit();
-            splitRight.ResumeLayout(false);
-            ((System.ComponentModel.ISupportInitialize)gridFiles).EndInit();
-            pnlTabBar.ResumeLayout(false);
+            splitPanes.Panel1.ResumeLayout(false);
+            splitPanes.Panel2.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)splitPanes).EndInit();
+            splitPanes.ResumeLayout(false);
+            splitLocal.Panel1.ResumeLayout(false);
+            splitLocal.Panel2.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)splitLocal).EndInit();
+            splitLocal.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)gridLocal).EndInit();
+            localMenu.ResumeLayout(false);
+            pnlLocalAddress.ResumeLayout(false);
+            pnlLocalAddress.PerformLayout();
+            splitRemote.Panel1.ResumeLayout(false);
+            splitRemote.Panel2.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)splitRemote).EndInit();
+            splitRemote.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)gridRemote).EndInit();
+            remoteMenu.ResumeLayout(false);
+            pnlRemoteAddress.ResumeLayout(false);
+            pnlRemoteAddress.PerformLayout();
+            tabTransfer.ResumeLayout(false);
+            tabQueue.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)gridQueue).EndInit();
-            pnlQueueHeader.ResumeLayout(false);
+            queueMenu.ResumeLayout(false);
+            tabDone.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)gridDone).EndInit();
+            doneMenu.ResumeLayout(false);
+            tabLog.ResumeLayout(false);
             statusStrip.ResumeLayout(false);
             statusStrip.PerformLayout();
-            accountMenu.ResumeLayout(false);
             ResumeLayout(false);
             PerformLayout();
         }
 
         #endregion
 
-        private Panel activityBar;
-        private Label btnExplorer;
-        private Label btnQueue;
-        private Label btnHistory;
-        private Label btnAccount;
+        // 맨 위 메뉴
+        private MenuStrip menuMain;
+        private ToolStripMenuItem menuFile;
+        private ToolStripMenuItem menuFileUploadFiles;
+        private ToolStripMenuItem menuFileUploadFolder;
+        private ToolStripSeparator menuFileSeparator1;
+        private ToolStripMenuItem menuFileLogout;
+        private ToolStripMenuItem menuFileExit;
+        private ToolStripMenuItem menuServer;
+        private ToolStripMenuItem menuServerRefresh;
+        private ToolStripSeparator menuServerSeparator1;
+        private ToolStripMenuItem menuServerDownload;
+        private ToolStripMenuItem menuServerNewFolder;
+        private ToolStripMenuItem menuServerRename;
+        private ToolStripMenuItem menuServerDelete;
+        private ToolStripSeparator menuServerSeparator2;
+        private ToolStripMenuItem menuServerSync;
+        private ToolStripMenuItem menuServerHistory;
+        private ToolStripMenuItem menuTransfer;
+        private ToolStripMenuItem menuTransferStart;
+        private ToolStripMenuItem menuTransferStop;
+        private ToolStripSeparator menuTransferSeparator1;
+        private ToolStripMenuItem menuAutoStart;
+        private ToolStripSeparator menuTransferSeparator2;
+        private ToolStripMenuItem menuTransferRetry;
+        private ToolStripMenuItem menuTransferClearDone;
+        private ToolStripMenuItem menuView;
+        private ToolStripMenuItem menuViewLocal;
+        private ToolStripMenuItem menuViewTransfers;
+        private ToolStripMenuItem menuHelp;
+        private ToolStripMenuItem menuHelpUsage;
+        private ToolStripMenuItem menuHelpAbout;
+
+        // 툴바
+        private ToolStrip toolMain;
+        private ToolStripButton tbUploadFiles;
+        private ToolStripButton tbUploadFolder;
+        private ToolStripButton tbDownload;
+        private ToolStripSeparator tbSeparator1;
+        private ToolStripButton tbStartTransfer;
+        private ToolStripButton tbStopTransfer;
+        private ToolStripSeparator tbSeparator2;
+        private ToolStripButton tbRefresh;
+        private ToolStripButton tbNewFolder;
+        private ToolStripButton tbRename;
+        private ToolStripButton tbDelete;
+        private ToolStripSeparator tbSeparator3;
+        private ToolStripButton tbSync;
+        private ToolStripButton tbHistory;
+        private ToolStripDropDownButton tbAccount;
+        private ToolStripMenuItem menuUserName;
+        private ToolStripSeparator menuAccountSeparator;
+        private ToolStripMenuItem menuLogout;
+
+        // 가운데: 내 PC / 서버
         private SplitContainer splitMain;
-        private TreeView treeFolders;
-        private Panel pnlExplorerHeader;
-        private Label lblExplorer;
-        private Label btnNewFolder;
-        private Label btnRefresh;
-        private Label btnSync;
-        private SplitContainer splitRight;
-        private DataGridView gridFiles;
-        private DataGridViewTextBoxColumn colFileName;
-        private DataGridViewTextBoxColumn colFileSize;
-        private DataGridViewTextBoxColumn colFileType;
-        private DataGridViewTextBoxColumn colUpdatedAt;
-        private DataGridViewTextBoxColumn colUploadedBy;
-        private Label lblCurrentFolder;
-        private Panel pnlTabBar;
-        private Button btnUpload;
-        private Label lblTab;
+        private SplitContainer splitPanes;
+        private SplitContainer splitLocal;
+        private TreeView treeLocal;
+        private DataGridView gridLocal;
+        private DataGridViewTextBoxColumn colLocalName;
+        private DataGridViewTextBoxColumn colLocalSize;
+        private DataGridViewTextBoxColumn colLocalType;
+        private DataGridViewTextBoxColumn colLocalModified;
+        private ContextMenuStrip localMenu;
+        private ToolStripMenuItem menuLocalUpload;
+        private ToolStripSeparator menuLocalSeparator1;
+        private ToolStripMenuItem menuLocalOpen;
+        private ToolStripMenuItem menuLocalShowInExplorer;
+        private ToolStripSeparator menuLocalSeparator2;
+        private ToolStripMenuItem menuLocalRefresh;
+        private Panel pnlLocalAddress;
+        private TextBox txtLocalPath;
+        private Button btnLocalUp;
+        private Label lblLocalTitle;
+        private SplitContainer splitRemote;
+        private TreeView treeRemote;
+        private DataGridView gridRemote;
+        private DataGridViewTextBoxColumn colRemoteName;
+        private DataGridViewTextBoxColumn colRemoteSize;
+        private DataGridViewTextBoxColumn colRemoteType;
+        private DataGridViewTextBoxColumn colRemoteModified;
+        private DataGridViewTextBoxColumn colRemoteUploadedBy;
+        private ContextMenuStrip remoteMenu;
+        private ToolStripMenuItem menuRemoteDownload;
+        private ToolStripSeparator menuRemoteSeparator1;
+        private ToolStripMenuItem menuRemoteNewFolder;
+        private ToolStripMenuItem menuRemoteRename;
+        private ToolStripMenuItem menuRemoteDelete;
+        private ToolStripSeparator menuRemoteSeparator2;
+        private ToolStripMenuItem menuRemoteHistory;
+        private ToolStripSeparator menuRemoteSeparator3;
+        private ToolStripMenuItem menuRemoteRefresh;
+        private Panel pnlRemoteAddress;
+        private TextBox txtRemotePath;
+        private Button btnRemoteUp;
+        private Label lblRemoteTitle;
+
+        // 아래: 전송 창
+        private TabControl tabTransfer;
+        private TabPage tabQueue;
         private DataGridView gridQueue;
-        private DataGridViewTextBoxColumn colQueueFile;
-        private DataGridViewTextBoxColumn colQueueTarget;
-        private DataGridViewTextBoxColumn colQueueProgress;
+        private DataGridViewTextBoxColumn colQueueDirection;
+        private DataGridViewTextBoxColumn colQueueLocal;
+        private DataGridViewTextBoxColumn colQueueRemote;
+        private DataGridViewTextBoxColumn colQueueSize;
         private DataGridViewTextBoxColumn colQueueStatus;
-        private Panel pnlQueueHeader;
-        private Label lblQueue;
-        private Label btnClosePanel;
-        private Button btnStartUpload;
+        private ContextMenuStrip queueMenu;
+        private ToolStripMenuItem menuQueueRemove;
+        private ToolStripMenuItem menuQueueClear;
+        private TabPage tabDone;
+        private DataGridView gridDone;
+        private DataGridViewTextBoxColumn colDoneTime;
+        private DataGridViewTextBoxColumn colDoneDirection;
+        private DataGridViewTextBoxColumn colDoneLocal;
+        private DataGridViewTextBoxColumn colDoneRemote;
+        private DataGridViewTextBoxColumn colDoneSize;
+        private DataGridViewTextBoxColumn colDoneResult;
+        private DataGridViewTextBoxColumn colDoneReason;
+        private ContextMenuStrip doneMenu;
+        private ToolStripMenuItem menuDoneRetry;
+        private ToolStripMenuItem menuDoneClear;
+        private TabPage tabLog;
+        private ListBox listLog;
+
+        // 맨 아래 상태 표시줄
         private StatusStrip statusStrip;
         private ToolStripStatusLabel lblStatusUser;
         private ToolStripStatusLabel lblStatusServer;
         private ToolStripStatusLabel lblStatus;
-        private ContextMenuStrip accountMenu;
-        private ToolStripMenuItem menuUserName;
-        private ToolStripSeparator menuSeparator;
-        private ToolStripMenuItem menuLogout;
+        private ToolStripProgressBar progressTransfer;
         private ToolTip toolTip;
     }
 }

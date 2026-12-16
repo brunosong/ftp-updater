@@ -12,6 +12,9 @@ namespace FtpUpdater.Client.Services
         /// <summary>"아이디 저장"을 체크했을 때 저장해 둔 아이디</summary>
         public string? SavedUsername { get; set; }
 
+        /// <summary>메인 화면 "내 PC" 쪽에서 마지막으로 보던 폴더 (다음에 켤 때 그 폴더부터 보여줌)</summary>
+        public string? LastLocalFolder { get; set; }
+
         private static string GetFilePath()
         {
             string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);

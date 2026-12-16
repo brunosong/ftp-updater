@@ -30,6 +30,16 @@ namespace FtpUpdater.Client
             _api = api;
         }
 
+        /// <summary>
+        /// 창을 열기 전에 검색 조건(폴더, 파일 이름)을 미리 채웁니다.
+        /// 메인 화면에서 "이 파일의 업로드 기록 보기"를 누르면 씁니다.
+        /// </summary>
+        public void SetSearchCondition(string folderPath, string fileName)
+        {
+            txtFolder.Text = folderPath;
+            txtFileName.Text = fileName;
+        }
+
         /// <summary>창이 열리면 조건 없이 최근 기록부터 보여줍니다.</summary>
         private async void UploadHistoryForm_Load(object? sender, EventArgs e)
         {
