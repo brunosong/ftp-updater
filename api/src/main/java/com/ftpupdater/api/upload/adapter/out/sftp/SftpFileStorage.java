@@ -1,5 +1,6 @@
 package com.ftpupdater.api.upload.adapter.out.sftp;
 
+import com.ftpupdater.api.upload.application.port.out.DownloadTarget;
 import com.ftpupdater.api.upload.application.port.out.FileStorageException;
 import com.ftpupdater.api.upload.application.port.out.FileStoragePort;
 import com.ftpupdater.api.upload.application.port.out.StorageFileInfo;
@@ -114,6 +115,49 @@ class SftpFileStorage implements FileStoragePort, DisposableBean {
         } catch (IOException e) {
             log.warn("SFTP 저장 실패: {} - {}", finalPath, e.getMessage());
             throw new FileStorageException("파일 저장소(SFTP)에 저장하지 못했습니다: " + e.getMessage(), e);
+        }
+    }
+
+    // ───────── 내려받기, 지우기 ─────────
+
+    /** SFTP 는 임시 내려받기 주소가 없어서 "API 서버에서 받아라"고 알려줍니다. */
+    @Override
+    public DownloadTarget prepareDownload(String folderPath, String fileName) {
+        return DownloadTarget.throughServer();
+    }
+
+    /** SFTP 에서 읽는 대로 out 으로 흘려보냅니다. (큰 파일도 메모리에 다 올리지 않음) */
+    @Override
+    public void readFile(String folderPath, String fileName, OutputStream out) {
+        checkConfigured();
+        String path = joinPath(remoteDirectory(folderPath), fileName);
+
+        try (ClientSession session = openSession();
+             SftpClient sftp = SftpClientFactory.instance().createSftpClient(session);
+             InputStream in = sftp.read(path)) {
+            in.transferTo(out);
+            log.debug("SFTP 읽기 완료: {}", path);
+        } catch (IOException e) {
+            log.warn("SFTP 읽기 실패: {} - {}", path, e.getMessage());
+            throw new FileStorageException("파일 저장소(SFTP)에서 파일을 읽지 못했습니다: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public void deleteFile(String folderPath, String fileName) {
+        checkConfigured();
+        String path = joinPath(remoteDirectory(folderPath), fileName);
+
+        try (ClientSession session = openSession();
+             SftpClient sftp = SftpClientFactory.instance().createSftpClient(session)) {
+            if (!exists(sftp, path)) {
+                return; // 이미 없음
+            }
+            sftp.remove(path);
+            log.info("SFTP 삭제 완료: {}", path);
+        } catch (IOException e) {
+            log.warn("SFTP 삭제 실패: {} - {}", path, e.getMessage());
+            throw new FileStorageException("파일 저장소(SFTP)에서 파일을 지우지 못했습니다: " + e.getMessage(), e);
         }
     }
 

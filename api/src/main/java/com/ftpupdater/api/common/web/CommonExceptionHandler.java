@@ -12,6 +12,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /**
@@ -33,6 +34,18 @@ public class CommonExceptionHandler {
                 .findFirst()
                 .map(error -> error.getDefaultMessage())
                 .orElse("요청 값이 올바르지 않습니다.");
+        log.info("잘못된 요청 값: {}", message);
+        return new ApiError("INVALID_REQUEST", message);
+    }
+
+    /** 주소에 붙은 값(?folderPath=...)이 검사 규칙(@Pattern 등)에 맞지 않을 때 */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiError handleParameterValidation(HandlerMethodValidationException e) {
+        String message = "요청 값이 올바르지 않습니다.";
+        if (!e.getAllErrors().isEmpty()) {
+            message = e.getAllErrors().get(0).getDefaultMessage();
+        }
         log.info("잘못된 요청 값: {}", message);
         return new ApiError("INVALID_REQUEST", message);
     }

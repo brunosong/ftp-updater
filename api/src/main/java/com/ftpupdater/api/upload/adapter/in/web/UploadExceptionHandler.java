@@ -2,6 +2,7 @@ package com.ftpupdater.api.upload.adapter.in.web;
 
 import com.ftpupdater.api.common.web.ApiError;
 import com.ftpupdater.api.upload.application.port.in.ContentMismatchException;
+import com.ftpupdater.api.upload.application.port.in.StoredFileNotFoundException;
 import com.ftpupdater.api.upload.application.port.in.SyncAlreadyRunningException;
 import com.ftpupdater.api.upload.application.port.in.UploadRecordNotFoundException;
 import com.ftpupdater.api.upload.application.port.in.UploadedFileNotFoundException;
@@ -54,11 +55,18 @@ class UploadExceptionHandler {
         return new ApiError("FILE_NOT_IN_STORAGE", e.getMessage());
     }
 
-    /** 파일 저장소(SFTP) 쪽 문제 → 502 (이 서버 뒤의 다른 서버가 실패). 기록은 이미 "실패"로 남음 */
+    /** 파일 저장소(SFTP, S3) 쪽 문제 → 502 (이 서버 뒤의 다른 서버가 실패). 업로드·삭제 기록은 이미 "실패"로 남음 */
     @ExceptionHandler(FileStorageException.class)
     @ResponseStatus(HttpStatus.BAD_GATEWAY)
     ApiError handleStorageError(FileStorageException e) {
         return new ApiError("STORAGE_ERROR", e.getMessage());
+    }
+
+    /** 내려받거나 지우려는 파일이 저장소에 없음 */
+    @ExceptionHandler(StoredFileNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    ApiError handleStoredFileNotFound(StoredFileNotFoundException e) {
+        return new ApiError("FILE_NOT_FOUND", e.getMessage());
     }
 
     @ExceptionHandler(SyncAlreadyRunningException.class)

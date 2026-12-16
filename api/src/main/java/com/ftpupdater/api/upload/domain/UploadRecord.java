@@ -7,10 +7,12 @@ import java.time.Instant;
  * "누가 · 언제 · 무엇을 · 어디에 · 어떻게" 올렸는지와 그 결과를 담습니다.
  * 스프링, JPA, DB를 전혀 모르는 순수한 자바 클래스입니다.
  *
+ * 파일을 지운 것도 같은 모양의 기록으로 남깁니다. (action 이 DELETE, 파일 해시는 빈 글자)
+ *
  * 기록의 흐름:
- *   start()  → 상태 UPLOADING (업로드 시작)
- *   complete() → 상태 COMPLETED (업로드 성공)
- *   fail()     → 상태 FAILED    (업로드 실패)
+ *   start() / startDelete() → 상태 UPLOADING (진행 중)
+ *   complete()               → 상태 COMPLETED (성공)
+ *   fail()                   → 상태 FAILED    (실패)
  * 한 번 끝난(COMPLETED/FAILED) 기록은 다시 바꿀 수 없습니다.
  */
 public class UploadRecord {
@@ -24,7 +26,7 @@ public class UploadRecord {
     // 무엇을
     private final String fileName;
     private final long fileSize;
-    private final String fileHash; // SHA-256 (같은 이름이라도 내용이 바뀌었는지 구분)
+    private final String fileHash; // SHA-256 (같은 이름이라도 내용이 바뀌었는지 구분). 삭제 기록은 빈 글자
 
     // 어디에
     private final String folderPath;
@@ -71,6 +73,18 @@ public class UploadRecord {
                 action, clientIp, clientVersion, now, null, UploadStatus.UPLOADING, null);
     }
 
+    /**
+     * 파일을 지우기 시작하면서 새 기록을 만듭니다. (상태: 진행 중)
+     * 지우기 "전에" 기록부터 남겨서, 지우다가 서버가 멈춰도 누가 지우려 했는지는 남게 합니다.
+     * 지우는 파일의 내용(해시)은 알 수 없어서 빈 글자로 둡니다.
+     */
+    public static UploadRecord startDelete(String username, String displayName,
+                                           String fileName, long fileSize, String folderPath,
+                                           String clientIp, String clientVersion, Instant now) {
+        return new UploadRecord(null, username, displayName, fileName, fileSize, "", folderPath,
+                UploadAction.DELETE, clientIp, clientVersion, now, null, UploadStatus.UPLOADING, null);
+    }
+
     /** DB에서 읽어온 값으로 기록을 다시 만듭니다. */
     public static UploadRecord restore(Long id, String username, String displayName,
                                        String fileName, long fileSize, String fileHash, String folderPath,
@@ -88,14 +102,14 @@ public class UploadRecord {
         checkCanFinish(requesterUsername);
     }
 
-    /** 업로드 성공으로 끝냅니다. */
+    /** 성공으로 끝냅니다. */
     public void complete(String requesterUsername, Instant now) {
         checkCanFinish(requesterUsername);
         this.status = UploadStatus.COMPLETED;
         this.finishedAt = now;
     }
 
-    /** 업로드 실패로 끝냅니다. 실패 이유도 함께 남깁니다. */
+    /** 실패로 끝냅니다. 실패 이유도 함께 남깁니다. */
     public void fail(String requesterUsername, String reason, Instant now) {
         checkCanFinish(requesterUsername);
         this.status = UploadStatus.FAILED;

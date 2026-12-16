@@ -3,6 +3,7 @@ package com.ftpupdater.api.upload.adapter.out.persistence;
 import com.ftpupdater.api.upload.application.port.in.UploadSearchCondition;
 import com.ftpupdater.api.upload.application.port.out.LoadUploadRecordPort;
 import com.ftpupdater.api.upload.application.port.out.SaveUploadRecordPort;
+import com.ftpupdater.api.upload.domain.UploadAction;
 import com.ftpupdater.api.upload.domain.UploadRecord;
 import com.ftpupdater.api.upload.domain.UploadStatus;
 import org.springframework.data.domain.Limit;
@@ -32,7 +33,13 @@ class UploadRecordPersistenceAdapter implements LoadUploadRecordPort, SaveUpload
 
     @Override
     public boolean existsCompletedUpload(String folderPath, String fileName) {
-        return repository.existsByFolderPathAndFileNameAndStatus(folderPath, fileName, UploadStatus.COMPLETED);
+        Optional<UploadRecordJpaEntity> latest = repository
+                .findFirstByFolderPathAndFileNameAndStatusOrderByIdDesc(folderPath, fileName, UploadStatus.COMPLETED);
+        if (latest.isEmpty()) {
+            return false;
+        }
+        // 마지막으로 한 일이 "삭제"면 지금은 없는 파일입니다.
+        return latest.get().getAction() != UploadAction.DELETE;
     }
 
     @Override

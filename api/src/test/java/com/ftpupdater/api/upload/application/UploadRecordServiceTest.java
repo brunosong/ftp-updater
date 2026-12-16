@@ -2,6 +2,7 @@ package com.ftpupdater.api.upload.application;
 
 import com.ftpupdater.api.upload.application.port.in.StartUploadCommand;
 import com.ftpupdater.api.upload.application.port.in.UploadSearchCondition;
+import com.ftpupdater.api.upload.application.port.out.DownloadTarget;
 import com.ftpupdater.api.upload.application.port.out.FileStoragePort;
 import com.ftpupdater.api.upload.application.port.out.LoadStoredFilePort;
 import com.ftpupdater.api.upload.application.port.out.LoadUploadRecordPort;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -52,6 +54,19 @@ class UploadRecordServiceTest {
 
         @Override
         public void visitAllFolders(StorageFolderVisitor visitor) {
+        }
+
+        @Override
+        public DownloadTarget prepareDownload(String folderPath, String fileName) {
+            return DownloadTarget.throughServer();
+        }
+
+        @Override
+        public void readFile(String folderPath, String fileName, OutputStream out) {
+        }
+
+        @Override
+        public void deleteFile(String folderPath, String fileName) {
         }
     }
 

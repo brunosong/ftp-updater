@@ -1,5 +1,6 @@
 package com.ftpupdater.api.upload.adapter.out.s3;
 
+import com.ftpupdater.api.upload.application.port.out.DownloadTarget;
 import com.ftpupdater.api.upload.application.port.out.FileStorageException;
 import com.ftpupdater.api.upload.application.port.out.FileStoragePort;
 import com.ftpupdater.api.upload.application.port.out.StorageFileInfo;
@@ -24,6 +25,8 @@ import software.amazon.awssdk.services.s3.S3ClientBuilder;
 import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.ChecksumMode;
 import software.amazon.awssdk.services.s3.model.CommonPrefix;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
@@ -32,10 +35,13 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.model.S3Object;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
+import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -57,6 +63,8 @@ import java.util.Optional;
  *   2) 클라이언트가 그 주소로 저장소에 직접 올립니다. → 파일이 API 서버를 거치지 않아서 서버 부담이 없습니다.
  *   3) 저장소는 받은 내용의 해시가 주소에 적힌 해시와 다르면 거부합니다. (기존 파일은 그대로)
  *   4) 클라이언트가 "다 올렸어요" 하면 서버가 findFile() 로 저장소에서 파일을 다시 확인합니다.
+ *
+ * 내려받기도 같은 방식입니다. 서버가 "이 파일 하나만, 몇 분 동안만" 받을 수 있는 임시 주소를 만들어 줍니다.
  *
  * 저장소 열쇠는 서버만 가지고, 클라이언트는 임시 주소만 받습니다.
  *
@@ -163,6 +171,45 @@ class S3FileStorage implements FileStoragePort, DisposableBean {
     @Override
     public Instant store(String folderPath, String fileName, InputStream content, Runnable checkBeforeReplace) {
         throw new FileStorageException("이 저장소(S3)는 서버를 거쳐 올리지 않습니다. 업로드 시작 때 받은 주소로 직접 올리세요.");
+    }
+
+    // ───────── 내려받기, 지우기 ─────────
+
+    /** 임시 내려받기 주소를 만듭니다. 유효 시간은 업로드 주소와 같습니다. (app.s3.upload-url-expiry) */
+    @Override
+    public DownloadTarget prepareDownload(String folderPath, String fileName) {
+        GetObjectRequest getRequest = GetObjectRequest.builder()
+                .bucket(properties.bucket())
+                .key(objectKey(folderPath, fileName))
+                .build();
+        GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
+                .signatureDuration(properties.uploadUrlExpiry())
+                .getObjectRequest(getRequest)
+                .build();
+
+        PresignedGetObjectRequest presigned = presigner.presignGetObject(presignRequest);
+        return DownloadTarget.direct(presigned.url().toString());
+    }
+
+    /** S3 는 클라이언트가 직접 받으므로 서버가 파일을 보내는 일은 없습니다. */
+    @Override
+    public void readFile(String folderPath, String fileName, OutputStream out) {
+        throw new FileStorageException("이 저장소(S3)는 서버를 거쳐 받지 않습니다. 내려받기 준비 때 받은 주소에서 직접 받으세요.");
+    }
+
+    /** S3 는 없는 파일을 지워도 오류를 내지 않습니다. */
+    @Override
+    public void deleteFile(String folderPath, String fileName) {
+        DeleteObjectRequest request = DeleteObjectRequest.builder()
+                .bucket(properties.bucket())
+                .key(objectKey(folderPath, fileName))
+                .build();
+        try {
+            s3.deleteObject(request);
+            log.info("S3 삭제 완료: {}", request.key());
+        } catch (SdkException e) {
+            throw storageError("파일을 지우지 못했습니다", e);
+        }
     }
 
     // ───────── 파일 확인 ─────────

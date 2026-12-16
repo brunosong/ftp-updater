@@ -14,7 +14,7 @@ record StartUploadRequest(
         @NotBlank(message = "파일 이름을 입력하세요.")
         @Size(max = 255, message = "파일 이름은 255자까지 가능합니다.")
         // "." ".." 이름과 / \ 글자 금지 (저장소의 다른 폴더에 쓰는 것을 막음)
-        @Pattern(regexp = "^(?!\\.\\.?$)[^/\\\\]+$", message = "파일 이름에 / 또는 \\ 를 쓰거나 . .. 만으로 지을 수 없습니다.")
+        @Pattern(regexp = FilePathRules.FILE_NAME, message = FilePathRules.FILE_NAME_MESSAGE)
         String fileName,
 
         @PositiveOrZero(message = "파일 크기가 올바르지 않습니다.")
@@ -28,7 +28,6 @@ record StartUploadRequest(
         // 각 폴더 이름이 "." 이나 ".." 이면 안 됩니다. (/images/../.. 처럼 저장소의 다른 곳으로 빠져나가는 것을 막음)
         @NotBlank(message = "올릴 폴더를 입력하세요.")
         @Size(max = 500, message = "폴더 경로는 500자까지 가능합니다.")
-        @Pattern(regexp = "^/((?!\\.\\.?(/|$))[^/\\\\]+(/(?!\\.\\.?(/|$))[^/\\\\]+)*)?$",
-                message = "폴더 경로는 /images/banner 같은 모양이어야 합니다. (. 이나 .. 폴더는 쓸 수 없음)")
+        @Pattern(regexp = FilePathRules.FOLDER_PATH, message = FilePathRules.FOLDER_PATH_MESSAGE)
         String folderPath) {
 }

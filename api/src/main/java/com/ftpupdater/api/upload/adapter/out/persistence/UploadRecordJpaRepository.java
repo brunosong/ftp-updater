@@ -8,10 +8,13 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 interface UploadRecordJpaRepository extends JpaRepository<UploadRecordJpaEntity, Long> {
 
-    boolean existsByFolderPathAndFileNameAndStatus(String folderPath, String fileName, UploadStatus status);
+    /** 이 파일의 성공한 기록 중 가장 최근 것 (업로드든 삭제든) */
+    Optional<UploadRecordJpaEntity> findFirstByFolderPathAndFileNameAndStatusOrderByIdDesc(
+            String folderPath, String fileName, UploadStatus status);
 
     /**
      * 업로드 기록 검색. 파라미터가 null 이면 그 조건은 건너뜁니다.

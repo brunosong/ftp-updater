@@ -37,6 +37,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -304,5 +305,55 @@ class S3UploadApiTests {
         mvc.perform(post("/api/files/sync").with(loggedInAs("hong")))
                 .andExpect(jsonPath("$.changedCount").value(0))
                 .andExpect(jsonPath("$.addedCount").value(0));
+    }
+
+    // ───────── 내려받기, 삭제 ─────────
+
+    /** 시작 → 저장소에 직접 올리기 → 완료까지 한 번에 */
+    private void uploadCompletely(String username, String fileName, byte[] content) throws Exception {
+        String started = startUpload(username, fileName, content);
+        putToStorage(started, content);
+        mvc.perform(post("/api/uploads/" + idOf(started) + "/complete").with(loggedInAs(username)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void 내려받기를_준비하면_임시_주소를_받고_그_주소에서_직접_받는다() throws Exception {
+        byte[] content = bytes("내려받을 이미지");
+        uploadCompletely("kim", "photo.jpg", content);
+
+        String response = mvc.perform(get("/api/files/download").with(loggedInAs("hong"))
+                        .param("folderPath", folder).param("fileName", "photo.jpg"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.direct").value(true))
+                .andExpect(jsonPath("$.fileSize").value(content.length))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String url = JsonPath.read(response, "$.url");
+        assertThat(url).contains(objectKey("photo.jpg")).contains("X-Amz-Signature");
+
+        // 클라이언트처럼: 로그인 토큰 없이 임시 주소에서 바로 받음
+        HttpResponse<byte[]> download = httpClient.send(
+                HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(30)).GET().build(),
+                HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(download.statusCode()).isEqualTo(200);
+        assertThat(download.body()).isEqualTo(content);
+    }
+
+    @Test
+    void 파일을_지우면_버킷과_목록에서_사라지고_삭제_기록이_남는다() throws Exception {
+        uploadCompletely("kim", "old.txt", bytes("지울 파일"));
+
+        mvc.perform(delete("/api/files").with(loggedInAs("hong"))
+                        .param("folderPath", folder).param("fileName", "old.txt"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.action").value("DELETE"))
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.username").value("hong"));
+
+        boolean stillInBucket = s3.listObjectsV2(request -> request.bucket(BUCKET).prefix(objectKey("old.txt")))
+                .hasContents();
+        assertThat(stillInBucket).isFalse();
+        mvc.perform(get("/api/files").with(loggedInAs("hong")).param("folderPath", folder))
+                .andExpect(jsonPath("$.length()").value(0));
     }
 }

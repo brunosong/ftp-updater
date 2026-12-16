@@ -55,10 +55,6 @@ class UploadController {
     /** 검색 화면의 날짜(예: 2026-12-15)를 한국 시간 기준으로 해석합니다. */
     private static final ZoneId KOREA_TIME = ZoneId.of("Asia/Seoul");
 
-    /** 클라이언트 프로그램 버전을 알려주는 HTTP 헤더 이름 */
-    private static final String CLIENT_VERSION_HEADER = "X-Client-Version";
-    private static final int MAX_CLIENT_VERSION_LENGTH = 50;
-
     private final StartUploadUseCase startUploadUseCase;
     private final UploadContentUseCase uploadContentUseCase;
     private final CompleteUploadUseCase completeUploadUseCase;
@@ -82,7 +78,7 @@ class UploadController {
     @ResponseStatus(HttpStatus.CREATED)
     UploadRecordResponse start(@AuthenticationPrincipal Jwt jwt,
                                @Valid @RequestBody StartUploadRequest request,
-                               @RequestHeader(value = CLIENT_VERSION_HEADER, required = false) String clientVersion,
+                               @RequestHeader(value = ClientVersionHeader.NAME, required = false) String clientVersion,
                                HttpServletRequest httpRequest) {
         StartUploadCommand command = new StartUploadCommand(
                 jwt.getSubject(),               // 누가: 토큰의 아이디
@@ -92,7 +88,7 @@ class UploadController {
                 request.fileHash(),
                 request.folderPath(),
                 httpRequest.getRemoteAddr(),    // 어디서: 접속 IP
-                shortenClientVersion(clientVersion));
+                ClientVersionHeader.shorten(clientVersion));
 
         StartedUpload started = startUploadUseCase.start(command);
         return UploadRecordResponse.started(started.record(), started.target());
@@ -181,15 +177,5 @@ class UploadController {
             return null;
         }
         return date.plusDays(1).atStartOfDay(KOREA_TIME).toInstant();
-    }
-
-    private static String shortenClientVersion(String clientVersion) {
-        if (clientVersion == null || clientVersion.isBlank()) {
-            return null;
-        }
-        if (clientVersion.length() > MAX_CLIENT_VERSION_LENGTH) {
-            return clientVersion.substring(0, MAX_CLIENT_VERSION_LENGTH);
-        }
-        return clientVersion;
     }
 }
