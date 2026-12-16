@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using FtpUpdater.Client.Models;
@@ -102,6 +102,126 @@ namespace FtpUpdater.Client.Services
             var request = new HttpRequestMessage(HttpMethod.Post, "/api/files/sync");
             HttpResponseMessage response = await SendAsync(request, SyncTimeout);
             return await ReadBodyAsync<SyncResult>(response);
+        }
+
+        // ═════════════════════════ 내려받기, 삭제 ═════════════════════════
+
+        /// <summary>
+        /// 내려받기 준비: 서버가 파일이 있는지 확인하고, 크기와 받을 주소를 알려줍니다.
+        /// 서버에 파일이 없으면 ApiException.
+        /// </summary>
+        public async Task<DownloadInfo> PrepareDownloadAsync(string folderPath, string fileName)
+        {
+            var query = new List<string>();
+            AddQuery(query, "folderPath", folderPath);
+            AddQuery(query, "fileName", fileName);
+
+            HttpResponseMessage response = await GetAsync("/api/files/download?" + string.Join("&", query));
+            return await ReadBodyAsync<DownloadInfo>(response);
+        }
+
+        /// <summary>
+        /// 파일을 내려받아 localPath 에 저장합니다. 받을 곳은 PrepareDownloadAsync 결과(info)에 있습니다.
+        ///   - 저장소에서 직접 (S3) : 임시 내려받기 주소에서 받음 (로그인 토큰을 붙이지 않음)
+        ///   - 서버에서 (SFTP)      : 이 서버에서 받음 (로그인 토큰을 붙임)
+        ///
+        /// 안전하게 저장하는 순서:
+        ///   1) "파일이름.downloading" 임시 파일로 끝까지 받습니다. (받는 대로 디스크에 써서 메모리에 다 올리지 않음)
+        ///   2) 받은 크기가 서버가 알려준 크기와 같은지 확인합니다.
+        ///   3) 진짜 이름으로 바꿉니다. 같은 이름 파일이 있으면 바꿔 씁니다.
+        /// 중간에 실패하면 임시 파일을 지우고, 원래 있던 파일은 그대로 둡니다.
+        ///
+        /// 서버·저장소가 거부하면 ApiException, 내 PC에 쓸 수 없으면 IOException / UnauthorizedAccessException
+        /// </summary>
+        public async Task DownloadFileAsync(DownloadInfo info, string localPath)
+        {
+            string tempPath = localPath + ".downloading";
+            try
+            {
+                await ReceiveToFileAsync(info, tempPath);
+                CheckDownloadedSize(tempPath, info.FileSize);
+                File.Move(tempPath, localPath, true);
+            }
+            catch (Exception)
+            {
+                DeleteQuietly(tempPath);
+                throw;
+            }
+        }
+
+        /// <summary>받을 주소에서 파일 내용을 받아 path 에 씁니다.</summary>
+        private async Task ReceiveToFileAsync(DownloadInfo info, string path)
+        {
+            // S3 주소에는 우리 로그인 토큰을 보내면 안 되므로, 토큰을 붙이지 않는 HttpClient 를 씁니다.
+            HttpClient http = _http;
+            if (info.Direct)
+            {
+                http = _storageHttp;
+            }
+
+            using (var timer = new CancellationTokenSource(FileSendTimeout))
+            {
+                HttpResponseMessage response;
+                try
+                {
+                    // ResponseHeadersRead: 응답 본문을 메모리에 다 받지 않고, 받는 대로 읽을 수 있게 합니다.
+                    response = await http.GetAsync(info.Url, HttpCompletionOption.ResponseHeadersRead, timer.Token);
+                }
+                catch (HttpRequestException)
+                {
+                    throw new ApiException("파일을 받을 곳에 연결할 수 없습니다.");
+                }
+                catch (TaskCanceledException)
+                {
+                    throw new ApiException("파일을 받는 응답이 너무 늦습니다.");
+                }
+
+                using (response)
+                {
+                    await ThrowIfFailedAsync(response);
+                    using (FileStream file = File.Create(path))
+                    {
+                        await response.Content.CopyToAsync(file, timer.Token);
+                    }
+                }
+            }
+        }
+
+        /// <summary>받은 크기가 서버가 알려준 크기와 다르면 중간에 끊긴 것입니다.</summary>
+        private static void CheckDownloadedSize(string path, long expectedSize)
+        {
+            long actualSize = new FileInfo(path).Length;
+            if (actualSize != expectedSize)
+            {
+                throw new ApiException("받은 파일 크기가 다릅니다. (받음 " + actualSize + " / 원래 " + expectedSize + "바이트) 다시 시도하세요.");
+            }
+        }
+
+        private static void DeleteQuietly(string path)
+        {
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception)
+            {
+                // 임시 파일을 못 지워도 원래 오류를 가리지 않도록 넘어갑니다.
+            }
+        }
+
+        /// <summary>
+        /// 서버의 파일을 지웁니다. 서버가 "누가·언제 지웠는지" 기록을 남기고, 그 기록을 돌려줍니다.
+        /// 서버에 파일이 없거나 저장소가 거부하면 ApiException.
+        /// </summary>
+        public async Task<UploadRecord> DeleteFileAsync(string folderPath, string fileName)
+        {
+            var query = new List<string>();
+            AddQuery(query, "folderPath", folderPath);
+            AddQuery(query, "fileName", fileName);
+
+            var request = new HttpRequestMessage(HttpMethod.Delete, "/api/files?" + string.Join("&", query));
+            HttpResponseMessage response = await SendAsync(request, NormalTimeout);
+            return await ReadBodyAsync<UploadRecord>(response);
         }
 
         // ═════════════════════════ 업로드 기록 ═════════════════════════
@@ -447,7 +567,7 @@ namespace FtpUpdater.Client.Services
         // 어디에
         public string FolderPath { get; set; } = "";
 
-        // 어떻게: Action 은 "NEW"(새로 올림) 또는 "OVERWRITE"(덮어씀)
+        // 어떻게: Action 은 "NEW"(새로 올림), "OVERWRITE"(덮어씀), "DELETE"(삭제)
         public string Action { get; set; } = "";
         public string? ClientIp { get; set; }
         public string? ClientVersion { get; set; }
@@ -459,9 +579,22 @@ namespace FtpUpdater.Client.Services
         // 파일을 보낼 곳 (업로드 시작 응답에만 들어 있음)
         public UploadTarget? UploadTarget { get; set; }
 
-        // 결과: Status 는 "UPLOADING"(업로드 중), "COMPLETED"(완료), "FAILED"(실패)
+        // 결과: Status 는 "UPLOADING"(진행 중), "COMPLETED"(완료), "FAILED"(실패)
         public string Status { get; set; } = "";
         public string? FailReason { get; set; }
+    }
+
+    /// <summary>
+    /// 내려받기 준비 결과 (받는 것).
+    /// Direct 가 true 면 Url 은 저장소의 임시 내려받기 주소, false 면 이 API 서버의 주소입니다.
+    /// </summary>
+    public class DownloadInfo
+    {
+        public string FolderPath { get; set; } = "";
+        public string FileName { get; set; } = "";
+        public long FileSize { get; set; }
+        public bool Direct { get; set; }
+        public string Url { get; set; } = "";
     }
 
     /// <summary>서버의 오류 응답</summary>

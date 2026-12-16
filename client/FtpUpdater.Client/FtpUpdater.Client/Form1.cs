@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Security.Cryptography;
 using FtpUpdater.Client.Models;
 using FtpUpdater.Client.Services;
@@ -20,8 +20,13 @@ namespace FtpUpdater.Client
     ///   - 내 PC 목록에서 파일을 두 번 누르기, 또는 오른쪽 클릭 → [서버에 올리기]
     ///   - 툴바 [파일 올리기] / [폴더 올리기]
     ///
-    /// 내려받기·새 폴더·이름 바꾸기·삭제는 화면에는 있지만, 서버 기능(API)을 만든 뒤에 연결합니다.
-    /// (이 작업들도 "누가·언제 했는지" 서버가 기록해야 하기 때문입니다)
+    /// 파일을 내려받는 방법 (이것도 "전송 대기열"로 들어갑니다. 받는 곳은 왼쪽 내 PC 의 지금 폴더):
+    ///   - 서버 목록에서 파일을 내 PC 목록으로 끌어다 놓기 (내 PC 의 폴더 줄 위에 놓으면 그 폴더로)
+    ///   - 서버 목록에서 파일을 두 번 누르기, 또는 오른쪽 클릭 → [내 PC로 내려받기], 툴바 [내려받기]
+    ///
+    /// 삭제: 서버 목록에서 파일을 고르고 [삭제] 또는 Del 키. 서버가 누가·언제 지웠는지 기록합니다.
+    ///
+    /// 새 폴더·이름 바꾸기는 화면에는 있지만, 서버 기능(API)을 만든 뒤에 연결합니다.
     ///
     /// 화면 모양(위치, 색, 글꼴)은 Form1.Designer.cs 에 있습니다. (Visual Studio 디자이너에서 수정)
     /// 이 파일에는 "누르면 무엇을 하는지"만 있습니다.
@@ -39,6 +44,7 @@ namespace FtpUpdater.Client
 
         // 대기열 "방향" 칸과 "상태" 칸에 쓰는 글자
         private const string DirectionUpload = "↑ 올리기";
+        private const string DirectionDownload = "↓ 내려받기";
         private const string StatusWaiting = "대기";
 
         // 목록에서 폴더 줄의 글자색 (파일과 구분되게)
@@ -698,9 +704,10 @@ namespace FtpUpdater.Client
                 await OpenRemoteSubFolderAsync(folder);
                 return;
             }
-            if (item is FileItem)
+            if (item is FileItem file)
             {
-                ShowNotReadyYet("내려받기");
+                AddDownloadsToQueue(new List<FileItem> { file }, _currentLocalFolder);
+                await StartTransfersIfAutoAsync();
             }
         }
 
@@ -733,7 +740,7 @@ namespace FtpUpdater.Client
             }
         }
 
-        private void gridRemote_KeyDown(object? sender, KeyEventArgs e)
+        private async void gridRemote_KeyDown(object? sender, KeyEventArgs e)
         {
             if (e.KeyCode == Keys.Back)
             {
@@ -742,8 +749,8 @@ namespace FtpUpdater.Client
             }
             else if (e.KeyCode == Keys.Delete)
             {
-                ShowNotReadyYet("삭제");
                 e.Handled = true;
+                await DeleteSelectedRemoteFilesAsync();
             }
             else if (e.KeyCode == Keys.F2)
             {
@@ -933,9 +940,19 @@ namespace FtpUpdater.Client
             }
         }
 
-        private void gridLocal_DragDrop(object? sender, DragEventArgs e)
+        /// <summary>서버 파일을 내 PC 목록에 놓았을 때: 폴더 줄 위면 그 폴더로, 아니면 지금 보고 있는 폴더로 내려받습니다.</summary>
+        private async void gridLocal_DragDrop(object? sender, DragEventArgs e)
         {
-            ShowNotReadyYet("내려받기");
+            string targetFolder = _currentLocalFolder;
+            Point point = gridLocal.PointToClient(new Point(e.X, e.Y));
+            DataGridView.HitTestInfo hit = gridLocal.HitTest(point.X, point.Y);
+            if (hit.RowIndex >= 0 && gridLocal.Rows[hit.RowIndex].Tag is DirectoryInfo folder)
+            {
+                targetFolder = folder.FullName;
+            }
+
+            AddDownloadsToQueue(GetSelectedRemoteFiles(), targetFolder);
+            await StartTransfersIfAutoAsync();
         }
 
         /// <summary>오른쪽 버튼으로 줄을 누르면 그 줄을 고릅니다. (오른쪽 클릭 메뉴가 그 줄에 대해 동작하게)</summary>
@@ -1084,6 +1101,126 @@ namespace FtpUpdater.Client
             gridQueue.Rows.Add(DirectionUpload, localPath, remoteFolder, size, StatusWaiting);
         }
 
+        // ═════════════════════════ 내려받기: 전송 대기열에 넣기 ═════════════════════════
+
+        /// <summary>툴바·메뉴 [내려받기]: 서버 목록에서 고른 파일을 내 PC 의 지금 폴더로 내려받습니다.</summary>
+        private async void Download_Click(object? sender, EventArgs e)
+        {
+            List<FileItem> files = GetSelectedRemoteFiles();
+            if (files.Count == 0)
+            {
+                MessageBox.Show(this, "내려받을 파일을 오른쪽 서버 목록에서 먼저 고르세요.", "알림",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            AddDownloadsToQueue(files, _currentLocalFolder);
+            await StartTransfersIfAutoAsync();
+        }
+
+        /// <summary>
+        /// 서버 목록에서 고른 파일들. 폴더 줄은 뺍니다. (폴더 통째로 내려받기·지우기는 아직 안 됨)
+        /// </summary>
+        private List<FileItem> GetSelectedRemoteFiles()
+        {
+            var files = new List<FileItem>();
+            bool folderSelected = false;
+            foreach (DataGridViewRow row in gridRemote.SelectedRows)
+            {
+                if (row.Tag is FileItem file)
+                {
+                    files.Add(file);
+                }
+                else if (row.Tag is FolderItem)
+                {
+                    folderSelected = true;
+                }
+            }
+
+            if (folderSelected)
+            {
+                AddLog("폴더는 건너뜁니다. 폴더 통째로 내려받기·지우기는 아직 지원하지 않습니다.");
+            }
+            files.Reverse(); // SelectedRows 는 나중에 고른 줄이 앞에 와서, 고른 순서대로 되돌립니다.
+            return files;
+        }
+
+        /// <summary>
+        /// 서버 파일들을 내려받기 대기열에 넣습니다. 내 PC 에 같은 이름 파일이 있으면 덮어쓸지 한 번 묻습니다.
+        /// </summary>
+        private void AddDownloadsToQueue(List<FileItem> files, string localFolder)
+        {
+            if (files.Count == 0)
+            {
+                return;
+            }
+            if (!Directory.Exists(localFolder))
+            {
+                MessageBox.Show(this, "내려받을 내 PC 폴더를 왼쪽에서 먼저 고르세요.", "알림",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            bool overwrite = AskOverwriteLocalFiles(files, localFolder);
+            int addedCount = 0;
+            foreach (FileItem file in files)
+            {
+                string localPath = Path.Combine(localFolder, file.FileName);
+                if (File.Exists(localPath) && !overwrite)
+                {
+                    continue;
+                }
+                string size = DisplayText.FileSize(file.FileSize);
+                gridQueue.Rows.Add(DirectionDownload, localPath, file.FolderPath, size, StatusWaiting);
+                addedCount++;
+            }
+
+            AddLog(addedCount + "개 파일을 내려받기 대기열에 넣었습니다. (→ 내 PC " + localFolder + ")");
+            UpdateTransferTabTitles();
+            menuViewTransfers.Checked = true;
+            tabTransfer.SelectedTab = tabQueue;
+        }
+
+        /// <summary>내 PC 에 이미 있는 파일이 있으면 덮어쓸지 묻습니다. 없으면 묻지 않고 true.</summary>
+        private bool AskOverwriteLocalFiles(List<FileItem> files, string localFolder)
+        {
+            var existingNames = new List<string>();
+            foreach (FileItem file in files)
+            {
+                if (File.Exists(Path.Combine(localFolder, file.FileName)))
+                {
+                    existingNames.Add(file.FileName);
+                }
+            }
+            if (existingNames.Count == 0)
+            {
+                return true;
+            }
+
+            DialogResult answer = MessageBox.Show(this,
+                "내 PC 에 같은 이름의 파일이 " + existingNames.Count + "개 있습니다.\n\n"
+                + MakeNameListText(existingNames) + "\n\n"
+                + "덮어쓸까요?\n([아니요]를 누르면 이 파일들은 건너뛰고 나머지만 받습니다)",
+                "덮어쓰기 확인", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            return answer == DialogResult.Yes;
+        }
+
+        /// <summary>확인 창에 보여줄 파일 이름 목록. 너무 많으면 10개까지만 보여주고 "외 N개".</summary>
+        private static string MakeNameListText(List<string> names)
+        {
+            const int maxShown = 10;
+            var lines = new List<string>();
+            for (int index = 0; index < names.Count && index < maxShown; index++)
+            {
+                lines.Add("  · " + names[index]);
+            }
+            if (names.Count > maxShown)
+            {
+                lines.Add("  · 외 " + (names.Count - maxShown) + "개");
+            }
+            return string.Join("\n", lines);
+        }
+
         /// <summary>서버 경로 잇기: ("/", "images") → "/images", ("/images", "2026") → "/images/2026"</summary>
         private static string CombineRemotePath(string folderPath, string childName)
         {
@@ -1187,7 +1324,7 @@ namespace FtpUpdater.Client
                 }
 
                 ShowTransferProgress(successCount + failCount);
-                TransferResult result = await UploadOneFileAsync(row);
+                TransferResult result = await TransferOneFileAsync(row);
                 MoveQueueRowToDone(row, result);
 
                 if (result.Success)
@@ -1213,7 +1350,9 @@ namespace FtpUpdater.Client
             }
             if (successCount > 0)
             {
-                await RefreshCurrentRemoteFolderAsync(); // 올라간 파일이 목록에 보이게
+                // 올라간 파일·내려받은 파일이 양쪽 목록에 보이게
+                ShowLocalFolder(_currentLocalFolder);
+                await RefreshCurrentRemoteFolderAsync();
             }
         }
 
@@ -1269,6 +1408,57 @@ namespace FtpUpdater.Client
         private void SetQueueStatus(DataGridViewRow row, string status)
         {
             row.Cells[colQueueStatus.Index].Value = status;
+        }
+
+        /// <summary>대기열 한 줄을 "방향" 칸에 따라 올리거나 내려받습니다.</summary>
+        private async Task<TransferResult> TransferOneFileAsync(DataGridViewRow row)
+        {
+            string direction = Convert.ToString(row.Cells[colQueueDirection.Index].Value) ?? "";
+            if (direction == DirectionDownload)
+            {
+                return await DownloadOneFileAsync(row);
+            }
+            return await UploadOneFileAsync(row);
+        }
+
+        /// <summary>
+        /// 파일 하나를 내려받습니다.
+        ///   1) 서버에 "내려받기 준비"를 요청 → 파일이 있는지 확인하고, 크기와 받을 곳을 알려줌
+        ///   2) 받을 곳에서 받기 (S3: 저장소에서 직접 / SFTP: 서버에서)
+        ///      임시 파일로 받고, 크기가 맞으면 진짜 이름으로 바꿉니다. (ApiClient.DownloadFileAsync)
+        /// </summary>
+        private async Task<TransferResult> DownloadOneFileAsync(DataGridViewRow row)
+        {
+            string localPath = Convert.ToString(row.Cells[colQueueLocal.Index].Value) ?? "";
+            string folderPath = Convert.ToString(row.Cells[colQueueRemote.Index].Value) ?? "/";
+            string fileName = Path.GetFileName(localPath);
+
+            SetQueueStatus(row, "확인 중");
+            try
+            {
+                DownloadInfo info = await _api.PrepareDownloadAsync(folderPath, fileName);
+                SetQueueStatus(row, "받는 중");
+                await _api.DownloadFileAsync(info, localPath);
+            }
+            catch (ApiException ex)
+            {
+                return TransferResult.Failed(ex.Message);
+            }
+            catch (IOException ex)
+            {
+                return TransferResult.Failed("내 PC에 저장할 수 없음: " + ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return TransferResult.Failed("내 PC 폴더에 쓸 권한이 없음: " + ex.Message);
+            }
+            catch (NotSupportedException ex)
+            {
+                // 서버 파일 이름에 Windows 에서 쓸 수 없는 글자(: ? * 등)가 있을 때
+                return TransferResult.Failed("Windows 에서 쓸 수 없는 파일 이름: " + ex.Message);
+            }
+
+            return TransferResult.Succeeded("내려받음");
         }
 
         /// <summary>
@@ -1382,7 +1572,7 @@ namespace FtpUpdater.Client
             {
                 resultText = "성공 (" + result.Message + ")";
                 reasonText = "";
-                AddLog("올림: " + Path.GetFileName(localPath) + " → " + remoteFolder + "  (" + result.Message + ")");
+                AddLog(direction + ": " + Path.GetFileName(localPath) + "  (서버 " + remoteFolder + ", " + result.Message + ")");
             }
             else
             {
@@ -1423,10 +1613,17 @@ namespace FtpUpdater.Client
 
             foreach (DataGridViewRow row in failedRows)
             {
+                string direction = Convert.ToString(row.Cells[colDoneDirection.Index].Value) ?? "";
                 string localPath = Convert.ToString(row.Cells[colDoneLocal.Index].Value) ?? "";
                 string remoteFolder = Convert.ToString(row.Cells[colDoneRemote.Index].Value) ?? "/";
+                string size = Convert.ToString(row.Cells[colDoneSize.Index].Value) ?? "";
                 gridDone.Rows.Remove(row);
-                if (File.Exists(localPath))
+
+                if (direction == DirectionDownload)
+                {
+                    gridQueue.Rows.Add(DirectionDownload, localPath, remoteFolder, size, StatusWaiting);
+                }
+                else if (File.Exists(localPath))
                 {
                     AddUploadRow(localPath, remoteFolder);
                 }
@@ -1554,15 +1751,99 @@ namespace FtpUpdater.Client
             }
         }
 
+        // ═════════════════════════ 삭제 (기록 남기기) ═════════════════════════
+
+        private async void Delete_Click(object? sender, EventArgs e)
+        {
+            await DeleteSelectedRemoteFilesAsync();
+        }
+
+        /// <summary>
+        /// 서버 목록에서 고른 파일을 지웁니다. 한 번 묻고, 파일마다 서버에 삭제를 요청합니다.
+        /// 서버가 "누가·언제·무엇을 지웠는지" 기록합니다. (업로드 기록 창에서 "삭제"로 보임)
+        /// </summary>
+        private async Task DeleteSelectedRemoteFilesAsync()
+        {
+            List<FileItem> files = GetSelectedRemoteFiles();
+            if (files.Count == 0)
+            {
+                lblStatus.Text = "지울 파일을 서버 목록에서 먼저 고르세요.";
+                return;
+            }
+            if (!AskDeleteRemoteFiles(files))
+            {
+                return;
+            }
+
+            tbDelete.Enabled = false;
+            menuServerDelete.Enabled = false;
+            menuRemoteDelete.Enabled = false;
+
+            int successCount = 0;
+            int failCount = 0;
+            foreach (FileItem file in files)
+            {
+                bool deleted = await DeleteOneRemoteFileAsync(file);
+                if (deleted)
+                {
+                    successCount++;
+                }
+                else
+                {
+                    failCount++;
+                }
+            }
+
+            tbDelete.Enabled = true;
+            menuServerDelete.Enabled = true;
+            menuRemoteDelete.Enabled = true;
+
+            AddLog("삭제 끝: 성공 " + successCount + "개, 실패 " + failCount + "개");
+            if (failCount > 0)
+            {
+                tabTransfer.SelectedTab = tabLog; // 실패 이유를 바로 볼 수 있게
+            }
+            await RefreshCurrentRemoteFolderAsync();
+        }
+
+        private bool AskDeleteRemoteFiles(List<FileItem> files)
+        {
+            var names = new List<string>();
+            foreach (FileItem file in files)
+            {
+                names.Add(file.FileName);
+            }
+
+            DialogResult answer = MessageBox.Show(this,
+                "서버에서 파일 " + files.Count + "개를 지웁니다. 되돌릴 수 없습니다.\n\n"
+                + MakeNameListText(names) + "\n\n"
+                + "누가·언제 지웠는지 기록이 남습니다. 지울까요?",
+                "삭제 확인", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+            return answer == DialogResult.Yes;
+        }
+
+        /// <summary>파일 하나를 지웁니다. 성공하면 true. 결과는 [작업 메시지]에 남깁니다.</summary>
+        private async Task<bool> DeleteOneRemoteFileAsync(FileItem file)
+        {
+            lblStatus.Text = "지우는 중: " + file.FileName;
+            try
+            {
+                await _api.DeleteFileAsync(file.FolderPath, file.FileName);
+            }
+            catch (ApiException ex)
+            {
+                AddLog("삭제 실패: " + file.FileName + " - " + ex.Message);
+                return false;
+            }
+
+            AddLog("삭제: " + file.FileName + "  (서버 " + file.FolderPath + ")");
+            return true;
+        }
+
         // ═════════════════════════ 아직 서버 기능이 없는 것 ═════════════════════════
         //
         // 아래 작업들은 서버에도 "누가·언제 했는지" 기록이 남아야 해서, 서버 API 를 먼저 만들어야 합니다.
         // 서버 API 가 생기면 ShowNotReadyYet 대신 ApiClient 를 부르도록 바꿉니다.
-
-        private void Download_Click(object? sender, EventArgs e)
-        {
-            ShowNotReadyYet("내려받기");
-        }
 
         private void NewFolder_Click(object? sender, EventArgs e)
         {
@@ -1572,11 +1853,6 @@ namespace FtpUpdater.Client
         private void Rename_Click(object? sender, EventArgs e)
         {
             ShowNotReadyYet("이름 바꾸기");
-        }
-
-        private void Delete_Click(object? sender, EventArgs e)
-        {
-            ShowNotReadyYet("삭제");
         }
 
         private void ShowNotReadyYet(string featureName)
@@ -1607,14 +1883,19 @@ namespace FtpUpdater.Client
                 + "  · 서버 목록의 폴더 줄이나 서버 트리의 폴더 위에 놓으면 그 폴더에 올라갑니다.\n"
                 + "  · 내 PC 목록에서 파일을 두 번 누르거나, 오른쪽 클릭 → [서버에 올리기] 해도 됩니다.\n"
                 + "  · 툴바의 [파일 올리기] / [폴더 올리기] 로 골라서 올릴 수도 있습니다.\n\n"
+                + "■ 파일 내려받기\n"
+                + "  · 오른쪽(서버) 목록의 파일을 왼쪽(내 PC) 목록으로 끌어다 놓으세요.\n"
+                + "  · 서버 목록에서 파일을 두 번 누르거나 [내려받기] 하면 왼쪽에 열린 내 PC 폴더로 받습니다.\n\n"
+                + "■ 파일 지우기\n"
+                + "  · 서버 목록에서 파일을 고르고 [삭제] 또는 Del 키. 누가·언제 지웠는지 기록이 남습니다.\n\n"
                 + "■ 전송 창 (아래)\n"
                 + "  · [전송 대기열]: 보낼 파일. [전송] 메뉴에서 \"목록에 넣으면 바로 전송\"을 끄면 [전송 시작]을 눌러야 보냅니다.\n"
                 + "  · [끝난 전송]: 성공/실패와 실패 이유. 오른쪽 클릭 → [실패한 전송 다시 시도]\n"
                 + "  · [작업 메시지]: 프로그램이 한 일\n\n"
                 + "■ 기록\n"
-                + "  · 올린 파일은 서버가 누가·언제·무엇을·어디에 올렸는지 기록합니다. [업로드 기록] (Ctrl+H)\n\n"
+                + "  · 서버가 누가·언제·무엇을·어디에 올렸는지(지웠는지) 기록합니다. [업로드 기록] (Ctrl+H)\n\n"
                 + "■ 단축키\n"
-                + "  · F5 새로고침, Ctrl+U 파일 올리기, Backspace 상위 폴더";
+                + "  · F5 새로고침, Ctrl+U 파일 올리기, Backspace 상위 폴더, Del 서버 파일 지우기";
             MessageBox.Show(this, usage, "사용법", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 

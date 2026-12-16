@@ -23,7 +23,7 @@ namespace FtpUpdater.Client.Services
             return bytes + " B";
         }
 
-        /// <summary>서버의 작업 값(NEW, OVERWRITE)을 한국어로 바꿉니다.</summary>
+        /// <summary>서버의 작업 값(NEW, OVERWRITE, DELETE)을 한국어로 바꿉니다.</summary>
         public static string UploadAction(string action)
         {
             if (action == "NEW")
@@ -34,6 +34,10 @@ namespace FtpUpdater.Client.Services
             {
                 return "덮어씀";
             }
+            if (action == "DELETE")
+            {
+                return "삭제";
+            }
             return action;
         }
 
@@ -42,7 +46,7 @@ namespace FtpUpdater.Client.Services
         {
             if (status == "UPLOADING")
             {
-                return "업로드 중";
+                return "진행 중";
             }
             if (status == "COMPLETED")
             {
