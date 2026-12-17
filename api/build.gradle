@@ -32,7 +32,8 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
-	runtimeOnly 'com.h2database:h2'
+	runtimeOnly 'org.postgresql:postgresql'   // 개발(도커)·운영 DB
+	runtimeOnly 'com.h2database:h2'           // 테스트용 메모리 DB
 
 	// SFTP: 받은 파일을 SFTP 서버(NAS 등)에 저장하고, 읽고, 지웁니다.
 	// 테스트에서는 같은 라이브러리로 가짜 SFTP 서버를 띄워 진짜 전송까지 확인합니다.

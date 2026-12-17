@@ -10,10 +10,11 @@
 # ─────────────────────────────────────────────────────────────
 
 spring:
+  # 개발용 DB: 도커의 PostgreSQL 17 (README 의 "개발용 DB 준비" 참고)
   datasource:
-    url: jdbc:h2:file:./data/ftpupdater
-    username: sa
-    password:
+    url: jdbc:postgresql://localhost:5440/ftpupdater
+    username: ftpupdater
+    password: <ftpupdater 계정 비밀번호>
 
   jpa:
     hibernate:
