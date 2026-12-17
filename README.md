@@ -109,6 +109,7 @@ sequenceDiagram
 `GET /api/records` 로 사람·폴더·파일 이름·기간 조건을 섞어서 최근 것부터 찾습니다.
 
 - 폴더 조건은 하위 폴더까지 포함합니다. (`/images` → `/images/banner` 도 나옴)
+- **시각은 언제나 UTC** 로 저장하고 주고받습니다. 기간(`from` 이상, `to` 미만)도 UTC 시각(`2026-11-30T15:00:00Z`)으로 받고, 날짜를 시각으로 바꾸는 일은 화면(프로그램·관리자 페이지)이 자기 시간대로 합니다. 보여줄 때도 화면이 자기 시간대로 바꿉니다.
 - 기록이 쌓여도 느려지지 않게, 파일 목록과 같은 **키셋 페이징**(`beforeId`)을 씁니다. ([4장](#4-동작-원리--천만-건을-느리지-않게-보여주기))
 - 자주 찾는 조건(폴더+파일 이름, 사람, 시각)에는 DB 인덱스를 걸었습니다.
 
@@ -382,7 +383,7 @@ docker exec -it brunosong-postgresql psql -U brunosong -c "CREATE DATABASE ftpup
 
 표는 API 서버가 켜질 때 **Flyway** 가 `api/src/main/resources/db/migration/` 의 SQL 파일을 순서대로 적용해서 만듭니다.
 JPA 는 표를 만들지 않고 엔티티와 맞는지 확인만 합니다. (`ddl-auto: validate`)
-기록 표(`file_record`)는 달마다 나뉘어 있고(파티션), 서버가 켜질 때와 매일 새벽 3시에 앞으로 3달 치 파티션을 미리 만듭니다.
+기록 표(`file_record`)는 달마다 나뉘어 있고(파티션), 서버가 켜질 때와 매일 18:00 UTC 에 앞으로 3달 치 파티션을 미리 만듭니다. (달 경계도 UTC)
 
 ### ① API 서버
 
@@ -464,7 +465,7 @@ curl "http://localhost:18090/api/files/content?folderPath=/test&fileName=a.txt" 
 | PUT | `/api/files?folderPath=&fileName=` | 올리기. 본문 = 파일 내용 (`application/octet-stream`) → 저장, 목록 갱신, 기록 | ✓ |
 | GET | `/api/files/content?folderPath=&fileName=` | 내려받기. 응답 본문 = 파일 내용 → 기록 | ✓ |
 | DELETE | `/api/files?folderPath=&fileName=` | 지우기 → 목록에서 빼고 기록 | ✓ |
-| GET | `/api/records?username=&folderPath=&fileName=&from=&to=&beforeId=&size=` | 기록 검색 (최근 것부터, 최대 100건씩) | ✓ |
+| GET | `/api/records?username=&folderPath=&fileName=&from=&to=&beforeId=&size=` | 기록 검색 (최근 것부터, 최대 100건씩). `from`·`to` 는 UTC 시각 (예: `2026-11-30T15:00:00Z`) | ✓ |
 | POST | `/api/files/move` (JSON `folderPath`, `fileName`(없으면 폴더 통째), `targetFolderPath`) | 파일·폴더 옮기기. 옮긴 파일마다 기록(MOVE) 한 줄, 같은 작업 번호 | ✓ |
 | GET | `/api/admin/records?...&action=DOWNLOAD` | 관리자용 기록 검색. 작업 종류(NEW, OVERWRITE, DOWNLOAD, DELETE, MOVE)로도 거름 | 관리자 |
 

@@ -1,6 +1,8 @@
-// 화면에 보여줄 글자로 바꾸는 도우미들. (날짜, 파일 크기, 작업 이름)
+// 날짜·파일 크기·작업 이름을 바꾸는 도우미들.
+//
+// 시각 규칙: 서버와는 언제나 UTC 시각(끝이 Z)으로 주고받고, 사람에게 보여줄 때만 이 브라우저의 시간대로 바꿉니다.
 
-/** 서버 시각(예: 2026-12-17T04:02:18Z)을 내 PC 시간으로 "2026-12-17 13:02:18" 처럼 */
+/** 서버 시각(UTC, 예: 2026-12-17T04:02:18Z)을 이 브라우저 시간대로 "2026-12-17 13:02:18" 처럼 */
 export function formatDateTime(isoText) {
   const date = new Date(isoText);
   const year = date.getFullYear();
@@ -14,6 +16,17 @@ export function formatDateTime(isoText) {
 
 function twoDigits(number) {
   return String(number).padStart(2, '0');
+}
+
+/**
+ * 검색 칸의 날짜(이 브라우저 시간대, 예: '2026-12-01')의 0시를 서버에 보낼 UTC 시각으로.
+ * daysToAdd 만큼 뒤 날짜로: 끝 날짜는 1 을 줘서 "다음날 0시 전까지" (끝 날짜 하루도 포함)
+ *   예) 한국에서 ('2026-12-01', 0) → '2026-11-30T15:00:00.000Z'
+ */
+export function localDateToUtc(dateText, daysToAdd) {
+  const parts = dateText.split('-'); // [연, 월, 일]
+  const startOfDayHere = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]) + daysToAdd);
+  return startOfDayHere.toISOString();
 }
 
 /** 바이트 수를 "1.2 MB" 처럼 */

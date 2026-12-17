@@ -264,18 +264,20 @@ namespace FtpUpdater.Client.Services
         /// </summary>
         public async Task<List<FileRecord>> SearchRecordsAsync(RecordSearchOptions options)
         {
-            // 주소 뒤에 붙일 검색 조건 만들기: ?username=hong&from=2026-12-01 ...
+            // 주소 뒤에 붙일 검색 조건 만들기: ?username=hong&from=2026-11-30T15:00:00Z ...
             var query = new List<string>();
             AddQuery(query, "username", options.Username);
             AddQuery(query, "folderPath", options.FolderPath);
             AddQuery(query, "fileName", options.FileName);
+            // 기간: 서버는 UTC 시각만 받습니다. 내 PC 시간대의 날짜를 여기서 UTC 로 바꿉니다.
+            //   시작 날짜 그날 0시 이상 ~ 끝 날짜 "다음날" 0시 미만 (끝 날짜 하루도 포함되게)
             if (options.From != null)
             {
-                AddQuery(query, "from", options.From.Value.ToString("yyyy-MM-dd"));
+                AddQuery(query, "from", LocalDateToUtcText(options.From.Value));
             }
             if (options.To != null)
             {
-                AddQuery(query, "to", options.To.Value.ToString("yyyy-MM-dd"));
+                AddQuery(query, "to", LocalDateToUtcText(options.To.Value.AddDays(1)));
             }
             if (options.BeforeId != null)
             {
@@ -285,6 +287,16 @@ namespace FtpUpdater.Client.Services
 
             HttpResponseMessage response = await GetAsync("/api/records?" + string.Join("&", query));
             return await ReadBodyAsync<List<FileRecord>>(response);
+        }
+
+        /// <summary>
+        /// 내 PC 시간대의 날짜(그날 0시)를 UTC 시각 글자로 바꿉니다.
+        /// 예) 한국 PC 에서 2026-12-01 → "2026-11-30T15:00:00Z"
+        /// </summary>
+        private static string LocalDateToUtcText(DateTime localDate)
+        {
+            var startOfDayHere = new DateTimeOffset(localDate.Date); // 내 PC 시간대의 0시
+            return startOfDayHere.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");
         }
 
         private static void AddQuery(List<string> query, string name, string? value)
@@ -434,8 +446,8 @@ namespace FtpUpdater.Client.Services
         public string? Username { get; set; }
         public string? FolderPath { get; set; }
         public string? FileName { get; set; }
-        public DateTime? From { get; set; }
-        public DateTime? To { get; set; }
+        public DateTime? From { get; set; }   // 내 PC 날짜. 서버에 보낼 때 UTC 로 바꿈
+        public DateTime? To { get; set; }     // 내 PC 날짜 (이 날 하루까지 포함)
         public long? BeforeId { get; set; }
         public int Size { get; set; } = 100;
     }

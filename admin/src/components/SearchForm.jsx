@@ -1,7 +1,8 @@
 // 기록 검색 조건 칸들. [검색]을 누르면 onSearch(조건)를 부릅니다.
 // 비워 둔 칸은 "전체"입니다.
+// 날짜는 이 브라우저 시간대로 고르고, 서버에는 UTC 시각으로 바꿔서 보냅니다.
 import { useState } from 'react';
-import { ACTIONS } from '../format.js';
+import { ACTIONS, localDateToUtc } from '../format.js';
 
 export default function SearchForm({ onSearch, disabled }) {
   const [username, setUsername] = useState('');
@@ -18,9 +19,16 @@ export default function SearchForm({ onSearch, disabled }) {
       folderPath: folderPath.trim(),
       fileName: fileName.trim(),
       action: action,
-      from: from,
-      to: to,
+      from: dateToUtcOrEmpty(from, 0),
+      to: dateToUtcOrEmpty(to, 1), // 끝 날짜 하루도 포함되게 "다음날 0시 전까지"
     });
+  }
+
+  function dateToUtcOrEmpty(dateText, daysToAdd) {
+    if (dateText === '') {
+      return '';
+    }
+    return localDateToUtc(dateText, daysToAdd);
   }
 
   return (

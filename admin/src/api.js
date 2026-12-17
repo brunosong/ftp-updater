@@ -54,7 +54,8 @@ export async function getMe() {
  *
  * conditions 예:
  *   { username: 'kim', folderPath: '/images', fileName: 'banner', action: 'DOWNLOAD',
- *     from: '2026-12-01', to: '2026-12-17', beforeId: 1234, size: 100 }
+ *     from: '2026-11-30T15:00:00.000Z', to: '2026-12-17T15:00:00.000Z', beforeId: 1234, size: 100 }
+ * 기간(from 이상, to 미만)은 UTC 시각입니다. (날짜 → UTC 바꾸기는 format.js 의 localDateToUtc)
  * 비어 있는 조건은 보내지 않습니다. (= 전체)
  */
 export async function searchRecords(conditions) {

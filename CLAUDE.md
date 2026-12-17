@@ -27,6 +27,14 @@
 
 이 프로젝트 담당자는 C#/WinForms 경험이 없다. **처음 보는 사람이 파일을 열어서 위에서 아래로 읽으면 이해할 수 있는 코드**를 쓴다. 짧고 똑똑한 코드보다 길어도 뻔한 코드가 낫다.
 
+### 시각(날짜·시간): 언제나 UTC
+- **저장·계산·주고받기는 모두 UTC.** 사람에게 보여줄 때만 그 사람(화면)의 시간대로 바꾼다.
+  - api: `Instant` 만 쓴다. `LocalDate`/`LocalDateTime`/`ZoneId.of("Asia/Seoul")` 처럼 시간대를 가정하지 않는다. JSON 은 `...Z`.
+  - DB: `timestamp with time zone`. 접속 세션도 UTC (`hibernate.jdbc.time_zone: UTC`, `SET TIME ZONE 'UTC'`).
+  - client·admin: 받은 시각은 보여줄 때 내 시간대로(`ToLocalTime()`, `new Date(...)`). 사용자가 고른 날짜는 **보내기 전에 화면 쪽에서 UTC 시각으로** 바꾼다.
+  - 기간은 "시작 이상, 끝 미만" (끝 날짜 하루를 넣으려면 다음날 0시를 끝으로).
+  - 예약 작업(`@Scheduled`)도 `zone = "UTC"` 로 적는다.
+
 ### 공통 (client, api 둘 다)
 - 주석과 로그·오류 메시지는 **한국어**로 쓴다. 클래스마다 "이 파일이 하는 일"을 맨 위 주석으로 적는다.
 - 이름은 줄이지 않고 뜻이 드러나게 짓는다. (`cnt` ✗ → `fileCount` ✓)
@@ -60,6 +68,7 @@
   - JPA 는 모든 환경에서 `ddl-auto: validate` (표를 만들지 않고 엔티티와 맞는지 확인만). 엔티티를 바꾸면 같은 내용의 SQL 파일도 만든다.
   - 인덱스·제약·파티션도 SQL 파일에. 엔티티의 `@Table(indexes=...)` 같은 것으로 만들지 않는다.
   - 1억 줄 표에 인덱스를 더할 때는 `CREATE INDEX CONCURRENTLY` (서비스를 멈추지 않게)
+  - 예외 하나: 기록 표의 **달 파티션**(`file_record_2027_01` 같은)은 달마다 생겨야 해서 서버(`FileRecordPartitionManager`)가 만든다. 파티션 모양(기준 칸·인덱스)을 바꾸는 일은 Flyway 로.
 
 ### admin (React 관리자 페이지)
 - 담당자는 React 경험이 없다. **폴더 이름만 보고 "여기 있겠구나" 할 수 있는 구조**를 지킨다. (지도는 `admin/README.md`)

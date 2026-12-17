@@ -11,7 +11,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 import java.time.Instant;
 import java.time.YearMonth;
-import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
@@ -24,7 +24,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ActiveProfiles("test")
 class FileRecordPartitionTests {
 
-    private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
     private static final DateTimeFormatter NAME_FORMAT = DateTimeFormatter.ofPattern("yyyy_MM");
 
     @Autowired
@@ -46,7 +45,7 @@ class FileRecordPartitionTests {
                 WHERE parent.relname = 'file_record'
                 """, String.class);
 
-        YearMonth thisMonth = YearMonth.now(KOREA);
+        YearMonth thisMonth = YearMonth.now(ZoneOffset.UTC);
         assertThat(partitions).contains(
                 partitionName(thisMonth),
                 partitionName(thisMonth.plusMonths(1)),
@@ -62,7 +61,7 @@ class FileRecordPartitionTests {
 
         String partition = jdbcTemplate.queryForObject(
                 "SELECT tableoid::regclass::text FROM file_record WHERE id = ?", String.class, saved.id());
-        assertThat(partition).isEqualTo(partitionName(YearMonth.now(KOREA)));
+        assertThat(partition).isEqualTo(partitionName(YearMonth.now(ZoneOffset.UTC)));
 
         Boolean defaultHasRows = jdbcTemplate.queryForObject(
                 "SELECT EXISTS (SELECT 1 FROM file_record_default)", Boolean.class);

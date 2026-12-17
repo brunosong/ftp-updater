@@ -19,6 +19,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -412,5 +414,38 @@ class FileApiTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"folderPath\":\"" + folder + "\",\"fileName\":\"a.txt\",\"targetFolderPath\":\"/../etc\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    // ───────── 기간 (UTC) ─────────
+
+    @Test
+    void 기간은_UTC_시각으로_받고_다른_시간대로_적어도_같은_순간으로_본다() throws Exception {
+        uploadFile(folder, "기간.txt", "내용");
+        Instant now = Instant.now();
+
+        // UTC(Z)로: 지금을 포함하는 기간 → 1건
+        mvc.perform(get("/api/records").with(loggedInAs("hong")).param("folderPath", folder)
+                        .param("from", now.minusSeconds(3600).toString())
+                        .param("to", now.plusSeconds(3600).toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)));
+
+        // 한국 시간(+09:00)으로 적은 같은 기간도 같은 순간이라 → 1건
+        String fromKorea = now.minusSeconds(3600).atOffset(ZoneOffset.ofHours(9)).toString();
+        String toKorea = now.plusSeconds(3600).atOffset(ZoneOffset.ofHours(9)).toString();
+        mvc.perform(get("/api/records").with(loggedInAs("hong")).param("folderPath", folder)
+                        .param("from", fromKorea).param("to", toKorea))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)));
+
+        // 끝(to)은 그 시각을 넣지 않음: 1시간 뒤부터 → 0건
+        mvc.perform(get("/api/records").with(loggedInAs("hong")).param("folderPath", folder)
+                        .param("from", now.plusSeconds(3600).toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        // 응답의 시각도 UTC (끝이 Z)
+        mvc.perform(get("/api/records").with(loggedInAs("hong")).param("folderPath", folder))
+                .andExpect(jsonPath("$[0].recordedAt").value(org.hamcrest.Matchers.endsWith("Z")));
     }
 }

@@ -10,25 +10,25 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.YearMonth;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 
 /**
  * 기록 표(file_record)의 달 파티션을 미리 만듭니다.
  *
  * 기록 표는 달마다 나뉘어 있습니다. (db/migration/V1__create_tables.sql)
- *   file_record_2026_12 : 2026-12-01 00:00 ~ 2027-01-01 00:00 (한국 시간)
+ *   file_record_2026_12 : 2026-12-01 00:00 ~ 2027-01-01 00:00 (UTC)
  *   file_record_2027_01 : ...
  * 그 달 파티션이 없으면 기록이 "기본 파티션(file_record_default)"으로 들어가고,
  * 그러면 나중에 그 달 파티션을 만들 수 없게 됩니다. 그래서 이번 달부터 앞으로 3달 치를 미리 만들어 둡니다.
  *
  * 언제 도나:
  *   - 서버가 켜질 때 한 번
- *   - 매일 새벽 3시 (한국 시간)
+ *   - 매일 18:00 UTC (한국 새벽 3시: 사용자가 적은 시간)
  * 이미 있는 파티션은 건너뜁니다. (CREATE TABLE IF NOT EXISTS) 서버가 여러 대여도 괜찮습니다.
  *
- * 달의 경계는 한국 시간 기준입니다. (월별 보관·정리를 사람이 생각하는 달과 맞추려고)
+ * 달의 경계는 UTC 기준입니다. (시각은 저장·계산 모두 UTC, 사람에게 보여줄 때만 그 사람의 시간대로)
  */
 @Component
 class FileRecordPartitionManager {
@@ -38,7 +38,7 @@ class FileRecordPartitionManager {
     /** 이번 달 말고 앞으로 몇 달 치를 더 만들어 둘지 */
     private static final int MONTHS_AHEAD = 3;
 
-    private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
+    private static final ZoneOffset UTC = ZoneOffset.UTC;
     private static final DateTimeFormatter NAME_FORMAT = DateTimeFormatter.ofPattern("yyyy_MM");
 
     private final JdbcTemplate jdbcTemplate;
@@ -52,14 +52,14 @@ class FileRecordPartitionManager {
         preparePartitions();
     }
 
-    @Scheduled(cron = "0 0 3 * * *", zone = "Asia/Seoul")
+    @Scheduled(cron = "0 0 18 * * *", zone = "UTC")
     void prepareEveryNight() {
         preparePartitions();
     }
 
     /** 이번 달부터 MONTHS_AHEAD 달 뒤까지 파티션을 만들고, 기본 파티션에 줄이 있으면 경고합니다. */
     void preparePartitions() {
-        YearMonth thisMonth = YearMonth.now(KOREA);
+        YearMonth thisMonth = YearMonth.now(UTC);
         for (int i = 0; i <= MONTHS_AHEAD; i++) {
             createPartitionIfMissing(thisMonth.plusMonths(i));
         }
@@ -68,13 +68,12 @@ class FileRecordPartitionManager {
 
     private void createPartitionIfMissing(YearMonth month) {
         String tableName = "file_record_" + month.format(NAME_FORMAT);
-        ZonedDateTime from = month.atDay(1).atStartOfDay(KOREA);
-        ZonedDateTime to = month.plusMonths(1).atDay(1).atStartOfDay(KOREA);
+        OffsetDateTime from = month.atDay(1).atStartOfDay().atOffset(UTC);
+        OffsetDateTime to = month.plusMonths(1).atDay(1).atStartOfDay().atOffset(UTC);
 
         // 표 이름과 날짜는 이 코드가 만든 값이라 SQL 에 바로 넣어도 안전합니다. (사용자 입력이 아님)
         String sql = "CREATE TABLE IF NOT EXISTS " + tableName
-                + " PARTITION OF file_record FOR VALUES FROM ('" + from.toOffsetDateTime()
-                + "') TO ('" + to.toOffsetDateTime() + "')";
+                + " PARTITION OF file_record FOR VALUES FROM ('" + from + "') TO ('" + to + "')";
         try {
             jdbcTemplate.execute(sql);
             log.debug("기록 파티션 준비: {} ({} ~ {})", tableName, from, to);
