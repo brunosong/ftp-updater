@@ -3,11 +3,7 @@ package com.ftpupdater.api.upload.adapter.out.sftp;
 import com.ftpupdater.api.upload.application.port.out.FileStorageException;
 import com.ftpupdater.api.upload.application.port.out.FileStoragePort;
 import com.ftpupdater.api.upload.domain.FolderPaths;
-import org.apache.sshd.client.SshClient;
-import org.apache.sshd.client.session.ClientSession;
-import org.apache.sshd.common.config.keys.KeyUtils;
 import org.apache.sshd.sftp.client.SftpClient;
-import org.apache.sshd.sftp.client.SftpClientFactory;
 import org.apache.sshd.sftp.common.SftpConstants;
 import org.apache.sshd.sftp.common.SftpException;
 import org.slf4j.Logger;
@@ -18,18 +14,18 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.SocketAddress;
-import java.security.PublicKey;
 import java.util.UUID;
 
 /**
  * [출력 어댑터] 파일 저장소 포트(FileStoragePort)를 SFTP로 구현합니다. (Apache MINA SSHD 라이브러리 사용)
  *
- * 저장·읽기·지우기 한 번마다 SFTP 서버에 접속 → 로그인 → 작업 → 접속 끊기 를 합니다.
+ * 접속은 매번 새로 열지 않고 접속 보관함(SftpConnectionPool)에서 빌려 쓰고 돌려줍니다.
+ * 메서드마다 모양이 같습니다:
+ *   1) 접속 빌리기
+ *   2) 작업
+ *   3) 잘 끝났으면 돌려주고, 오류가 났으면 그 접속은 버림 (finally 에서 returnConnection)
  *
- * 보안:
- *   - 접속할 서버가 진짜인지 "서버 지문"으로 확인합니다. (가짜 서버에 비밀번호와 파일을 보내지 않게)
- *   - 비밀번호는 로그에 남기지 않습니다.
+ * 비밀번호는 로그에 남기지 않습니다.
  */
 @Component
 class SftpFileStorage implements FileStoragePort, DisposableBean {
@@ -37,19 +33,17 @@ class SftpFileStorage implements FileStoragePort, DisposableBean {
     private static final Logger log = LoggerFactory.getLogger(SftpFileStorage.class);
 
     private final SftpProperties properties;
-    private final SshClient sshClient;
+    private final SftpConnectionPool pool;
 
     SftpFileStorage(SftpProperties properties) {
         this.properties = properties;
-        this.sshClient = SshClient.setUpDefaultClient();
-        this.sshClient.setServerKeyVerifier(this::isTrustedServer);
-        this.sshClient.start();
+        this.pool = new SftpConnectionPool(properties);
     }
 
-    /** 서버가 꺼질 때 SSH 클라이언트도 정리합니다. */
+    /** 서버가 꺼질 때 열어 둔 접속을 모두 닫습니다. */
     @Override
     public void destroy() {
-        sshClient.stop();
+        pool.closeAll();
     }
 
     // ═════════════════════════ 저장 ═════════════════════════
@@ -62,25 +56,27 @@ class SftpFileStorage implements FileStoragePort, DisposableBean {
      */
     @Override
     public long save(String folderPath, String fileName, InputStream content) {
-        checkConfigured();
-
         String directory = remoteDirectory(folderPath);
         String finalPath = joinPath(directory, fileName);
         // 임시 이름: 점(.)으로 시작해서 목록에서 잘 안 보이고, 번호를 붙여 다른 업로드와 겹치지 않게
         String tempPath = joinPath(directory, "." + fileName + "." + UUID.randomUUID().toString().substring(0, 8) + ".uploading");
 
-        try (ClientSession session = openSession();
-             SftpClient sftp = SftpClientFactory.instance().createSftpClient(session)) {
-
+        SftpConnection connection = borrowConnection();
+        boolean succeeded = false;
+        try {
+            SftpClient sftp = connection.sftp();
             makeDirectories(sftp, directory);
             long fileSize = writeToTempFile(sftp, tempPath, content);
             replace(sftp, tempPath, finalPath);
             log.info("SFTP 저장 완료: {} ({}바이트)", finalPath, fileSize);
+            succeeded = true;
             return fileSize;
 
         } catch (IOException e) {
             log.warn("SFTP 저장 실패: {} - {}", finalPath, e.getMessage());
             throw new FileStorageException("파일 저장소(SFTP)에 저장하지 못했습니다: " + e.getMessage(), e);
+        } finally {
+            returnConnection(connection, succeeded);
         }
     }
 
@@ -107,17 +103,19 @@ class SftpFileStorage implements FileStoragePort, DisposableBean {
     /** SFTP 에서 읽는 대로 out 으로 흘려보냅니다. (큰 파일도 메모리에 다 올리지 않음) */
     @Override
     public void read(String folderPath, String fileName, OutputStream out) {
-        checkConfigured();
         String path = joinPath(remoteDirectory(folderPath), fileName);
 
-        try (ClientSession session = openSession();
-             SftpClient sftp = SftpClientFactory.instance().createSftpClient(session);
-             InputStream in = sftp.read(path)) {
+        SftpConnection connection = borrowConnection();
+        boolean succeeded = false;
+        try (InputStream in = connection.sftp().read(path)) {
             in.transferTo(out);
             log.debug("SFTP 읽기 완료: {}", path);
+            succeeded = true;
         } catch (IOException e) {
             log.warn("SFTP 읽기 실패: {} - {}", path, e.getMessage());
             throw new FileStorageException("파일 저장소(SFTP)에서 파일을 읽지 못했습니다: " + e.getMessage(), e);
+        } finally {
+            returnConnection(connection, succeeded);
         }
     }
 
@@ -125,26 +123,53 @@ class SftpFileStorage implements FileStoragePort, DisposableBean {
 
     @Override
     public void delete(String folderPath, String fileName) {
-        checkConfigured();
         String path = joinPath(remoteDirectory(folderPath), fileName);
 
-        try (ClientSession session = openSession();
-             SftpClient sftp = SftpClientFactory.instance().createSftpClient(session)) {
-            if (!exists(sftp, path)) {
+        SftpConnection connection = borrowConnection();
+        boolean succeeded = false;
+        try {
+            SftpClient sftp = connection.sftp();
+            if (exists(sftp, path)) {
+                sftp.remove(path);
+                log.info("SFTP 삭제 완료: {}", path);
+            } else {
                 log.warn("지우려는 파일이 SFTP 에 이미 없습니다: {}", path);
-                return;
             }
-            sftp.remove(path);
-            log.info("SFTP 삭제 완료: {}", path);
+            succeeded = true;
         } catch (IOException e) {
             log.warn("SFTP 삭제 실패: {} - {}", path, e.getMessage());
             throw new FileStorageException("파일 저장소(SFTP)에서 파일을 지우지 못했습니다: " + e.getMessage(), e);
+        } finally {
+            returnConnection(connection, succeeded);
         }
     }
 
-    // ═════════════════════════ 접속 ═════════════════════════
+    // ═════════════════════════ 접속 빌리기 / 돌려주기 ═════════════════════════
 
-    /** 접속에 꼭 필요한 설정이 비어 있으면, 접속을 시도하기 전에 알기 쉬운 오류를 냅니다. */
+    /**
+     * 접속 보관함에서 접속을 빌립니다.
+     * 설정이 비어 있으면 접속을 시도하기 전에 알기 쉬운 오류를 냅니다.
+     * 다 쓰는 중이라 기다려도 차례가 안 오면 StorageBusyException (보관함이 던짐)
+     */
+    private SftpConnection borrowConnection() {
+        checkConfigured();
+        try {
+            return pool.borrow();
+        } catch (IOException e) {
+            log.warn("SFTP 접속 실패: {}", e.getMessage());
+            throw new FileStorageException("파일 저장소(SFTP)에 접속하지 못했습니다: " + e.getMessage(), e);
+        }
+    }
+
+    /** 잘 끝났으면 보관함에 돌려주고, 오류가 났으면 그 접속은 버립니다. */
+    private void returnConnection(SftpConnection connection, boolean succeeded) {
+        if (succeeded) {
+            pool.giveBack(connection);
+        } else {
+            pool.discard(connection);
+        }
+    }
+
     private void checkConfigured() {
         if (isBlank(properties.host())) {
             throw new FileStorageException("SFTP 서버 설정이 없습니다. (app.sftp.host)");
@@ -156,43 +181,6 @@ class SftpFileStorage implements FileStoragePort, DisposableBean {
 
     private static boolean isBlank(String text) {
         return text == null || text.isBlank();
-    }
-
-    /** SFTP 서버에 접속하고 로그인합니다. */
-    private ClientSession openSession() throws IOException {
-        ClientSession session = sshClient
-                .connect(properties.username(), properties.host(), properties.port())
-                .verify(properties.timeout())
-                .getSession();
-        try {
-            session.addPasswordIdentity(properties.password());
-            session.auth().verify(properties.timeout());
-            return session;
-        } catch (IOException e) {
-            session.close();
-            throw e;
-        }
-    }
-
-    /**
-     * 접속한 서버가 설정한 지문(hostKeyFingerprint)의 서버가 맞는지 확인합니다.
-     * 설정이 비어 있으면 거부하고, 처음 설정할 수 있게 실제 지문을 로그로 알려줍니다.
-     */
-    private boolean isTrustedServer(ClientSession session, SocketAddress address, PublicKey serverKey) {
-        String actualFingerprint = KeyUtils.getFingerPrint(serverKey);
-        String expectedFingerprint = properties.hostKeyFingerprint();
-
-        if (expectedFingerprint == null || expectedFingerprint.isBlank()) {
-            log.warn("SFTP 서버 지문이 설정되지 않아 접속을 거부합니다. {} 의 지문은 {} 입니다. "
-                    + "맞는 서버라면 app.sftp.host-key-fingerprint 에 넣으세요.", address, actualFingerprint);
-            return false;
-        }
-        if (!expectedFingerprint.equals(actualFingerprint)) {
-            log.warn("SFTP 서버 지문이 설정과 다릅니다! 접속을 거부합니다. 설정 {}, 실제 {} ({})",
-                    expectedFingerprint, actualFingerprint, address);
-            return false;
-        }
-        return true;
     }
 
     // ═════════════════════════ 경로, 폴더 도우미 ═════════════════════════

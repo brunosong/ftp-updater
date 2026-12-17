@@ -39,7 +39,7 @@ class SftpFileStorageTest {
 
     private static SftpFileStorage storageWith(String host, String password, String fingerprint) {
         SftpProperties properties = new SftpProperties(host, sftpServer.port(),
-                TestSftpServer.USERNAME, password, fingerprint, "", Duration.ofSeconds(5));
+                TestSftpServer.USERNAME, password, fingerprint, "", Duration.ofSeconds(5), 2, Duration.ofSeconds(5));
         return new SftpFileStorage(properties);
     }
 

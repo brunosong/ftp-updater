@@ -16,6 +16,8 @@ import java.time.Duration;
  *                           비어 있으면 접속을 거부하고, 로그에 실제 서버 지문을 알려줍니다.
  * @param basePath           SFTP 서버 안에서 파일을 올릴 맨 위 폴더 (예: /upload). 비우면 서버의 맨 위(/)
  * @param timeout            접속·로그인을 기다리는 최대 시간
+ * @param poolSize           동시에 열어 두고 돌려 쓰는 접속 수 (= 동시에 저장소를 쓸 수 있는 작업 수)
+ * @param borrowTimeout      접속이 모두 쓰이는 중일 때 차례를 기다리는 최대 시간
  */
 @ConfigurationProperties("app.sftp")
 public record SftpProperties(
@@ -25,5 +27,7 @@ public record SftpProperties(
         String password,
         String hostKeyFingerprint,
         String basePath,
-        Duration timeout) {
+        Duration timeout,
+        int poolSize,
+        Duration borrowTimeout) {
 }

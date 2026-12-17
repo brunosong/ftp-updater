@@ -65,6 +65,18 @@ public class TestSftpServer {
         }
     }
 
+    /** 지금 이 서버에 붙어 있는 접속 수 */
+    public int activeSessionCount() {
+        return server.getActiveSessions().size();
+    }
+
+    /** 붙어 있는 접속을 서버 쪽에서 모두 끊습니다. (NAS 가 오래 놀던 접속을 끊는 상황 흉내) */
+    public void closeAllSessions() throws IOException {
+        for (var session : server.getActiveSessions()) {
+            session.close();
+        }
+    }
+
     public void stop() throws IOException {
         server.stop();
     }

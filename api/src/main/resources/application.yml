@@ -52,6 +52,8 @@ app:
     host-key-fingerprint: ${SFTP_HOST_KEY_FINGERPRINT:}  # 서버 지문 (예: SHA256:abc...)
     base-path: ${SFTP_BASE_PATH:}                       # SFTP 서버 안에서 올릴 맨 위 폴더 (비우면 /)
     timeout: 30s
+    pool-size: ${SFTP_POOL_SIZE:5}           # 열어 두고 돌려 쓰는 접속 수 (= 동시에 저장소를 쓰는 작업 수)
+    borrow-timeout: 60s                      # 접속이 모두 쓰이는 중일 때 차례를 기다리는 최대 시간
 
 # ── 로그 ──
 # 콘솔에도 나오고, api/logs/ftpupdater-api.log 파일에도 저장됩니다. (하루/10MB마다 새 파일, 14일 보관)
