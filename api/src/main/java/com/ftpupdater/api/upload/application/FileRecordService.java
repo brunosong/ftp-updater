@@ -29,7 +29,7 @@ class FileRecordService implements SearchFileRecordsUseCase {
     public List<FileRecord> search(FileRecordSearchCondition condition) {
         int limitedSize = Math.clamp(condition.size(), 1, MAX_SEARCH_SIZE);
         FileRecordSearchCondition limited = new FileRecordSearchCondition(
-                condition.username(), condition.folderPath(), condition.fileName(),
+                condition.username(), condition.folderPath(), condition.fileName(), condition.action(),
                 condition.from(), condition.to(), condition.beforeId(), limitedSize);
         return loadPort.search(limited);
     }

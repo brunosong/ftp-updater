@@ -1,5 +1,6 @@
 package com.ftpupdater.api.upload.adapter.out.persistence;
 
+import com.ftpupdater.api.upload.domain.FileAction;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -21,6 +22,7 @@ interface FileRecordJpaRepository extends JpaRepository<FileRecordJpaEntity, Lon
             where (:username is null or r.username = :username)
               and (:folderPath is null or r.folderPath = :folderPath or r.folderPath like :folderChildren escape '\\')
               and (:fileNameLike is null or lower(r.fileName) like :fileNameLike escape '\\')
+              and (:action is null or r.action = :action)
               and (:fromTime is null or r.recordedAt >= :fromTime)
               and (:toTime is null or r.recordedAt < :toTime)
               and (:beforeId is null or r.id < :beforeId)
@@ -30,6 +32,7 @@ interface FileRecordJpaRepository extends JpaRepository<FileRecordJpaEntity, Lon
                                      @Param("folderPath") String folderPath,
                                      @Param("folderChildren") String folderChildren,
                                      @Param("fileNameLike") String fileNameLike,
+                                     @Param("action") FileAction action,
                                      @Param("fromTime") Instant fromTime,
                                      @Param("toTime") Instant toTime,
                                      @Param("beforeId") Long beforeId,

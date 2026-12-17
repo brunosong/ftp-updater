@@ -2,6 +2,7 @@ package com.ftpupdater.api.upload.adapter.in.web;
 
 import com.ftpupdater.api.upload.application.port.in.FileRecordSearchCondition;
 import com.ftpupdater.api.upload.application.port.in.SearchFileRecordsUseCase;
+import com.ftpupdater.api.upload.domain.FileAction;
 import com.ftpupdater.api.upload.domain.FileRecord;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -17,6 +18,11 @@ import java.util.List;
  * [입력 어댑터] 기록 검색 HTTP API. 로그인(토큰)이 필요합니다.
  *
  *   GET /api/records?username=hong&folderPath=/images&fileName=banner&from=2026-12-01&to=2026-12-15
+ *       데스크톱 프로그램의 기록 창이 씁니다. (로그인한 사람 누구나)
+ *
+ *   GET /api/admin/records?...&action=DOWNLOAD
+ *       관리자 페이지가 씁니다. 관리자만 부를 수 있습니다. (SecurityConfig 가 /api/admin/** 을 막음)
+ *       조건은 위와 같고, 작업 종류(action: NEW, OVERWRITE, DOWNLOAD, DELETE)로도 거를 수 있습니다.
  *
  * 모든 조건은 생략할 수 있습니다. 최근 것부터 돌려줍니다.
  * 다음 페이지: 지난 결과의 마지막 id 를 beforeId 로 넘깁니다.
@@ -45,11 +51,37 @@ class FileRecordController {
                 emptyToNull(username),
                 emptyToNull(folderPath),
                 emptyToNull(fileName),
+                null, // 작업 종류: 전체
                 startOfDay(from),
                 startOfNextDay(to),
                 beforeId,
                 size);
+        return searchRecords(condition);
+    }
 
+    /** 관리자 페이지용 기록 검색. 작업 종류(action)로도 거를 수 있습니다. */
+    @GetMapping("/api/admin/records")
+    List<FileRecordResponse> searchForAdmin(@RequestParam(required = false) String username,
+                                            @RequestParam(required = false) String folderPath,
+                                            @RequestParam(required = false) String fileName,
+                                            @RequestParam(required = false) FileAction action,
+                                            @RequestParam(required = false) LocalDate from,
+                                            @RequestParam(required = false) LocalDate to,
+                                            @RequestParam(required = false) Long beforeId,
+                                            @RequestParam(defaultValue = "50") int size) {
+        FileRecordSearchCondition condition = new FileRecordSearchCondition(
+                emptyToNull(username),
+                emptyToNull(folderPath),
+                emptyToNull(fileName),
+                action,
+                startOfDay(from),
+                startOfNextDay(to),
+                beforeId,
+                size);
+        return searchRecords(condition);
+    }
+
+    private List<FileRecordResponse> searchRecords(FileRecordSearchCondition condition) {
         List<FileRecordResponse> responses = new ArrayList<>();
         for (FileRecord record : searchUseCase.search(condition)) {
             responses.add(FileRecordResponse.from(record));

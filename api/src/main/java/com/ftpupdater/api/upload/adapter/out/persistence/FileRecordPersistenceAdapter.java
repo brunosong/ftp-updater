@@ -47,7 +47,7 @@ class FileRecordPersistenceAdapter implements SaveFileRecordPort, LoadFileRecord
         }
 
         List<FileRecordJpaEntity> entities = repository.search(
-                condition.username(), condition.folderPath(), folderChildren, fileNameLike,
+                condition.username(), condition.folderPath(), folderChildren, fileNameLike, condition.action(),
                 condition.from(), condition.to(), condition.beforeId(),
                 Limit.of(condition.size()));
 

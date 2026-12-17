@@ -33,6 +33,10 @@ class UserJpaEntity {
     @Column(nullable = false)
     private boolean enabled;
 
+    /** 관리자인지. 이 칸이 없던 DB에 새로 생길 때 기존 사용자는 false(일반 사용자)가 됩니다. */
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean admin;
+
     @Column(nullable = false)
     private Instant createdAt;
 
@@ -43,12 +47,13 @@ class UserJpaEntity {
     }
 
     UserJpaEntity(Long id, String username, String passwordHash, String displayName,
-                  boolean enabled, Instant createdAt, Instant lastLoginAt) {
+                  boolean enabled, boolean admin, Instant createdAt, Instant lastLoginAt) {
         this.id = id;
         this.username = username;
         this.passwordHash = passwordHash;
         this.displayName = displayName;
         this.enabled = enabled;
+        this.admin = admin;
         this.createdAt = createdAt;
         this.lastLoginAt = lastLoginAt;
     }
@@ -58,6 +63,7 @@ class UserJpaEntity {
     String getPasswordHash() { return passwordHash; }
     String getDisplayName() { return displayName; }
     boolean isEnabled() { return enabled; }
+    boolean isAdmin() { return admin; }
     Instant getCreatedAt() { return createdAt; }
     Instant getLastLoginAt() { return lastLoginAt; }
 }

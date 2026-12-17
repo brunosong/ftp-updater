@@ -14,15 +14,23 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.util.Base64;
+import java.util.List;
 
 /**
  * 보안 설정.
  * - 로그인(/api/auth/login)만 누구나 호출할 수 있고, 나머지 API는 토큰이 있어야 합니다.
+ * - 관리자 API(/api/admin/**)는 토큰에 관리자 역할(roles: ["ADMIN"])이 있어야 합니다. 없으면 403.
+ * - 관리자 페이지(admin/ 폴더, 다른 주소에서 열림)가 이 API 를 부를 수 있게 설정한 주소만 허락합니다. (CORS)
  * - 서버는 로그인 상태를 기억하지 않고(세션 없음), 매 요청마다 토큰(JWT)으로 확인합니다.
  */
 @Configuration
@@ -33,12 +41,44 @@ class SecurityConfig {
         http
             .csrf(AbstractHttpConfigurer::disable) // 브라우저 쿠키를 쓰지 않는 API라서 끕니다
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .cors(Customizer.withDefaults()) // 아래 corsConfigurationSource 를 씀
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                 .requestMatchers("/error").permitAll()
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated())
-            .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
+            .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(rolesFromToken())));
         return http.build();
+    }
+
+    /**
+     * 토큰의 roles 값(예: ["ADMIN"])을 스프링 보안의 권한(ROLE_ADMIN)으로 바꿉니다.
+     * 그래야 위의 hasRole("ADMIN") 이 동작합니다.
+     */
+    private static JwtAuthenticationConverter rolesFromToken() {
+        JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
+        authorities.setAuthoritiesClaimName("roles");
+        authorities.setAuthorityPrefix("ROLE_");
+
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(authorities);
+        return converter;
+    }
+
+    /**
+     * CORS: 관리자 페이지 주소(app.admin-page.allowed-origins)에서 오는 요청만 허락합니다.
+     * 토큰은 쿠키가 아니라 Authorization 머리글로 보내므로 쿠키는 허락하지 않습니다.
+     */
+    @Bean
+    CorsConfigurationSource corsConfigurationSource(AdminPageProperties properties) {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOrigins(properties.allowedOrigins());
+        config.setAllowedMethods(List.of("GET", "POST"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", config);
+        return source;
     }
 
     @Bean

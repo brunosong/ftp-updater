@@ -11,6 +11,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.List;
 
 /**
  * [출력 어댑터] 출력 포트(TokenIssuer)를 JWT로 구현합니다.
@@ -26,6 +27,14 @@ class JwtTokenIssuer implements TokenIssuer {
         this.properties = properties;
     }
 
+    /** 토큰에 담는 역할. 관리자면 ["ADMIN"], 아니면 빈 목록. (SecurityConfig 가 이 값으로 관리자 API 를 막음) */
+    private static List<String> rolesOf(AuthenticatedUser user) {
+        if (user.admin()) {
+            return List.of("ADMIN");
+        }
+        return List.of();
+    }
+
     @Override
     public IssuedToken issue(AuthenticatedUser user) {
         Instant now = Instant.now();
@@ -38,6 +47,7 @@ class JwtTokenIssuer implements TokenIssuer {
                 .subject(user.username())
                 .claim("uid", user.id())
                 .claim("name", user.displayName())
+                .claim("roles", rolesOf(user))
                 .build();
 
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();

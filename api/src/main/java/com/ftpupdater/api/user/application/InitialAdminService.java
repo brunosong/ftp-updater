@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Optional;
 
 /**
  * [유스케이스] 최초 관리자 계정 만들기.
@@ -32,14 +33,25 @@ class InitialAdminService implements CreateInitialAdminUseCase {
 
     @Override
     @Transactional
-    public boolean createIfNoUsers(String username, String rawPassword, String displayName) {
+    public void prepareInitialAdmin(String username, String rawPassword, String displayName) {
         long count = loadUserPort.countUsers();
-        if (count > 0) {
-            log.debug("사용자가 이미 {}명 있어서 최초 관리자를 만들지 않습니다.", count);
-            return false;
+        if (count == 0) {
+            saveUserPort.save(User.create(username, passwordHasher.hash(rawPassword), displayName, true, Instant.now()));
+            log.warn("사용자가 없어서 최초 관리자 계정 '{}'을(를) 만들었습니다. 비밀번호를 꼭 바꾸세요.", username);
+            return;
         }
-        saveUserPort.save(User.create(username, passwordHasher.hash(rawPassword), displayName, Instant.now()));
-        log.warn("사용자가 없어서 최초 관리자 계정 '{}'을(를) 만들었습니다. 비밀번호를 꼭 바꾸세요.", username);
-        return true;
+        markAsAdminIfNeeded(username);
+    }
+
+    /** 최초 관리자 계정이 이미 있는데 관리자 표시가 없으면 붙입니다. */
+    private void markAsAdminIfNeeded(String username) {
+        Optional<User> found = loadUserPort.findByUsername(username);
+        if (found.isEmpty() || found.get().isAdmin()) {
+            return;
+        }
+        User user = found.get();
+        user.makeAdmin();
+        saveUserPort.save(user);
+        log.warn("최초 관리자 계정 '{}'에 관리자 표시를 붙였습니다.", username);
     }
 }

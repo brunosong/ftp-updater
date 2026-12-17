@@ -13,7 +13,9 @@ import org.springframework.web.context.WebApplicationContext;
 
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -42,7 +44,37 @@ class ApiApplicationTests {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.accessToken").isNotEmpty())
 				.andExpect(jsonPath("$.tokenType").value("Bearer"))
-				.andExpect(jsonPath("$.displayName").value("관리자"));
+				.andExpect(jsonPath("$.displayName").value("관리자"))
+				.andExpect(jsonPath("$.admin").value(true));
+	}
+
+	@Test
+	void 관리자_토큰으로_관리자_API를_부를_수_있다() throws Exception {
+		MvcResult login = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"username\":\"admin\",\"password\":\"test-password\"}"))
+				.andReturn();
+		String body = login.getResponse().getContentAsString();
+		String token = body.replaceAll(".*\"accessToken\":\"([^\"]+)\".*", "$1");
+
+		mvc.perform(get("/api/admin/records").header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk());
+	}
+
+	@Test
+	void 관리자_페이지_주소에서_온_요청은_CORS를_허락한다() throws Exception {
+		mvc.perform(options("/api/admin/records")
+						.header("Origin", "http://localhost:18091")
+						.header("Access-Control-Request-Method", "GET"))
+				.andExpect(status().isOk())
+				.andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:18091"));
+	}
+
+	@Test
+	void 모르는_주소에서_온_요청은_CORS를_거부한다() throws Exception {
+		mvc.perform(options("/api/admin/records")
+						.header("Origin", "http://evil.example.com")
+						.header("Access-Control-Request-Method", "GET"))
+				.andExpect(status().isForbidden());
 	}
 
 	@Test
@@ -77,6 +109,7 @@ class ApiApplicationTests {
 
 		mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.username").value("admin"));
+				.andExpect(jsonPath("$.username").value("admin"))
+				.andExpect(jsonPath("$.admin").value(true));
 	}
 }

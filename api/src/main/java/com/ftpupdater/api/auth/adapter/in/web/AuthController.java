@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 /**
  * [입력 어댑터] HTTP 요청을 받아 유스케이스를 부릅니다.
  * 여기서는 "HTTP ↔ 유스케이스 입력/결과" 변환만 하고, 업무 로직은 넣지 않습니다.
@@ -31,12 +33,14 @@ class AuthController {
     LoginResponse login(@Valid @RequestBody LoginRequest request) {
         LoginResult result = loginUseCase.login(new LoginCommand(request.username(), request.password()));
         return new LoginResponse(result.accessToken(), "Bearer", result.expiresAt(),
-                result.username(), result.displayName());
+                result.username(), result.displayName(), result.admin());
     }
 
     /** 내 정보: 토큰이 올바른지 확인할 때 씁니다. (토큰 필요) */
     @GetMapping("/me")
     MeResponse me(@AuthenticationPrincipal Jwt jwt) {
-        return new MeResponse(jwt.getSubject(), jwt.getClaimAsString("name"));
+        List<String> roles = jwt.getClaimAsStringList("roles");
+        boolean admin = roles != null && roles.contains("ADMIN");
+        return new MeResponse(jwt.getSubject(), jwt.getClaimAsString("name"), admin);
     }
 }

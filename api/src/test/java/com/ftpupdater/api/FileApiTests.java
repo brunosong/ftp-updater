@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -75,6 +76,12 @@ class FileApiTests {
 
     private static RequestPostProcessor loggedInAs(String username) {
         return jwt().jwt(token -> token.subject(username).claim("name", username + "님"));
+    }
+
+    /** 관리자로 로그인한 요청 (토큰에 roles: ["ADMIN"] 이 있는 것과 같음) */
+    private static RequestPostProcessor loggedInAsAdmin(String username) {
+        return jwt().jwt(token -> token.subject(username).claim("name", username + "님"))
+                .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
     }
 
     /** 가짜 SFTP 서버 안에서 이 테스트 폴더의 파일 위치 */
@@ -263,5 +270,37 @@ class FileApiTests {
         mvc.perform(get("/api/records").with(loggedInAs("hong")).param("folderPath", folder))
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].action").value("NEW"));
+    }
+
+    // ───────── 관리자 기록 검색 ─────────
+
+    @Test
+    void 관리자는_누가_내려받았는지만_골라_볼_수_있다() throws Exception {
+        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+                        .param("folderPath", folder).param("fileName", "secret.txt")
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("비밀 문서")))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/files/content").with(loggedInAs("lee"))
+                        .param("folderPath", folder).param("fileName", "secret.txt"))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin"))
+                        .param("folderPath", folder).param("action", "DOWNLOAD"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].username").value("lee"))
+                .andExpect(jsonPath("$[0].fileName").value("secret.txt"));
+    }
+
+    @Test
+    void 관리자가_아니면_관리자_기록_검색은_403() throws Exception {
+        mvc.perform(get("/api/admin/records").with(loggedInAs("kim")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void 작업_종류가_틀리면_400() throws Exception {
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).param("action", "HACK"))
+                .andExpect(status().isBadRequest());
     }
 }

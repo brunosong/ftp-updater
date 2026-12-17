@@ -37,11 +37,11 @@ class UserPersistenceAdapter implements LoadUserPort, SaveUserPort {
 
     private static User toDomain(UserJpaEntity e) {
         return User.restore(e.getId(), e.getUsername(), e.getPasswordHash(), e.getDisplayName(),
-                e.isEnabled(), e.getCreatedAt(), e.getLastLoginAt());
+                e.isEnabled(), e.isAdmin(), e.getCreatedAt(), e.getLastLoginAt());
     }
 
     private static UserJpaEntity toEntity(User u) {
         return new UserJpaEntity(u.getId(), u.getUsername(), u.getPasswordHash(), u.getDisplayName(),
-                u.isEnabled(), u.getCreatedAt(), u.getLastLoginAt());
+                u.isEnabled(), u.isAdmin(), u.getCreatedAt(), u.getLastLoginAt());
     }
 }

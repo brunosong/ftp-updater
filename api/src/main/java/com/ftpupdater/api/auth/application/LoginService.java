@@ -37,6 +37,6 @@ class LoginService implements LoginUseCase {
 
         TokenIssuer.IssuedToken token = tokenIssuer.issue(user);
         log.debug("토큰 발급: {} (만료 {})", user.username(), token.expiresAt());
-        return new LoginResult(token.value(), token.expiresAt(), user.username(), user.displayName());
+        return new LoginResult(token.value(), token.expiresAt(), user.username(), user.displayName(), user.admin());
     }
 }

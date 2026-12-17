@@ -22,6 +22,6 @@ class InitialAdminRunner implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        createInitialAdmin.createIfNoUsers(properties.username(), properties.password(), properties.displayName());
+        createInitialAdmin.prepareInitialAdmin(properties.username(), properties.password(), properties.displayName());
     }
 }
