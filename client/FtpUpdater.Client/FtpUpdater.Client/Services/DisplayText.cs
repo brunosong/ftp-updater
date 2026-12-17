@@ -23,7 +23,7 @@ namespace FtpUpdater.Client.Services
             return bytes + " B";
         }
 
-        /// <summary>서버 기록의 작업 값(NEW, OVERWRITE, DOWNLOAD, DELETE)을 한국어로 바꿉니다.</summary>
+        /// <summary>서버 기록의 작업 값(NEW, OVERWRITE, DOWNLOAD, DELETE, MOVE)을 한국어로 바꿉니다.</summary>
         public static string FileAction(string action)
         {
             if (action == "NEW")
@@ -41,6 +41,10 @@ namespace FtpUpdater.Client.Services
             if (action == "DELETE")
             {
                 return "삭제";
+            }
+            if (action == "MOVE")
+            {
+                return "옮김";
             }
             return action;
         }

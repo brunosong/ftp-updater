@@ -782,7 +782,8 @@ namespace FtpUpdater.Client
         // ═════════════════════════ 끌어다 놓기 (Drag & Drop) ═════════════════════════
         //
         //   내 PC 목록 / Windows 탐색기  →  서버 목록·서버 트리·전송 대기열 : 올리기
-        //   서버 목록                    →  내 PC 목록                     : 내려받기 (준비 중)
+        //   서버 목록                    →  내 PC 목록                     : 내려받기
+        //   서버 목록                    →  서버 목록의 폴더 줄·서버 트리  : 옮기기 (파일, 폴더 통째)
 
         /// <summary>내 PC 목록에서 마우스를 누른 곳을 기억합니다. (조금 움직이면 끌기 시작)</summary>
         private void gridLocal_MouseDown(object? sender, MouseEventArgs e)
@@ -826,8 +827,9 @@ namespace FtpUpdater.Client
                 return;
             }
             // 서버 파일은 내 PC에 없으므로 "서버에서 끌었다"는 표시만 담습니다.
+            // 내 PC 쪽에 놓으면 내려받기(Copy), 서버 폴더에 놓으면 옮기기(Move)
             var data = new DataObject(RemoteDragFormat, "서버 파일");
-            gridRemote.DoDragDrop(data, DragDropEffects.Copy);
+            gridRemote.DoDragDrop(data, DragDropEffects.Copy | DragDropEffects.Move);
         }
 
         /// <summary>
@@ -856,45 +858,76 @@ namespace FtpUpdater.Client
             return !dragBox.Contains(e.X, e.Y);
         }
 
-        /// <summary>파일을 서버 쪽(목록, 트리, 대기열) 위로 끌고 왔을 때: 파일이면 "복사" 모양 커서</summary>
+        /// <summary>
+        /// 서버 쪽(목록, 트리, 대기열) 위로 끌고 왔을 때 커서 모양:
+        ///   내 PC 파일                 → "복사" (올리기)
+        ///   서버 목록에서 끈 것        → "옮기기" (대기열 위는 놓을 수 없음)
+        /// </summary>
         private void Remote_DragEnter(object? sender, DragEventArgs e)
         {
-            if (e.Data != null && e.Data.GetDataPresent(DataFormats.FileDrop))
+            e.Effect = DragDropEffects.None;
+            if (e.Data == null)
+            {
+                return;
+            }
+            if (e.Data.GetDataPresent(DataFormats.FileDrop))
             {
                 e.Effect = DragDropEffects.Copy;
+                return;
             }
-            else
+            if (e.Data.GetDataPresent(RemoteDragFormat) && sender != gridQueue)
             {
-                e.Effect = DragDropEffects.None;
+                e.Effect = DragDropEffects.Move;
             }
         }
 
-        /// <summary>서버 목록에 놓았을 때: 폴더 줄 위면 그 폴더에, 아니면 지금 보고 있는 폴더에 올립니다.</summary>
+        /// <summary>
+        /// 서버 목록에 놓았을 때:
+        ///   내 PC 파일  → 폴더 줄 위면 그 폴더에, 아니면 지금 보고 있는 폴더에 올립니다.
+        ///   서버 목록에서 끈 것 → 폴더 줄 위에 놓았을 때만 그 폴더로 옮깁니다.
+        /// </summary>
         private async void gridRemote_DragDrop(object? sender, DragEventArgs e)
         {
-            string[]? paths = e.Data?.GetData(DataFormats.FileDrop) as string[];
-            if (paths == null || _currentRemoteFolder == null)
+            if (_currentRemoteFolder == null || e.Data == null)
             {
                 return;
             }
 
-            string targetFolder = _currentRemoteFolder.Path;
+            FolderItem? folderUnderMouse = null;
             Point point = gridRemote.PointToClient(new Point(e.X, e.Y));
             DataGridView.HitTestInfo hit = gridRemote.HitTest(point.X, point.Y);
             if (hit.RowIndex >= 0 && gridRemote.Rows[hit.RowIndex].Tag is FolderItem folder)
             {
-                targetFolder = folder.Path;
+                folderUnderMouse = folder;
             }
 
+            if (e.Data.GetDataPresent(RemoteDragFormat))
+            {
+                if (folderUnderMouse != null)
+                {
+                    await MoveSelectedRemoteItemsAsync(folderUnderMouse.Path);
+                }
+                return;
+            }
+
+            string[]? paths = e.Data.GetData(DataFormats.FileDrop) as string[];
+            if (paths == null)
+            {
+                return;
+            }
+            string targetFolder = _currentRemoteFolder.Path;
+            if (folderUnderMouse != null)
+            {
+                targetFolder = folderUnderMouse.Path;
+            }
             AddUploadsToQueue(paths, targetFolder);
             await StartTransfersIfAutoAsync();
         }
 
-        /// <summary>서버 트리에 놓았을 때: 놓은 곳의 폴더에 올립니다.</summary>
+        /// <summary>서버 트리에 놓았을 때: 내 PC 파일이면 그 폴더에 올리고, 서버 목록에서 끈 것이면 그 폴더로 옮깁니다.</summary>
         private async void treeRemote_DragDrop(object? sender, DragEventArgs e)
         {
-            string[]? paths = e.Data?.GetData(DataFormats.FileDrop) as string[];
-            if (paths == null)
+            if (e.Data == null)
             {
                 return;
             }
@@ -911,6 +944,17 @@ namespace FtpUpdater.Client
                 return; // 빈 곳이나 "불러오는 중..." 노드에 놓음
             }
 
+            if (e.Data.GetDataPresent(RemoteDragFormat))
+            {
+                await MoveSelectedRemoteItemsAsync(folder.Path);
+                return;
+            }
+
+            string[]? paths = e.Data.GetData(DataFormats.FileDrop) as string[];
+            if (paths == null)
+            {
+                return;
+            }
             AddUploadsToQueue(paths, folder.Path);
             await StartTransfersIfAutoAsync();
         }
@@ -1739,6 +1783,125 @@ namespace FtpUpdater.Client
 
             AddLog("삭제: " + file.FileName + "  (서버 " + file.FolderPath + ")");
             return true;
+        }
+
+        // ═════════════════════════ 옮기기 (기록 남기기) ═════════════════════════
+
+        /// <summary>
+        /// 서버 목록에서 고른 파일·폴더를 targetFolderPath 로 옮깁니다. 한 번 묻고, 하나씩 서버에 요청합니다.
+        /// 서버가 옮긴 파일마다 "누가·언제·어디에서 어디로" 기록합니다. (폴더면 안의 파일 수만큼)
+        /// </summary>
+        private async Task MoveSelectedRemoteItemsAsync(string targetFolderPath)
+        {
+            List<object> items = GetSelectedRemoteItemsToMove(targetFolderPath);
+            if (items.Count == 0)
+            {
+                return;
+            }
+            if (!AskMoveRemoteItems(items, targetFolderPath))
+            {
+                return;
+            }
+
+            int successCount = 0;
+            int failCount = 0;
+            foreach (object item in items)
+            {
+                bool moved = await MoveOneRemoteItemAsync(item, targetFolderPath);
+                if (moved)
+                {
+                    successCount++;
+                }
+                else
+                {
+                    failCount++;
+                }
+            }
+
+            AddLog("옮기기 끝: 성공 " + successCount + "개, 실패 " + failCount + "개");
+            if (failCount > 0)
+            {
+                tabTransfer.SelectedTab = tabLog; // 실패 이유를 바로 볼 수 있게
+            }
+            await RefreshCurrentRemoteFolderAsync();
+        }
+
+        /// <summary>
+        /// 서버 목록에서 고른 줄 중 옮길 것들 (FileItem 또는 FolderItem).
+        /// 폴더를 자기 자신 위에 놓은 경우는 뺍니다.
+        /// </summary>
+        private List<object> GetSelectedRemoteItemsToMove(string targetFolderPath)
+        {
+            var items = new List<object>();
+            foreach (DataGridViewRow row in gridRemote.SelectedRows)
+            {
+                if (row.Tag is FileItem file)
+                {
+                    items.Add(file);
+                }
+                else if (row.Tag is FolderItem folder && folder.Path != targetFolderPath)
+                {
+                    items.Add(folder);
+                }
+            }
+            items.Reverse(); // SelectedRows 는 나중에 고른 줄이 앞에 와서, 고른 순서대로 되돌립니다.
+            return items;
+        }
+
+        private bool AskMoveRemoteItems(List<object> items, string targetFolderPath)
+        {
+            var names = new List<string>();
+            foreach (object item in items)
+            {
+                names.Add(RemoteItemName(item));
+            }
+
+            DialogResult answer = MessageBox.Show(this,
+                items.Count + "개를 서버 " + targetFolderPath + " 폴더로 옮깁니다.\n"
+                + "폴더는 안의 파일과 하위 폴더까지 통째로 옮겨집니다.\n\n"
+                + MakeNameListText(names) + "\n\n"
+                + "옮긴 파일마다 누가·언제 옮겼는지 기록이 남습니다. 옮길까요?",
+                "옮기기 확인", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+            return answer == DialogResult.Yes;
+        }
+
+        /// <summary>파일 또는 폴더 하나를 옮깁니다. 성공하면 true. 결과는 [작업 메시지]에 남깁니다.</summary>
+        private async Task<bool> MoveOneRemoteItemAsync(object item, string targetFolderPath)
+        {
+            string name = RemoteItemName(item);
+            lblStatus.Text = "옮기는 중: " + name;
+
+            MoveResult result;
+            try
+            {
+                if (item is FolderItem folder)
+                {
+                    result = await _api.MoveAsync(folder.Path, null, targetFolderPath);
+                }
+                else
+                {
+                    FileItem file = (FileItem)item;
+                    result = await _api.MoveAsync(file.FolderPath, file.FileName, targetFolderPath);
+                }
+            }
+            catch (ApiException ex)
+            {
+                AddLog("옮기기 실패: " + name + " - " + ex.Message);
+                return false;
+            }
+
+            AddLog("옮김: " + name + " → 서버 " + result.NewPath + "  (파일 " + result.FileCount + "개)");
+            return true;
+        }
+
+        /// <summary>목록에 보여줄 이름: 폴더면 "사진/", 파일이면 "계약서.pdf"</summary>
+        private static string RemoteItemName(object item)
+        {
+            if (item is FolderItem folder)
+            {
+                return folder.Name + "/";
+            }
+            return ((FileItem)item).FileName;
         }
 
         // ═════════════════════════ 아직 서버 기능이 없는 것 ═════════════════════════

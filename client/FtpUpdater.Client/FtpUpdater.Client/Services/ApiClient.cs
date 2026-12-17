@@ -237,6 +237,24 @@ namespace FtpUpdater.Client.Services
             return await ReadBodyAsync<FileRecord>(response);
         }
 
+        /// <summary>
+        /// 서버 안에서 옮깁니다. fileName 이 있으면 그 파일 하나, null 이면 folderPath 폴더를 통째로(하위 폴더까지).
+        /// 서버가 옮긴 파일마다 "누가·언제·어디에서 어디로" 기록을 남깁니다.
+        /// 옮길 곳에 같은 이름이 있으면 덮어쓰지 않고 오류(ApiException)가 납니다.
+        /// </summary>
+        public async Task<MoveResult> MoveAsync(string folderPath, string? fileName, string targetFolderPath)
+        {
+            var body = new MoveRequest();
+            body.FolderPath = folderPath;
+            body.FileName = fileName;
+            body.TargetFolderPath = targetFolderPath;
+
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/files/move");
+            request.Content = JsonContent.Create(body);
+            HttpResponseMessage response = await SendAsync(request, NormalTimeout);
+            return await ReadBodyAsync<MoveResult>(response);
+        }
+
         // ═════════════════════════ 기록 ═════════════════════════
 
         /// <summary>
@@ -384,6 +402,22 @@ namespace FtpUpdater.Client.Services
         public string Password { get; set; } = "";
     }
 
+    /// <summary>옮기기 요청 (보내는 것). FileName 이 null 이면 폴더를 통째로 옮김</summary>
+    public class MoveRequest
+    {
+        public string FolderPath { get; set; } = "";
+        public string? FileName { get; set; }
+        public string TargetFolderPath { get; set; } = "";
+    }
+
+    /// <summary>옮기기 결과 (받는 것)</summary>
+    public class MoveResult
+    {
+        public string MoveId { get; set; } = "";    // 작업 번호 (이번에 옮긴 파일들의 기록이 같은 번호)
+        public string NewPath { get; set; } = "";   // 옮긴 뒤의 경로
+        public int FileCount { get; set; }          // 옮긴 파일 수
+    }
+
     /// <summary>로그인 응답 (받는 것)</summary>
     public class LoginResponse
     {
@@ -415,7 +449,7 @@ namespace FtpUpdater.Client.Services
         public string Username { get; set; } = "";
         public string DisplayName { get; set; } = "";
 
-        // 어떻게: "NEW"(새로 올림), "OVERWRITE"(덮어씀), "DOWNLOAD"(내려받음), "DELETE"(지움)
+        // 어떻게: "NEW"(새로 올림), "OVERWRITE"(덮어씀), "DOWNLOAD"(내려받음), "DELETE"(지움), "MOVE"(옮김)
         public string Action { get; set; } = "";
 
         // 어디에, 무엇을
@@ -429,6 +463,10 @@ namespace FtpUpdater.Client.Services
 
         // 언제 (서버 시각)
         public DateTimeOffset RecordedAt { get; set; }
+
+        // 옮기기만: 원래 있던 폴더, 한 번에 옮긴 파일들의 작업 번호 (다른 작업은 null)
+        public string? FromFolderPath { get; set; }
+        public string? MoveId { get; set; }
     }
 
     /// <summary>서버의 오류 응답</summary>

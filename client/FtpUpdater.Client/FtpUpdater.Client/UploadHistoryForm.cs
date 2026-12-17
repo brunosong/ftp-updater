@@ -134,11 +134,21 @@ namespace FtpUpdater.Client
                 DisplayText.FileAction(record.Action),
                 record.FileName,
                 DisplayText.FileSize(record.FileSize),
-                record.FolderPath,
+                FolderText(record),
                 record.ClientVersion ?? "-",
                 record.ClientIp ?? "-");
 
             gridRecords.Rows[rowIndex].Tag = record; // 두 번 눌렀을 때 자세히 보여주려고 붙여둠
+        }
+
+        /// <summary>폴더 칸 글자. 옮김이면 "원래 폴더 → 옮겨 간 폴더", 아니면 폴더 그대로</summary>
+        private static string FolderText(FileRecord record)
+        {
+            if (record.Action == "MOVE")
+            {
+                return record.FromFolderPath + " → " + record.FolderPath;
+            }
+            return record.FolderPath;
         }
 
         private void ShowCountText(bool hasMore)
@@ -175,7 +185,7 @@ namespace FtpUpdater.Client
                 "[누가]  " + record.DisplayName + " (" + record.Username + ")\n" +
                 "[언제]  " + DisplayText.DateTime(record.RecordedAt) + "\n" +
                 "[무엇을]  " + record.FileName + "  (" + DisplayText.FileSize(record.FileSize) + ", " + record.FileSize.ToString("N0") + " 바이트)\n" +
-                "[어디에]  " + record.FolderPath + "\n" +
+                "[어디에]  " + FolderText(record) + "\n" +
                 "[어떻게]  " + DisplayText.FileAction(record.Action) + ", 접속 IP " + record.ClientIp + ", 프로그램 버전 " + record.ClientVersion;
         }
     }
