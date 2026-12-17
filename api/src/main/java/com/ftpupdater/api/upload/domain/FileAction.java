@@ -15,5 +15,8 @@ public enum FileAction {
     DOWNLOAD,
 
     /** 지움 */
-    DELETE
+    DELETE,
+
+    /** 다른 폴더로 옮김 (원래 폴더는 기록의 fromFolderPath) */
+    MOVE
 }

@@ -1,7 +1,10 @@
 package com.ftpupdater.api.upload.adapter.in.web;
 
 import com.ftpupdater.api.common.web.ApiError;
+import com.ftpupdater.api.upload.application.port.in.InvalidMoveException;
+import com.ftpupdater.api.upload.application.port.in.MoveTargetExistsException;
 import com.ftpupdater.api.upload.application.port.in.StoredFileNotFoundException;
+import com.ftpupdater.api.upload.application.port.in.StoredFolderNotFoundException;
 import com.ftpupdater.api.upload.application.port.out.FileStorageException;
 import com.ftpupdater.api.upload.application.port.out.StorageBusyException;
 import org.slf4j.Logger;
@@ -29,6 +32,28 @@ class UploadExceptionHandler {
     ApiError handleStoredFileNotFound(StoredFileNotFoundException e) {
         log.info("없는 파일 요청: {}", e.getMessage());
         return new ApiError("FILE_NOT_FOUND", e.getMessage());
+    }
+
+    /** 옮기려는 폴더가 목록에 없음 */
+    @ExceptionHandler(StoredFolderNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    ApiError handleStoredFolderNotFound(StoredFolderNotFoundException e) {
+        log.info("없는 폴더 요청: {}", e.getMessage());
+        return new ApiError("FOLDER_NOT_FOUND", e.getMessage());
+    }
+
+    /** 옮길 수 없는 요청 (맨 위 폴더, 이미 그 폴더에 있음, 자기 안으로) → 400 */
+    @ExceptionHandler(InvalidMoveException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    ApiError handleInvalidMove(InvalidMoveException e) {
+        return new ApiError("INVALID_MOVE", e.getMessage());
+    }
+
+    /** 옮길 곳에 같은 이름이 있음 → 409 (덮어쓰지 않음) */
+    @ExceptionHandler(MoveTargetExistsException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    ApiError handleMoveTargetExists(MoveTargetExistsException e) {
+        return new ApiError("ALREADY_EXISTS", e.getMessage());
     }
 
     /** 저장소 접속을 모두 다른 작업이 쓰는 중 → 503 (잠시 후 다시). 목록과 기록은 바뀌지 않음 */

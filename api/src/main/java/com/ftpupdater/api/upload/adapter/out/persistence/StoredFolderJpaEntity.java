@@ -41,6 +41,12 @@ class StoredFolderJpaEntity {
         this.parentPath = parentPath;
     }
 
+    /** 폴더를 옮겨서 경로가 바뀝니다. */
+    void moveTo(String newPath, String newParentPath) {
+        this.path = newPath;
+        this.parentPath = newParentPath;
+    }
+
     String getPath() { return path; }
     String getParentPath() { return parentPath; }
 }

@@ -4,19 +4,24 @@ import com.ftpupdater.api.upload.application.port.in.BrowseFilesUseCase;
 import com.ftpupdater.api.upload.application.port.in.DeleteFileUseCase;
 import com.ftpupdater.api.upload.application.port.in.DownloadFileUseCase;
 import com.ftpupdater.api.upload.application.port.in.FolderSummary;
+import com.ftpupdater.api.upload.application.port.in.MoveResult;
+import com.ftpupdater.api.upload.application.port.in.MoveUseCase;
 import com.ftpupdater.api.upload.application.port.in.Requester;
 import com.ftpupdater.api.upload.application.port.in.UploadFileUseCase;
 import com.ftpupdater.api.upload.domain.FileRecord;
 import com.ftpupdater.api.upload.domain.StoredFile;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -35,9 +40,10 @@ import java.util.List;
  *   PUT    /api/files?folderPath=&fileName=          올리기. 요청 본문(body)이 파일 그 자체 (application/octet-stream)
  *   GET    /api/files/content?folderPath=&fileName=  내려받기. 응답 본문(body)이 파일 그 자체
  *   DELETE /api/files?folderPath=&fileName=          지우기
+ *   POST   /api/files/move                           옮기기. 본문 JSON (MoveRequest 참고)
  *
  * 목록은 서버 DB에서 읽습니다. 올리기·내려받기·삭제는 모두 이 서버를 거쳐 저장소(SFTP)와 주고받고,
- * 끝나면 서버가 기록을 남깁니다. (올리기와 삭제는 남긴 기록을 응답으로 돌려줌)
+ * 끝나면 서버가 기록을 남깁니다. (올리기와 삭제는 남긴 기록을 응답으로 돌려줌, 옮기기는 파일마다 한 줄)
  *
  * "누가"는 토큰(jwt)에서, "어디서"는 접속 IP에서 꺼냅니다. 클라이언트가 보낸 값을 믿지 않습니다.
  * 폴더 경로와 파일 이름은 FilePathRules 로 검사합니다. ("/../" 같은 경로 거부)
@@ -49,13 +55,16 @@ class FileController {
     private final UploadFileUseCase uploadFileUseCase;
     private final DownloadFileUseCase downloadFileUseCase;
     private final DeleteFileUseCase deleteFileUseCase;
+    private final MoveUseCase moveUseCase;
 
     FileController(BrowseFilesUseCase browseFilesUseCase, UploadFileUseCase uploadFileUseCase,
-                   DownloadFileUseCase downloadFileUseCase, DeleteFileUseCase deleteFileUseCase) {
+                   DownloadFileUseCase downloadFileUseCase, DeleteFileUseCase deleteFileUseCase,
+                   MoveUseCase moveUseCase) {
         this.browseFilesUseCase = browseFilesUseCase;
         this.uploadFileUseCase = uploadFileUseCase;
         this.downloadFileUseCase = downloadFileUseCase;
         this.deleteFileUseCase = deleteFileUseCase;
+        this.moveUseCase = moveUseCase;
     }
 
     // ═════════════════════════ 목록 ═════════════════════════
@@ -137,6 +146,29 @@ class FileController {
         Requester requester = toRequester(jwt, clientVersion, httpRequest);
         FileRecord record = deleteFileUseCase.delete(requester, folderPath, fileName);
         return FileRecordResponse.from(record);
+    }
+
+    // ═════════════════════════ 옮기기 ═════════════════════════
+
+    /**
+     * 파일이나 폴더를 다른 폴더로 옮깁니다. fileName 이 있으면 그 파일 하나, 없으면 folderPath 폴더를 통째로.
+     * 옮긴 파일마다 기록(action: MOVE)을 남기고, 작업 번호와 옮긴 파일 수를 돌려줍니다.
+     */
+    @PostMapping(value = "/api/files/move", consumes = MediaType.APPLICATION_JSON_VALUE)
+    MoveResponse move(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestBody @Valid MoveRequest request,
+            @RequestHeader(value = ClientVersionHeader.NAME, required = false) String clientVersion,
+            HttpServletRequest httpRequest) {
+        Requester requester = toRequester(jwt, clientVersion, httpRequest);
+
+        MoveResult result;
+        if (request.fileName() == null) {
+            result = moveUseCase.moveFolder(requester, request.folderPath(), request.targetFolderPath());
+        } else {
+            result = moveUseCase.moveFile(requester, request.folderPath(), request.fileName(), request.targetFolderPath());
+        }
+        return new MoveResponse(result.moveId(), result.newPath(), result.fileCount());
     }
 
     // ═════════════════════════ 도우미 ═════════════════════════

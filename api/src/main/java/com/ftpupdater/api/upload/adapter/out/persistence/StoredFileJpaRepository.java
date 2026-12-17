@@ -43,6 +43,14 @@ interface StoredFileJpaRepository extends JpaRepository<StoredFileJpaEntity, Lon
         long getFileCount();
     }
 
+    /** 폴더 안의 모든 파일 (하위 폴더까지). children 은 "/a/사진/%" 같은 LIKE 패턴 */
+    @Query("""
+            select f from StoredFileJpaEntity f
+            where f.folderPath = :folderPath or f.folderPath like :children escape '\\'
+            order by f.folderPath, f.fileName
+            """)
+    List<StoredFileJpaEntity> findAllInside(@Param("folderPath") String folderPath, @Param("children") String children);
+
     @Modifying
     @Query("delete from StoredFileJpaEntity f where f.folderPath = :folderPath and f.fileName = :fileName")
     int deleteFile(@Param("folderPath") String folderPath, @Param("fileName") String fileName);

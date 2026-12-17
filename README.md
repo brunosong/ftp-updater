@@ -439,7 +439,8 @@ curl "http://localhost:18090/api/files/content?folderPath=/test&fileName=a.txt" 
 | GET | `/api/files/content?folderPath=&fileName=` | 내려받기. 응답 본문 = 파일 내용 → 기록 | ✓ |
 | DELETE | `/api/files?folderPath=&fileName=` | 지우기 → 목록에서 빼고 기록 | ✓ |
 | GET | `/api/records?username=&folderPath=&fileName=&from=&to=&beforeId=&size=` | 기록 검색 (최근 것부터, 최대 100건씩) | ✓ |
-| GET | `/api/admin/records?...&action=DOWNLOAD` | 관리자용 기록 검색. 작업 종류(NEW, OVERWRITE, DOWNLOAD, DELETE)로도 거름 | 관리자 |
+| POST | `/api/files/move` (JSON `folderPath`, `fileName`(없으면 폴더 통째), `targetFolderPath`) | 파일·폴더 옮기기. 옮긴 파일마다 기록(MOVE) 한 줄, 같은 작업 번호 | ✓ |
+| GET | `/api/admin/records?...&action=DOWNLOAD` | 관리자용 기록 검색. 작업 종류(NEW, OVERWRITE, DOWNLOAD, DELETE, MOVE)로도 거름 | 관리자 |
 
 ---
 

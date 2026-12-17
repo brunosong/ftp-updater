@@ -1,4 +1,5 @@
 // 기록 표. 한 줄 = 기록 한 건 (누가 · 언제 · 무엇을 · 어디에 · 어떻게)
+// 옮김 기록은 폴더 칸에 "원래 폴더 → 옮겨 간 폴더" 로 보여줍니다.
 import { actionLabel, formatDateTime, formatFileSize } from '../format.js';
 
 export default function RecordTable({ records }) {
@@ -29,7 +30,7 @@ export default function RecordTable({ records }) {
             </td>
             <td>{record.displayName} ({record.username})</td>
             <td>{record.fileName}</td>
-            <td>{record.folderPath}</td>
+            <td>{folderText(record)}</td>
             <td className="number">{formatFileSize(record.fileSize)}</td>
             <td>{record.clientIp}</td>
             <td>{record.clientVersion || '-'}</td>
@@ -38,4 +39,12 @@ export default function RecordTable({ records }) {
       </tbody>
     </table>
   );
+}
+
+/** 폴더 칸 글자. 옮김이면 "/a → /b", 아니면 폴더 그대로 */
+function folderText(record) {
+  if (record.action === 'MOVE') {
+    return record.fromFolderPath + ' → ' + record.folderPath;
+  }
+  return record.folderPath;
 }

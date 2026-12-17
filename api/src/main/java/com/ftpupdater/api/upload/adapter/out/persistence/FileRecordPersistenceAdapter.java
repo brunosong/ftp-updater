@@ -28,7 +28,8 @@ class FileRecordPersistenceAdapter implements SaveFileRecordPort, LoadFileRecord
         FileRecordJpaEntity entity = new FileRecordJpaEntity(
                 record.username(), record.displayName(), record.action(),
                 record.folderPath(), record.fileName(), record.fileSize(),
-                record.clientIp(), record.clientVersion(), record.recordedAt());
+                record.clientIp(), record.clientVersion(), record.recordedAt(),
+                record.fromFolderPath(), record.moveId());
         return toDomain(repository.save(entity));
     }
 
@@ -66,6 +67,7 @@ class FileRecordPersistenceAdapter implements SaveFileRecordPort, LoadFileRecord
     private static FileRecord toDomain(FileRecordJpaEntity e) {
         return new FileRecord(e.getId(), e.getUsername(), e.getDisplayName(), e.getAction(),
                 e.getFolderPath(), e.getFileName(), e.getFileSize(),
-                e.getClientIp(), e.getClientVersion(), e.getRecordedAt());
+                e.getClientIp(), e.getClientVersion(), e.getRecordedAt(),
+                e.getFromFolderPath(), e.getMoveId());
     }
 }

@@ -26,4 +26,10 @@ public interface LoadStoredFilePort {
 
     /** 파일 하나. 없으면 빈 값 */
     Optional<StoredFile> findFile(String folderPath, String fileName);
+
+    /** 폴더가 목록에 있는지 */
+    boolean folderExists(String folderPath);
+
+    /** 폴더 안의 모든 파일 (하위 폴더 안의 파일까지) */
+    List<StoredFile> findAllFilesInside(String folderPath);
 }

@@ -59,6 +59,11 @@ class StoredFileJpaEntity {
         this.uploadedBy = uploadedBy;
     }
 
+    /** 다른 폴더로 옮깁니다. */
+    void moveTo(String newFolderPath) {
+        this.folderPath = newFolderPath;
+    }
+
     String getFolderPath() { return folderPath; }
     String getFileName() { return fileName; }
     long getFileSize() { return fileSize; }

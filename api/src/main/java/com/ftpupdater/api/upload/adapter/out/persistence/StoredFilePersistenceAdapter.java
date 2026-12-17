@@ -71,6 +71,20 @@ class StoredFilePersistenceAdapter implements LoadStoredFilePort, SaveStoredFile
                 .map(StoredFilePersistenceAdapter::toDomain);
     }
 
+    @Override
+    public boolean folderExists(String folderPath) {
+        return folderRepository.existsByPath(folderPath);
+    }
+
+    @Override
+    public List<StoredFile> findAllFilesInside(String folderPath) {
+        List<StoredFile> files = new ArrayList<>();
+        for (StoredFileJpaEntity entity : fileRepository.findAllInside(folderPath, childrenPattern(folderPath))) {
+            files.add(toDomain(entity));
+        }
+        return files;
+    }
+
     // ═════════════════════════ 쓰기 ═════════════════════════
 
     @Override
@@ -89,6 +103,39 @@ class StoredFilePersistenceAdapter implements LoadStoredFilePort, SaveStoredFile
     @Transactional
     public void deleteFile(String folderPath, String fileName) {
         fileRepository.deleteFile(folderPath, fileName);
+    }
+
+    @Override
+    @Transactional
+    public void moveFile(String folderPath, String fileName, String targetFolderPath) {
+        saveFolder(targetFolderPath);
+        fileRepository.findByFolderPathAndFileName(folderPath, fileName)
+                .ifPresent(entity -> entity.moveTo(targetFolderPath));
+    }
+
+    /**
+     * 폴더를 통째로 옮깁니다. 한 트랜잭션이라 중간에 실패하면 하나도 바뀌지 않습니다.
+     * 예) "/a/사진" → "/b/사진" 이면 "/a/사진/2026" 폴더는 "/b/사진/2026" 이 되고, 그 안의 파일도 따라갑니다.
+     */
+    @Override
+    @Transactional
+    public void moveFolder(String folderPath, String newFolderPath) {
+        saveFolder(FolderPaths.parentOf(newFolderPath));
+        String children = childrenPattern(folderPath);
+
+        for (StoredFolderJpaEntity folder : folderRepository.findSelfAndInside(folderPath, children)) {
+            String newPath = FolderPaths.replaceStart(folder.getPath(), folderPath, newFolderPath);
+            folder.moveTo(newPath, FolderPaths.parentOf(newPath));
+        }
+        for (StoredFileJpaEntity file : fileRepository.findAllInside(folderPath, children)) {
+            file.moveTo(FolderPaths.replaceStart(file.getFolderPath(), folderPath, newFolderPath));
+        }
+    }
+
+    /** "폴더 안의 하위 폴더들" LIKE 패턴: "/a/사진" → "/a/사진/%" (특수문자 %, _ 는 보통 글자로) */
+    private static String childrenPattern(String folderPath) {
+        String escaped = folderPath.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return escaped + "/%";
     }
 
     /** 폴더가 목록에 없으면 넣고, 상위 폴더로 올라가며 없는 것을 모두 넣습니다. ("/" 는 넣지 않음) */

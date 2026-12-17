@@ -36,6 +36,7 @@ export const ACTIONS = [
   { value: 'OVERWRITE', label: '덮어씀' },
   { value: 'DOWNLOAD', label: '내려받음' },
   { value: 'DELETE', label: '삭제' },
+  { value: 'MOVE', label: '옮김' },
 ];
 
 /** 서버의 작업 값(NEW 등)을 한국어(새로 올림 등)로 */

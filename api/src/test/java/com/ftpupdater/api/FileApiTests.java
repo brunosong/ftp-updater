@@ -27,6 +27,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -301,6 +302,115 @@ class FileApiTests {
     @Test
     void 작업_종류가_틀리면_400() throws Exception {
         mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).param("action", "HACK"))
+                .andExpect(status().isBadRequest());
+    }
+
+    // ───────── 옮기기 ─────────
+
+    /** 테스트 폴더에 파일 하나를 올립니다. */
+    private void uploadFile(String folderPath, String fileName, String text) throws Exception {
+        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+                        .param("folderPath", folderPath).param("fileName", fileName)
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes(text)))
+                .andExpect(status().isOk());
+    }
+
+    private Path pathInStorage(String folderPath, String fileName) {
+        return sftpServer.root().resolve(BASE_PATH.substring(1) + folderPath + "/" + fileName);
+    }
+
+    @Test
+    void 파일을_옮기면_SFTP와_목록에서_옮겨지고_옮김으로_기록한다() throws Exception {
+        uploadFile(folder + "/a", "계약서.pdf", "계약 내용");
+
+        mvc.perform(post("/api/files/move").with(loggedInAs("lee"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"folderPath\":\"" + folder + "/a\",\"fileName\":\"계약서.pdf\",\"targetFolderPath\":\"" + folder + "/b\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.newPath").value(folder + "/b/계약서.pdf"))
+                .andExpect(jsonPath("$.fileCount").value(1));
+
+        assertThat(pathInStorage(folder + "/a", "계약서.pdf")).doesNotExist();
+        assertThat(pathInStorage(folder + "/b", "계약서.pdf")).hasContent("계약 내용");
+
+        mvc.perform(get("/api/files").with(loggedInAs("hong")).param("folderPath", folder + "/b"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].fileName").value("계약서.pdf"));
+        mvc.perform(get("/api/files").with(loggedInAs("hong")).param("folderPath", folder + "/a"))
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        // 원래 폴더(/a)로 찾아도 옮겨 나간 기록이 나옴
+        mvc.perform(get("/api/records").with(loggedInAs("hong")).param("folderPath", folder + "/a"))
+                .andExpect(jsonPath("$[0].action").value("MOVE"))
+                .andExpect(jsonPath("$[0].username").value("lee"))
+                .andExpect(jsonPath("$[0].fromFolderPath").value(folder + "/a"))
+                .andExpect(jsonPath("$[0].folderPath").value(folder + "/b"));
+    }
+
+    @Test
+    void 폴더를_옮기면_안의_파일마다_같은_작업번호로_기록한다() throws Exception {
+        uploadFile(folder + "/사진", "1.jpg", "하나");
+        uploadFile(folder + "/사진/2026", "2.jpg", "둘");
+
+        mvc.perform(post("/api/files/move").with(loggedInAs("lee"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"folderPath\":\"" + folder + "/사진\",\"targetFolderPath\":\"" + folder + "/보관\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.newPath").value(folder + "/보관/사진"))
+                .andExpect(jsonPath("$.fileCount").value(2));
+
+        assertThat(pathInStorage(folder + "/보관/사진/2026", "2.jpg")).hasContent("둘");
+        assertThat(pathInStorage(folder + "/사진", "1.jpg")).doesNotExist();
+
+        // 하위 폴더 경로도 바뀜
+        mvc.perform(get("/api/folders").with(loggedInAs("hong")).param("parentPath", folder + "/보관/사진"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].path").value(folder + "/보관/사진/2026"));
+        mvc.perform(get("/api/files").with(loggedInAs("hong")).param("folderPath", folder + "/보관/사진/2026"))
+                .andExpect(jsonPath("$[0].fileName").value("2.jpg"));
+        mvc.perform(get("/api/folders").with(loggedInAs("hong")).param("parentPath", folder))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].path").value(folder + "/보관"));
+
+        // 파일마다 한 줄, 같은 작업 번호
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin"))
+                        .param("folderPath", folder).param("action", "MOVE"))
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].moveId").isNotEmpty())
+                .andExpect(jsonPath("$[1].moveId").isNotEmpty());
+    }
+
+    @Test
+    void 옮길_곳에_같은_이름이_있으면_409이고_아무것도_바뀌지_않는다() throws Exception {
+        uploadFile(folder + "/a", "x.txt", "a의 것");
+        uploadFile(folder + "/b", "x.txt", "b의 것");
+
+        mvc.perform(post("/api/files/move").with(loggedInAs("lee"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"folderPath\":\"" + folder + "/a\",\"fileName\":\"x.txt\",\"targetFolderPath\":\"" + folder + "/b\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ALREADY_EXISTS"));
+
+        assertThat(pathInStorage(folder + "/b", "x.txt")).hasContent("b의 것");
+        assertThat(pathInStorage(folder + "/a", "x.txt")).hasContent("a의 것");
+    }
+
+    @Test
+    void 폴더를_자기_안으로_옮기면_400() throws Exception {
+        uploadFile(folder + "/사진", "1.jpg", "하나");
+
+        mvc.perform(post("/api/files/move").with(loggedInAs("lee"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"folderPath\":\"" + folder + "/사진\",\"targetFolderPath\":\"" + folder + "/사진/안\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_MOVE"));
+    }
+
+    @Test
+    void 옮기기도_경로를_빠져나가는_값은_거부한다() throws Exception {
+        mvc.perform(post("/api/files/move").with(loggedInAs("lee"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"folderPath\":\"" + folder + "\",\"fileName\":\"a.txt\",\"targetFolderPath\":\"/../etc\"}"))
                 .andExpect(status().isBadRequest());
     }
 }

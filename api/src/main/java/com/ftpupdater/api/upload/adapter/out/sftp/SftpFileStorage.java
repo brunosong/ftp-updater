@@ -144,6 +144,37 @@ class SftpFileStorage implements FileStoragePort, DisposableBean {
         }
     }
 
+    // ═════════════════════════ 옮기기 ═════════════════════════
+
+    /**
+     * 파일이나 폴더의 위치만 바꿉니다. (SFTP rename: 내용을 다시 복사하지 않아서 큰 폴더도 금방 끝남)
+     * 옮겨 갈 폴더가 없으면 만들고, 같은 이름이 이미 있으면 덮어쓰지 않고 오류를 냅니다.
+     */
+    @Override
+    public void move(String folderPath, String name, String targetFolderPath) {
+        String fromPath = joinPath(remoteDirectory(folderPath), name);
+        String targetDirectory = remoteDirectory(targetFolderPath);
+        String toPath = joinPath(targetDirectory, name);
+
+        SftpConnection connection = borrowConnection();
+        boolean succeeded = false;
+        try {
+            SftpClient sftp = connection.sftp();
+            makeDirectories(sftp, targetDirectory);
+            if (exists(sftp, toPath)) {
+                throw new IOException("옮길 곳에 같은 이름이 이미 있습니다: " + toPath);
+            }
+            sftp.rename(fromPath, toPath);
+            log.info("SFTP 옮기기 완료: {} → {}", fromPath, toPath);
+            succeeded = true;
+        } catch (IOException e) {
+            log.warn("SFTP 옮기기 실패: {} → {} - {}", fromPath, toPath, e.getMessage());
+            throw new FileStorageException("파일 저장소(SFTP)에서 옮기지 못했습니다: " + e.getMessage(), e);
+        } finally {
+            returnConnection(connection, succeeded);
+        }
+    }
+
     // ═════════════════════════ 접속 빌리기 / 돌려주기 ═════════════════════════
 
     /**
