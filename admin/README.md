@@ -1,0 +1,59 @@
+# FTP Updater 관리자 페이지
+
+누가 · 언제 · 어떤 파일을 올리고 / 내려받고 / 지웠는지 검색해서 보는 웹 페이지입니다. (관리자 계정만)
+React 로 만들었고, React 를 몰라도 찾아갈 수 있게 아주 단순하게 나눴습니다.
+
+## 실행
+
+```bash
+# 처음 한 번: 라이브러리 받기 (Node.js 가 있어야 합니다)
+npm install
+
+# 개발 서버 → http://localhost:18091
+#   API 서버(http://localhost:18090)가 먼저 켜져 있어야 합니다.
+npm run dev
+
+# 배포용 파일 만들기 → dist/ 폴더 (아무 웹 서버에 올리면 됨)
+npm run build
+```
+
+## "이건 어디 있지?" 지도
+
+```
+admin/
+├─ index.html              브라우저가 처음 여는 파일. 건드릴 일 거의 없음
+├─ vite.config.js          개발 서버 설정 (포트 18091, /api 요청을 API 서버로 넘김)
+├─ package.json            쓰는 라이브러리 목록 (react, vite)
+└─ src/
+   ├─ main.jsx             시작점. 건드릴 일 거의 없음
+   ├─ App.jsx              ★ 어떤 화면을 보여줄지 정함 (로그인 전 → 로그인 화면, 후 → 기록 화면)
+   ├─ api.js               ★ 서버 호출은 전부 여기 (로그인, 기록 검색)
+   ├─ format.js            날짜·파일 크기·작업 이름을 한국어 글자로
+   ├─ styles.css           ★ 모양(색, 글꼴, 배치)은 전부 여기
+   ├─ pages/               화면 하나 = 파일 하나
+   │  ├─ LoginPage.jsx     로그인 화면
+   │  └─ RecordsPage.jsx   기록 화면 (검색 → 표 → 더 보기)
+   └─ components/          화면 안의 조각
+      ├─ SearchForm.jsx    검색 조건 칸들
+      └─ RecordTable.jsx   기록 표
+```
+
+| 하고 싶은 일 | 열 파일 |
+|---|---|
+| 표에 칸을 더하거나 빼기 | `components/RecordTable.jsx` |
+| 검색 조건을 더하기 | `components/SearchForm.jsx` (+ 서버 API) |
+| 색·글꼴·간격 바꾸기 | `styles.css` |
+| 서버 주소나 호출 방식 바꾸기 | `api.js` |
+| 새 화면 만들기 | `pages/` 에 파일을 만들고 `App.jsx` 에서 보여주기 |
+
+## React 를 처음 볼 때 알아 두면 좋은 것 세 가지
+
+1. **`.jsx` 파일의 `return ( ... )` 안이 화면 모양입니다.** HTML 과 거의 같고, `class` 대신 `className` 을 씁니다.
+2. **`useState` 는 "화면에 보이는 값"입니다.** `const [records, setRecords] = useState([])` 에서 `setRecords(새 값)` 을 부르면 화면이 저절로 다시 그려집니다.
+3. **`useEffect(() => { ... }, [])` 는 "화면이 처음 열릴 때 한 번 실행"입니다.**
+
+## 보안
+
+- 관리자 계정만 들어올 수 있습니다. 화면에서도 막지만, 진짜로 막는 곳은 API 서버입니다. (`/api/admin/**` 은 관리자 토큰만)
+- 로그인 토큰은 브라우저 탭을 닫으면 사라지는 곳(sessionStorage)에 둡니다.
+- 배포할 때 이 페이지를 API 와 다른 주소에 올리면, API 설정 `app.admin-page.allowed-origins` (환경변수 `ADMIN_PAGE_ORIGINS`)에 그 주소를 넣어야 합니다.

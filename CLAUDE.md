@@ -7,6 +7,7 @@
 
 - `client/` : C# WinForms 데스크톱 프로그램 (.NET 10)
 - `api/` : Java Spring Boot API 서버 (Java 21, Spring Boot 4.2, Spring Modulith)
+- `admin/` : 관리자 웹 페이지 (React + Vite, JavaScript). 기록 조회. 관리자 계정만
 
 ## 가장 중요한 규칙: 코드는 쉽게
 
@@ -41,6 +42,16 @@
 - 모듈 밖에 공개할 필요 없는 클래스는 `public` 을 빼서 패키지 안에 숨긴다.
 - 로그: 성공/실패 같은 업무 흐름은 `info`/`warn`, 디버깅용은 `debug`. 비밀번호·토큰은 로그에 남기지 않는다.
 
+### admin (React 관리자 페이지)
+- 담당자는 React 경험이 없다. **폴더 이름만 보고 "여기 있겠구나" 할 수 있는 구조**를 지킨다. (지도는 `admin/README.md`)
+  - `src/pages/` 화면 하나 = 파일 하나, `src/components/` 화면 안의 조각, `src/api.js` 서버 호출 전부, `src/styles.css` 모양 전부
+- 파일 맨 위에 "이 파일이 하는 일"을 주석으로 적는다.
+- 라이브러리는 `react`, `react-dom`, `vite` 만 쓴다. 화면 이동(router), 상태 관리, CSS 프레임워크, TypeScript 는 쓰지 않는다. (필요해지면 먼저 묻기)
+- 서버 호출은 `src/api.js` 에만. 화면 파일에서 `fetch` 를 직접 쓰지 않는다.
+- 모양은 `styles.css` 에. `.jsx` 에 `style={{...}}` 를 쓰지 않는다.
+- 서버에서 받은 글자는 `{값}` 으로만 넣는다. (`dangerouslySetInnerHTML` 금지)
+- 관리자만 볼 수 있게 막는 일은 API 서버가 한다. (`/api/admin/**` 은 관리자 토큰만) 화면에서 숨기는 것만으로 막았다고 보지 않는다.
+
 ## 커밋
 - **작업 하나가 끝날 때마다 커밋한다.** (테스트·빌드가 통과한 뒤) 묻지 않고 바로 커밋하고, 커밋했다고 알려준다.
 - 커밋 메시지는 한국어로. 첫 줄에 무엇을 했는지, 아래에 `-` 로 자세한 내용.
@@ -58,6 +69,10 @@ cd api && ./gradlew bootRun
 
 # 클라이언트 빌드
 dotnet build client/FtpUpdater.Client/FtpUpdater.Client.slnx
+
+# 관리자 페이지 (처음 한 번 npm install) → http://localhost:18091
+cd admin && npm run dev
+cd admin && npm run build
 ```
 
 ## 설정과 비밀값

@@ -398,6 +398,16 @@ dotnet run --project client/FtpUpdater.Client/FtpUpdater.Client
 또는 Visual Studio로 `client/FtpUpdater.Client/FtpUpdater.Client.slnx` 를 열고 F5.
 서버 주소는 `appsettings.json` 의 `ApiBaseUrl` 에서 바꿀 수 있습니다.
 
+### ③ 관리자 페이지 (웹)
+
+```bash
+cd admin
+npm install      # 처음 한 번 (Node.js 필요)
+npm run dev      # → http://localhost:18091 (API 서버가 켜져 있어야 함)
+```
+
+관리자 계정(`admin`)으로 로그인하면 누가·언제·어떤 파일을 올리고/내려받고/지웠는지 검색할 수 있습니다. 자세한 내용은 [admin/README.md](admin/README.md)
+
 ### API 직접 호출해 보기
 
 ```bash
@@ -429,6 +439,7 @@ curl "http://localhost:18090/api/files/content?folderPath=/test&fileName=a.txt" 
 | GET | `/api/files/content?folderPath=&fileName=` | 내려받기. 응답 본문 = 파일 내용 → 기록 | ✓ |
 | DELETE | `/api/files?folderPath=&fileName=` | 지우기 → 목록에서 빼고 기록 | ✓ |
 | GET | `/api/records?username=&folderPath=&fileName=&from=&to=&beforeId=&size=` | 기록 검색 (최근 것부터, 최대 100건씩) | ✓ |
+| GET | `/api/admin/records?...&action=DOWNLOAD` | 관리자용 기록 검색. 작업 종류(NEW, OVERWRITE, DOWNLOAD, DELETE)로도 거름 | 관리자 |
 
 ---
 
@@ -457,6 +468,8 @@ ftp-updater/
 │     │  ├─ adapter/out/persistence/        DB 저장, 검색 쿼리
 │     │  └─ adapter/out/sftp/               SftpFileStorage (SFTP 저장·읽기·삭제, 서버 지문 확인)
 │     └─ common/                         🧰 공통 (오류 응답, 요청 로그)
+│
+├─ admin/                                관리자 웹 페이지 (React): 기록 조회. 지도는 admin/README.md
 │
 ├─ client/FtpUpdater.Client/FtpUpdater.Client/   C# 데스크톱 프로그램
 │  ├─ Program.cs                         시작점: 로그인 창 → 메인 화면
