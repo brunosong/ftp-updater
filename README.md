@@ -58,62 +58,41 @@
 |---|---|---|
 | **누가** | `hong` (홍길동) | 로그인한 계정 (토큰에서 꺼내므로 위조 불가) |
 | **언제** | `2026-12-15 14:03:21` | 서버 시각 기준 (사용자 PC 시계와 무관) |
-| **무엇을** | `banner_main.jpg`, 2.4 MB, 파일 해시 | 같은 이름이라도 내용이 바뀌었는지 해시로 구분 |
+| **무엇을** | `banner_main.jpg`, 2.4 MB | 파일 이름과 크기 |
 | **어디에** | `/images/banner` | 올린 폴더 |
-| **어떻게** | 새로 올림 / 덮어씀, 접속 IP, 프로그램 버전 | 어떤 작업이었는지, 어디서 했는지. 덮어씀은 서버가 "같은 폴더·같은 이름으로 성공한 업로드가 있었나"로 판단 |
-| **결과** | 성공 / 실패 (실패 이유) | 중간에 실패한 업로드도 추적 |
+| **어떻게** | 새로 올림 / 덮어씀 / 내려받음 / 삭제, 접속 IP, 프로그램 버전 | 어떤 작업이었는지, 어디서 했는지. 덮어씀은 서버가 "목록(DB)에 같은 폴더·같은 이름 파일이 있었나"로 판단 |
 
 ### 기록이 빠지지 않게 하는 방법
 
-사용자 PC에는 저장소 열쇠(비밀번호)가 없습니다. 파일을 올리려면 **먼저 서버에 알려야** 하고, 그때 기록이 남습니다.
-저장소는 설정(`app.storage.type`)으로 고르며, 종류에 따라 파일이 가는 길이 다릅니다.
-
-| 저장소 | 용도 | 파일이 가는 길 | 서버 부담 |
-|---|---|---|---|
-| **S3 방식 오브젝트 스토리지** (`s3`) | 운영 | 프로그램 → **저장소에 직접** (서버가 발급한 임시 업로드 주소) | 기록과 확인만 |
-| **SFTP** (`sftp`) | NAS 등 개발·시험 | 프로그램 → API 서버 → SFTP | 파일을 받아서 전달 |
-
-#### 운영: S3 방식 (Presigned URL)
+사용자 PC에는 저장소 열쇠(비밀번호)가 없습니다. **올리기·내려받기·삭제는 모두 API 서버를 거치고**, 서버가 작업을 끝낸 뒤 기록을 남깁니다.
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant C as 프로그램 (C#)
     participant A as API 서버
+    participant S as 저장소 (SFTP, NAS)
     participant D as DB
-    participant S as 오브젝트 스토리지 (S3 방식)
 
-    C->>C: 파일 크기, SHA-256 해시 계산
-    C->>A: POST /api/uploads<br/>"banner.jpg(해시 ...) 를 /images/banner 에 올려요" (토큰 포함)
+    C->>A: PUT /api/files?folderPath=/images&fileName=banner.jpg<br/>본문 = 파일 내용 (토큰 포함)
     A->>A: 토큰으로 누구인지, 접속 IP, 서버 시각 확인
-    A->>D: 기록 생성: 누가·언제·무엇을·어디에·어떻게 (상태: 업로드 중)
-    A-->>C: 기록 번호 + 임시 업로드 주소 (15분, 이 파일·이 해시만)
-    C->>S: 임시 주소로 직접 PUT (서버를 거치지 않음)
-    S->>S: 받은 내용의 해시 = 주소에 서명된 해시?<br/>다르면 거부 (기존 파일 그대로)
-    C->>A: POST /api/uploads/{번호}/complete "다 올렸어요"
-    A->>S: 파일이 있는지, 크기·해시가 맞는지 확인
-    alt 맞음
-        A->>D: 기록 완료 + 파일 목록 갱신 (올린 사람)
-    else 없음 / 다름
-        A->>D: 기록 실패 (이유)
-    end
-    A-->>C: 결과
+    A->>S: 받는 대로 임시 이름으로 저장 → 다 받으면 진짜 이름으로
+    A->>D: 파일 목록 갱신 (크기, 올린 사람)
+    A->>D: 기록: 누가·언제·무엇을·어디에·어떻게
+    A-->>C: 남긴 기록
 ```
 
-- **파일이 API 서버를 거치지 않습니다.** 큰 파일이 많아도 서버는 기록과 확인만 해서 부담이 없습니다.
-- **임시 업로드 주소는 서버만 만들 수 있습니다.** 주소에는 서명이 들어 있어서 파일 위치, 유효 시간(15분), **파일 해시**, 파일 종류(Content-Type)를 바꾸면 저장소가 거부합니다. 저장소 열쇠는 서버에만 있습니다.
-- **"완료"는 서버가 정합니다.** 프로그램이 "다 올렸어요" 해도, 서버가 저장소에서 파일·크기·해시를 직접 확인한 뒤에만 완료로 기록합니다.
-- 파일 종류는 서버가 확장자로 정해서 서명에 넣습니다. CDN 이 `.png` 를 이미지로 내보낼 수 있게 하기 위해서입니다.
-- AWS S3, 네이버 클라우드, Cloudflare R2, MinIO 등 **S3 방식이면 설정(주소·열쇠)만 바꿔서** 씁니다.
+| 작업 | 주소 | 서버가 하는 일 |
+|---|---|---|
+| 올리기 | `PUT /api/files` | 저장소에 저장 → 목록(DB) 갱신 → 기록 (새로 올림 / 덮어씀) |
+| 내려받기 | `GET /api/files/content` | 목록에 있는지 확인 → 저장소에서 읽어서 보냄 → 기록 (내려받음) |
+| 삭제 | `DELETE /api/files` | 목록에 있는지 확인 → 저장소에서 지움 → 목록에서 뺌 → 기록 (삭제) |
 
-#### 개발·시험: SFTP (NAS)
-
-SFTP 에는 임시 업로드 주소 기능이 없어서, 파일은 API 서버를 거칩니다. (`PUT /api/uploads/{번호}/content`)
-
-- 서버는 받는 대로 **임시 이름으로 저장**하고(메모리에 쌓지 않음), 해시가 맞으면 진짜 이름으로 바꿉니다. 끊기거나 틀리면 임시 파일만 지워서 기존 파일은 그대로입니다.
+- 파일은 메모리에 쌓지 않고 **받는 대로 흘려보냅니다.** 큰 파일도 괜찮습니다.
+- 올리다 끊기면 임시 파일만 지워서 **기존 파일은 그대로**입니다.
+- 저장소 작업이 실패하면 목록과 기록은 바뀌지 않고, 실패는 서버 로그에 남습니다. (응답 502)
 - 서버는 **SFTP 서버의 지문(host key fingerprint)을 확인**하고 접속합니다. 설정한 지문과 다른 서버에는 비밀번호도 파일도 보내지 않습니다.
-
-두 방식 모두 파일 이름과 폴더에 `..` 같은 값은 받지 않아서, 정해진 폴더 밖으로 파일을 쓸 수 없습니다.
+- 파일 이름과 폴더에 `..` 같은 값은 받지 않아서, 정해진 폴더 밖으로 파일을 쓸 수 없습니다.
 
 ### 기록을 믿을 수 있게 하는 규칙
 
@@ -121,14 +100,12 @@ SFTP 에는 임시 업로드 주소 기능이 없어서, 파일은 API 서버를
 |---|---|
 | "누가"는 토큰에서, "어디서(IP)"는 접속 정보에서 **서버가 직접** 꺼냄 | 클라이언트가 보낸 이름을 믿으면 다른 사람인 척할 수 있음 |
 | "언제"는 **서버 시각** | 사용자 PC 시계는 틀리거나 바꿀 수 있음 |
-| 파일 내용은 **시작한 본인만** 보낼 수 있음 (다른 사람이면 403) | 남의 기록에 파일을 끼워 넣을 수 없게 |
-| 받은 내용의 해시가 처음 알린 해시와 다르면 **저장하지 않고 실패로 기록** | 기록과 실제 파일이 항상 일치하도록 |
-| 한 번 끝난 기록은 **다시 바꿀 수 없음** (409) | 완료된 기록을 나중에 실패로 고치는 등의 조작 방지 |
-| 파일 해시(SHA-256)를 함께 기록 | 같은 이름이라도 내용이 바뀌었는지, 어떤 내용이 올라갔는지 확인 |
+| 기록은 **서버가 작업을 끝낸 뒤에** 남김 | 클라이언트가 "했어요"라고 말하는 것만으로는 기록되지 않음 |
+| 한 번 남긴 기록은 바꾸지 않음 | 기록을 나중에 고치는 조작 방지 |
 
 ### 기록 검색
 
-`GET /api/uploads` 로 사람·폴더·파일 이름·기간 조건을 섞어서 최근 것부터 찾습니다.
+`GET /api/records` 로 사람·폴더·파일 이름·기간 조건을 섞어서 최근 것부터 찾습니다.
 
 - 폴더 조건은 하위 폴더까지 포함합니다. (`/images` → `/images/banner` 도 나옴)
 - 기록이 쌓여도 느려지지 않게, 파일 목록과 같은 **키셋 페이징**(`beforeId`)을 씁니다. ([4장](#4-동작-원리--천만-건을-느리지-않게-보여주기))
@@ -146,16 +123,15 @@ flowchart LR
 
     subgraph Server["서버"]
         API["API 서버<br/>(Java Spring Boot)"]
-        DB[("DB<br/>업로드 기록<br/>파일 정보 천만 건<br/>사용자 계정")]
+        DB[("DB<br/>기록<br/>파일 목록<br/>사용자 계정")]
     end
 
-    Storage[("오브젝트 스토리지 (S3 방식)<br/>또는 SFTP(NAS)<br/>실제 파일")]
+    Storage[("SFTP (NAS)<br/>실제 파일")]
     CDN["CDN"]
 
-    Client -- "로그인, 폴더·파일 목록, 업로드 기록, 파일 내용<br/>(HTTP)" --> API
+    Client -- "로그인, 폴더·파일 목록, 기록, 파일 내용<br/>(HTTP)" --> API
     API --> DB
-    Client -- "파일 내용 (임시 업로드 주소, S3)" --> Storage
-    API -- "확인·목록 훑기 (열쇠는 서버만 가짐)<br/>SFTP 는 파일 전달도" --> Storage
+    API -- "저장·읽기·삭제 (열쇠는 서버만 가짐)" --> Storage
     Storage --> CDN
 ```
 
@@ -171,8 +147,8 @@ flowchart LR
 | API 서버 | Java 21 · Spring Boot 4.2 · Spring Security · Spring Data JPA · **Spring Modulith** |
 | 인증 | JWT (HS256), 비밀번호는 BCrypt로 암호화 |
 | DB | H2 (개발용) → 운영 DB로 교체 예정 |
-| 파일 저장소 | S3 방식 오브젝트 스토리지 (AWS SDK v2, Presigned URL) · SFTP (Apache MINA SSHD) |
-| 테스트 | JUnit 5 · MockMvc · ArchUnit (구조 규칙 검사) · 가짜 SFTP 서버 (Apache MINA SSHD) · Testcontainers (Docker 로 S3 방식 저장소 RustFS) |
+| 파일 저장소 | SFTP (Apache MINA SSHD) |
+| 테스트 | JUnit 5 · MockMvc · ArchUnit (구조 규칙 검사) · 가짜 SFTP 서버 (Apache MINA SSHD) |
 
 ---
 
@@ -242,23 +218,16 @@ JWT는 `머리.내용.서명` 세 부분으로 된 문자열입니다. 내용 �
 
 ### 목록은 저장소가 아니라 DB에서
 
-저장소에 폴더 목록을 물으면 SFTP 는 그 폴더의 파일을 **한꺼번에 전부**, S3 는 1,000개씩 끊어서 보내 줍니다. 5만 개 폴더를 열 때마다 5만 개를 받아야 하고, 이름 검색도 안 됩니다.
+저장소에 폴더 목록을 물으면 SFTP 는 그 폴더의 파일을 **한꺼번에 전부** 보내 줍니다. 5만 개 폴더를 열 때마다 5만 개를 받아야 하고, 이름 검색도 안 됩니다.
 그래서 저장소에 있는 파일 목록을 서버 DB(`stored_file`, `stored_folder` 테이블)에 두고, 화면은 DB에서 읽습니다.
 
 | 언제 | DB 목록이 바뀌는 방법 |
 |---|---|
-| 이 프로그램으로 업로드 | 업로드가 끝나는 순간 서버가 바로 반영 (**올린 사람**도 함께) |
-| 파일질라 등 다른 경로로 바뀜 | **동기화**: 서버가 저장소 전체를 한 번 훑어서 맞춤 (탐색기 위 ⟳ 동기화 버튼) |
+| 이 프로그램으로 올리기 | 저장이 끝나는 순간 서버가 바로 반영 (**올린 사람**도 함께) |
+| 이 프로그램으로 삭제 | 저장소에서 지운 뒤 서버가 바로 목록에서 뺌 |
 
-동기화는 저장소를 폴더 하나씩 읽으며 DB와 비교합니다.
-
-- DB에 없는 파일 → 추가 ("올린 사람: 기록 없음")
-- 크기나 수정 시각이 다른 파일 → **이 프로그램을 거치지 않고 바뀐 것**. 올린 사람 기록을 지우고 서버 로그에 경고를 남깁니다.
-- 저장소에서 사라진 파일·폴더 → 목록에서 뺌
-- 숨김 파일, 업로드 중인 임시 파일, 시놀로지 NAS 시스템 폴더(`@eaDir`, `#recycle`)는 건너뜀
-
-업로드할 때 저장소에 적힌 수정 시각을 그대로 DB에 저장해 두기 때문에, 이 프로그램으로 올린 파일은 동기화해도 "바뀜"으로 오해하지 않습니다.
-처음 쓸 때 동기화를 한 번 하면 기존 파일이 모두 목록에 들어옵니다. (시험: NAS 폴더 128개, 파일 384개 → 약 4초)
+**주의:** 이 프로그램을 거치지 않은 변경(파일질라 등으로 NAS 를 직접 바꿈)은 목록에 반영되지 않습니다.
+또 처음 운영을 시작할 때 저장소에 이미 있던 파일을 목록에 넣는 **초기 가져오기**가 따로 필요합니다. (아직 없음)
 
 ### 단계 1: 폴더는 펼칠 때 불러오기
 
@@ -376,7 +345,7 @@ WARN  [e5f6a7b8] http                      : HTTP POST /api/auth/login -> 401 (2
 | `application.yml` | ✅ 올림 | 비밀값 자리만 `${JWT_SECRET}` 처럼 비워 둠 |
 | `application-local.yaml` | ❌ 제외 (`.gitignore`) | 내 PC 전용 실제 비밀값 |
 | `application-local.yaml.example` | ✅ 올림 | 위 파일을 만들기 위한 견본 |
-| 운영 서버 | — | 환경변수로 넣음 (`JWT_SECRET`, `INIT_ADMIN_PASSWORD`, `DB_URL`, `S3_SECRET_KEY`, `SFTP_PASSWORD` …) |
+| 운영 서버 | — | 환경변수로 넣음 (`JWT_SECRET`, `INIT_ADMIN_PASSWORD`, `DB_URL`, `SFTP_PASSWORD` …) |
 
 배포용 jar 파일을 만들 때도 `application-local.yaml` 은 빠지도록 `build.gradle` 에 설정해 두었습니다.
 
@@ -396,22 +365,21 @@ cd api
 
 # 1) 내 PC 전용 설정 파일 만들기 (처음 한 번)
 cp src/main/resources/application-local.yaml.example src/main/resources/application-local.yaml
-#    → 파일을 열어 JWT 비밀키, 관리자 비밀번호, 저장소(S3 또는 SFTP) 접속 정보를 채웁니다.
+#    → 파일을 열어 JWT 비밀키, 관리자 비밀번호, 저장소(SFTP) 접속 정보를 채웁니다.
 #      비밀키 만들기 (PowerShell):
 #      [Convert]::ToBase64String((1..48 | % { Get-Random -Max 256 }))
 
 # 2) 서버 실행 (http://localhost:18090)
 ./gradlew bootRun
 
-# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 업로드 API(S3, SFTP) + 파일 목록·동기화, 55개)
-#   가짜 SFTP 서버와, Docker 로 S3 방식 저장소(RustFS)를 직접 띄워서 실제 업로드까지 확인합니다.
-#   → Docker 가 켜져 있어야 합니다.
+# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 파일 API(올리기·목록·내려받기·삭제·기록) + SFTP, 26개)
+#   가짜 SFTP 서버를 직접 띄워서 실제 저장까지 확인합니다.
 ./gradlew test
 ```
 
 처음 실행하면 설정 파일에 적은 비밀번호로 관리자 계정(`admin`)이 자동으로 만들어집니다.
 
-**(SFTP 를 쓸 때) SFTP 서버 지문 넣기 (처음 한 번):** `host-key-fingerprint` 를 비워 둔 채 업로드를 한 번 해 보면, 서버가 접속을 거부하면서 로그에 이렇게 알려줍니다.
+**SFTP 서버 지문 넣기 (처음 한 번):** `host-key-fingerprint` 를 비워 둔 채 업로드를 한 번 해 보면, 서버가 접속을 거부하면서 로그에 이렇게 알려줍니다.
 
 ```
 WARN SftpFileStorage : SFTP 서버 지문이 설정되지 않아 접속을 거부합니다. sftp.example.com/1.2.3.4:22 의 지문은 SHA256:ufZN7H... 입니다.
@@ -439,20 +407,27 @@ curl -X POST http://localhost:18090/api/auth/login \
 
 # 토큰으로 내 정보 보기
 curl http://localhost:18090/api/auth/me -H "Authorization: Bearer <받은 토큰>"
+
+# 올리기 (내 PC 의 a.txt 를 서버 /test 폴더에)
+curl -X PUT "http://localhost:18090/api/files?folderPath=/test&fileName=a.txt" \
+     -H "Authorization: Bearer <받은 토큰>" \
+     -H "Content-Type: application/octet-stream" --data-binary @a.txt
+
+# 내려받기
+curl "http://localhost:18090/api/files/content?folderPath=/test&fileName=a.txt" \
+     -H "Authorization: Bearer <받은 토큰>" -o a-받음.txt
 ```
 
 | 메서드 | 주소 | 설명 | 토큰 필요 |
 |---|---|---|---|
 | POST | `/api/auth/login` | 로그인, 토큰 발급 | ✗ |
 | GET | `/api/auth/me` | 로그인한 사용자 정보 | ✓ |
-| POST | `/api/uploads` | 업로드 시작 → 기록 생성 (업로드 중) | ✓ |
-| POST | `/api/uploads/{id}/complete` | (S3) 저장소에 직접 올린 뒤 "다 올렸어요" → 서버가 저장소에서 크기·해시 확인 후 완료 (본인만) | ✓ |
-| PUT | `/api/uploads/{id}/content` | (SFTP) 파일 내용 보내기 (`application/octet-stream`) → 서버가 저장, 해시 확인 후 완료 (본인만) | ✓ |
-| POST | `/api/uploads/{id}/fail` | 내 PC 쪽 문제로 못 보낼 때 실패로 기록, 이유 포함 (본인만) | ✓ |
-| GET | `/api/uploads?username=&folderPath=&fileName=&from=&to=&beforeId=&size=` | 기록 검색 (최근 것부터, 최대 100건씩) | ✓ |
-| GET | `/api/folders?parentPath=/` | 하위 폴더 목록 (파일 수, 하위 폴더 여부 포함) | ✓ |
-| GET | `/api/files?folderPath=&afterName=&size=` | 파일 목록 (이름순, 최대 500건씩, 올린 사람 포함) | ✓ |
-| POST | `/api/files/sync` | 저장소 전체를 훑어 목록 맞추기 (한 번에 하나만) | ✓ |
+| GET | `/api/folders?parentPath=/` | 하위 폴더 목록 (DB, 파일 수·하위 폴더 여부 포함) | ✓ |
+| GET | `/api/files?folderPath=&afterName=&size=` | 파일 목록 (DB, 이름순, 최대 500건씩, 올린 사람 포함) | ✓ |
+| PUT | `/api/files?folderPath=&fileName=` | 올리기. 본문 = 파일 내용 (`application/octet-stream`) → 저장, 목록 갱신, 기록 | ✓ |
+| GET | `/api/files/content?folderPath=&fileName=` | 내려받기. 응답 본문 = 파일 내용 → 기록 | ✓ |
+| DELETE | `/api/files?folderPath=&fileName=` | 지우기 → 목록에서 빼고 기록 | ✓ |
+| GET | `/api/records?username=&folderPath=&fileName=&from=&to=&beforeId=&size=` | 기록 검색 (최근 것부터, 최대 100건씩) | ✓ |
 
 ---
 
@@ -473,20 +448,20 @@ ftp-updater/
 │     │  ├─ domain/                         User (순수 자바)
 │     │  ├─ application/                    유스케이스, 포트
 │     │  └─ adapter/                        DB 저장, BCrypt
-│     ├─ upload/                         📝 업로드 모듈 (기록, 저장, 파일 목록)
-│     │  ├─ domain/                         UploadRecord (기록 규칙), StoredFile (저장소의 파일 한 개)
-│     │  ├─ application/                    UploadRecordService, FileCatalogService (목록·동기화), 포트
-│     │  ├─ adapter/in/web/                 UploadController, FileController (HTTP)
+│     ├─ upload/                         📝 업로드 모듈 (올리기·내려받기·삭제, 기록, 파일 목록)
+│     │  ├─ domain/                         FileRecord (기록 한 줄), StoredFile (목록의 파일 한 개)
+│     │  ├─ application/                    UploadFileService, DownloadFileService, DeleteFileService,
+│     │  │                                  FileListService, FileRecordService, 포트
+│     │  ├─ adapter/in/web/                 FileController, FileRecordController (HTTP)
 │     │  ├─ adapter/out/persistence/        DB 저장, 검색 쿼리
-│     │  ├─ adapter/out/s3/                 S3FileStorage (임시 업로드 주소, 파일 확인, 훑기) — 운영
-│     │  └─ adapter/out/sftp/               SftpFileStorage (SFTP 저장·훑기, 서버 지문 확인) — NAS
+│     │  └─ adapter/out/sftp/               SftpFileStorage (SFTP 저장·읽기·삭제, 서버 지문 확인)
 │     └─ common/                         🧰 공통 (오류 응답, 요청 로그)
 │
 ├─ client/FtpUpdater.Client/FtpUpdater.Client/   C# 데스크톱 프로그램
 │  ├─ Program.cs                         시작점: 로그인 창 → 메인 화면
 │  ├─ LoginForm.cs / .Designer.cs        로그인 창 (동작 / 모양)
-│  ├─ Form1.cs / .Designer.cs            메인 화면 (동작 / 모양): 폴더·파일 목록, 동기화, 업로드
-│  ├─ UploadHistoryForm.cs / .Designer.cs  업로드 기록 검색 창
+│  ├─ Form1.cs / .Designer.cs            메인 화면 (동작 / 모양): 폴더·파일 목록, 올리기·내려받기·삭제
+│  ├─ UploadHistoryForm.cs / .Designer.cs  기록 검색 창
 │  ├─ Services/ApiClient.cs              서버 호출은 전부 여기
 │  └─ Models/                            FolderItem, FileItem
 │
@@ -510,12 +485,12 @@ ftp-updater/
 - [x] 로그인 (Spring Security + JWT, BCrypt)
 - [x] API 모듈 구조 (Spring Modulith + 헥사고날) 및 구조 규칙 자동 테스트
 - [x] 비밀값 분리 (Git 제외, 환경변수)
-- [x] **업로드 기록** (누가·언제·무엇을·어디에·어떻게, 덮어씀 판단, 파일 해시) — 이 프로그램의 핵심
+- [x] **기록** (올리기·내려받기·삭제마다 누가·언제·무엇을·어디에·어떻게, 덮어씀 판단) — 이 프로그램의 핵심
 - [x] 기록 조회 화면 (사람별·폴더별·파일 이름·기간 검색, 자세히 보기)
-- [x] **실제 파일 전송** — 운영: S3 방식 저장소에 직접(Presigned URL, 해시 서명) / NAS: API 서버 → SFTP
-- [x] **폴더/파일 목록** (서버 DB, 키셋 페이징, 올린 사람 표시, 저장소 동기화로 기록 없는 변경 찾기)
+- [x] **실제 파일 전송** — 올리기·내려받기·삭제 모두 API 서버 → SFTP
+- [x] **폴더/파일 목록** (서버 DB, 키셋 페이징, 올린 사람 표시)
+- [ ] 처음 운영할 때 저장소에 이미 있던 파일을 목록(DB)에 넣는 초기 가져오기
 - [ ] 파일 하나의 변경 이력 보기 (같은 파일의 이전 버전들)
 - [ ] 사용자 관리 (계정 추가·비활성화, 폴더별 권한)
 - [ ] 운영 DB 연결
-- [ ] 큰 파일 조각 업로드 (S3 멀티파트: 끊기면 실패한 조각만 다시)
-- [ ] 운영 오브젝트 스토리지 정하고 연결 (지금은 S3 방식 시험 저장소로 확인)
+- [ ] 운영 저장소 정하고 연결

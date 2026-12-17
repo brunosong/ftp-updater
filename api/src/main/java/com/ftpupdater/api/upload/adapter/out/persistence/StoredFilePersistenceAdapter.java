@@ -13,10 +13,12 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
- * [출력 어댑터] 폴더·파일 목록 포트(LoadStoredFilePort, SaveStoredFilePort)를 JPA로 구현합니다.
+ * [출력 어댑터] 파일 목록 포트(LoadStoredFilePort, SaveStoredFilePort)를 JPA로 구현합니다.
+ * 도메인 StoredFile ↔ DB용 StoredFileJpaEntity 를 서로 바꿔주는 일도 여기서 합니다.
  */
 @Component
 class StoredFilePersistenceAdapter implements LoadStoredFilePort, SaveStoredFilePort {
@@ -56,22 +58,17 @@ class StoredFilePersistenceAdapter implements LoadStoredFilePort, SaveStoredFile
 
     @Override
     public List<StoredFile> findFiles(String folderPath, String afterName, int size) {
-        return toDomainList(fileRepository.findPage(folderPath, afterName, Limit.of(size)));
+        List<StoredFile> files = new ArrayList<>();
+        for (StoredFileJpaEntity entity : fileRepository.findPage(folderPath, afterName, Limit.of(size))) {
+            files.add(toDomain(entity));
+        }
+        return files;
     }
 
     @Override
-    public List<StoredFile> findAllFiles(String folderPath) {
-        return toDomainList(fileRepository.findByFolderPath(folderPath));
-    }
-
-    @Override
-    public boolean existsFile(String folderPath, String fileName) {
-        return fileRepository.existsByFolderPathAndFileName(folderPath, fileName);
-    }
-
-    @Override
-    public List<String> findAllFolderPaths() {
-        return folderRepository.findAllPaths();
+    public Optional<StoredFile> findFile(String folderPath, String fileName) {
+        return fileRepository.findByFolderPathAndFileName(folderPath, fileName)
+                .map(StoredFilePersistenceAdapter::toDomain);
     }
 
     // ═════════════════════════ 쓰기 ═════════════════════════
@@ -84,7 +81,7 @@ class StoredFilePersistenceAdapter implements LoadStoredFilePort, SaveStoredFile
         StoredFileJpaEntity entity = fileRepository
                 .findByFolderPathAndFileName(file.folderPath(), file.fileName())
                 .orElse(new StoredFileJpaEntity(file.folderPath(), file.fileName()));
-        entity.update(file.fileSize(), file.modifiedAt(), file.lastUploadId(), file.uploadedBy());
+        entity.update(file.fileSize(), file.modifiedAt(), file.uploadedBy());
         fileRepository.save(entity);
     }
 
@@ -94,10 +91,8 @@ class StoredFilePersistenceAdapter implements LoadStoredFilePort, SaveStoredFile
         fileRepository.deleteFile(folderPath, fileName);
     }
 
-    /** 폴더가 없으면 만들고, 상위 폴더로 올라가며 없는 것을 모두 만듭니다. ("/" 는 만들지 않음) */
-    @Override
-    @Transactional
-    public void saveFolder(String folderPath) {
+    /** 폴더가 목록에 없으면 넣고, 상위 폴더로 올라가며 없는 것을 모두 넣습니다. ("/" 는 넣지 않음) */
+    private void saveFolder(String folderPath) {
         String path = folderPath;
         while (!FolderPaths.ROOT.equals(path) && !folderRepository.existsByPath(path)) {
             folderRepository.save(new StoredFolderJpaEntity(path, FolderPaths.parentOf(path)));
@@ -105,22 +100,8 @@ class StoredFilePersistenceAdapter implements LoadStoredFilePort, SaveStoredFile
         }
     }
 
-    @Override
-    @Transactional
-    public int deleteFolder(String folderPath) {
-        int removedFiles = fileRepository.deleteAllInFolder(folderPath);
-        folderRepository.deleteByPath(folderPath);
-        return removedFiles;
-    }
-
-    // ═════════════════════════ 변환 ═════════════════════════
-
-    private static List<StoredFile> toDomainList(List<StoredFileJpaEntity> entities) {
-        List<StoredFile> files = new ArrayList<>();
-        for (StoredFileJpaEntity e : entities) {
-            files.add(new StoredFile(e.getFolderPath(), e.getFileName(), e.getFileSize(),
-                    e.getModifiedAt(), e.getLastUploadId(), e.getUploadedBy()));
-        }
-        return files;
+    private static StoredFile toDomain(StoredFileJpaEntity entity) {
+        return new StoredFile(entity.getFolderPath(), entity.getFileName(), entity.getFileSize(),
+                entity.getModifiedAt(), entity.getUploadedBy());
     }
 }

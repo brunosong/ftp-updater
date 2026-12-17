@@ -88,7 +88,7 @@ namespace FtpUpdater.Client
             lblUsername.Name = "lblUsername";
             lblUsername.Size = new Size(87, 15);
             lblUsername.TabIndex = 0;
-            lblUsername.Text = "올린 사람 (아이디)";
+            lblUsername.Text = "한 사람 (아이디)";
             //
             // txtUsername
             //
@@ -252,7 +252,7 @@ namespace FtpUpdater.Client
             //
             // colUser
             //
-            colUser.HeaderText = "올린 사람";
+            colUser.HeaderText = "한 사람";
             colUser.Name = "colUser";
             colUser.ReadOnly = true;
             colUser.Width = 130;
@@ -290,7 +290,7 @@ namespace FtpUpdater.Client
             //
             // colStatus
             //
-            colStatus.HeaderText = "결과";
+            colStatus.HeaderText = "프로그램 버전";
             colStatus.Name = "colStatus";
             colStatus.ReadOnly = true;
             colStatus.Width = 80;
@@ -322,7 +322,7 @@ namespace FtpUpdater.Client
             lblCount.Padding = new Padding(12, 0, 0, 0);
             lblCount.Size = new Size(1100, 40);
             lblCount.TabIndex = 0;
-            lblCount.Text = "줄을 두 번 누르면 자세한 내용(파일 해시, 프로그램 버전, 실패 이유)을 볼 수 있습니다.";
+            lblCount.Text = "줄을 두 번 누르면 자세한 내용을 볼 수 있습니다.";
             lblCount.TextAlign = ContentAlignment.MiddleLeft;
             //
             // btnMore
@@ -359,7 +359,7 @@ namespace FtpUpdater.Client
             Name = "UploadHistoryForm";
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
-            Text = "업로드 기록 - FTP Updater";
+            Text = "기록 (올리기·내려받기·삭제) - FTP Updater";
             Load += UploadHistoryForm_Load;
             pnlFilter.ResumeLayout(false);
             pnlFilter.PerformLayout();

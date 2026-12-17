@@ -3,9 +3,9 @@
 namespace FtpUpdater.Client
 {
     /// <summary>
-    /// 업로드 기록 창: 누가 · 언제 · 무엇을 · 어디에 · 어떻게 올렸는지 검색해서 봅니다.
+    /// 기록 창: 누가 · 언제 · 무엇을 · 어디에 · 어떻게 올렸는지(내려받았는지, 지웠는지) 검색해서 봅니다.
     ///
-    ///   위    : 검색 조건 (올린 사람, 폴더, 파일 이름, 기간)
+    ///   위    : 검색 조건 (한 사람, 폴더, 파일 이름, 기간)
     ///   가운데: 기록 목록 (최근 것부터). 줄을 두 번 누르면 자세한 내용
     ///   아래  : 몇 건인지, [더 보기] 버튼
     ///
@@ -19,7 +19,7 @@ namespace FtpUpdater.Client
         private readonly ApiClient _api;
 
         // 지금 보고 있는 검색 조건. [더 보기]는 입력 칸이 아니라 이 조건으로 이어서 불러옵니다.
-        private UploadSearchOptions _currentSearch = new UploadSearchOptions();
+        private RecordSearchOptions _currentSearch = new RecordSearchOptions();
 
         // 마지막으로 불러온 기록 번호 (다음 페이지는 이보다 작은 번호부터)
         private long? _lastRecordId;
@@ -69,9 +69,9 @@ namespace FtpUpdater.Client
         }
 
         /// <summary>입력 칸에서 검색 조건을 읽습니다. 비워 둔 칸은 조건에서 빠집니다.</summary>
-        private UploadSearchOptions ReadSearchOptions()
+        private RecordSearchOptions ReadSearchOptions()
         {
-            var options = new UploadSearchOptions();
+            var options = new RecordSearchOptions();
             options.Username = txtUsername.Text;
             options.FolderPath = txtFolder.Text;
             options.FileName = txtFileName.Text;
@@ -97,10 +97,10 @@ namespace FtpUpdater.Client
             btnMore.Enabled = false;
             lblCount.Text = "불러오는 중...";
 
-            List<UploadRecord> records;
+            List<FileRecord> records;
             try
             {
-                records = await _api.SearchUploadsAsync(_currentSearch);
+                records = await _api.SearchRecordsAsync(_currentSearch);
             }
             catch (ApiException ex)
             {
@@ -109,7 +109,7 @@ namespace FtpUpdater.Client
                 return;
             }
 
-            foreach (UploadRecord record in records)
+            foreach (FileRecord record in records)
             {
                 AddRecordRow(record);
             }
@@ -124,18 +124,18 @@ namespace FtpUpdater.Client
             ShowCountText(hasMore);
         }
 
-        private void AddRecordRow(UploadRecord record)
+        private void AddRecordRow(FileRecord record)
         {
             string who = record.DisplayName + " (" + record.Username + ")";
 
             int rowIndex = gridRecords.Rows.Add(
-                DisplayText.DateTime(record.StartedAt),
+                DisplayText.DateTime(record.RecordedAt),
                 who,
-                DisplayText.UploadAction(record.Action),
+                DisplayText.FileAction(record.Action),
                 record.FileName,
                 DisplayText.FileSize(record.FileSize),
                 record.FolderPath,
-                DisplayText.UploadStatus(record.Status),
+                record.ClientVersion ?? "-",
                 record.ClientIp ?? "-");
 
             gridRecords.Rows[rowIndex].Tag = record; // 두 번 눌렀을 때 자세히 보여주려고 붙여둠
@@ -145,7 +145,7 @@ namespace FtpUpdater.Client
         {
             if (gridRecords.RowCount == 0)
             {
-                lblCount.Text = "조건에 맞는 업로드 기록이 없습니다.";
+                lblCount.Text = "조건에 맞는 기록이 없습니다.";
                 return;
             }
 
@@ -164,33 +164,19 @@ namespace FtpUpdater.Client
                 return; // 제목 줄을 누른 경우
             }
 
-            UploadRecord record = (UploadRecord)gridRecords.Rows[e.RowIndex].Tag!;
-            MessageBox.Show(this, MakeDetailText(record), "업로드 기록 #" + record.Id,
+            FileRecord record = (FileRecord)gridRecords.Rows[e.RowIndex].Tag!;
+            MessageBox.Show(this, MakeDetailText(record), "기록 #" + record.Id,
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
-        private static string MakeDetailText(UploadRecord record)
+        private static string MakeDetailText(FileRecord record)
         {
-            string finishedAt = "-";
-            if (record.FinishedAt != null)
-            {
-                finishedAt = DisplayText.DateTime(record.FinishedAt.Value);
-            }
-
-            string text =
+            return
                 "[누가]  " + record.DisplayName + " (" + record.Username + ")\n" +
-                "[언제]  시작 " + DisplayText.DateTime(record.StartedAt) + " / 끝 " + finishedAt + "\n" +
+                "[언제]  " + DisplayText.DateTime(record.RecordedAt) + "\n" +
                 "[무엇을]  " + record.FileName + "  (" + DisplayText.FileSize(record.FileSize) + ", " + record.FileSize.ToString("N0") + " 바이트)\n" +
-                "    파일 해시(SHA-256): " + record.FileHash + "\n" +
                 "[어디에]  " + record.FolderPath + "\n" +
-                "[어떻게]  " + DisplayText.UploadAction(record.Action) + ", 접속 IP " + record.ClientIp + ", 프로그램 버전 " + record.ClientVersion + "\n" +
-                "[결과]  " + DisplayText.UploadStatus(record.Status);
-
-            if (!string.IsNullOrEmpty(record.FailReason))
-            {
-                text += "\n    실패 이유: " + record.FailReason;
-            }
-            return text;
+                "[어떻게]  " + DisplayText.FileAction(record.Action) + ", 접속 IP " + record.ClientIp + ", 프로그램 버전 " + record.ClientVersion;
         }
     }
 }

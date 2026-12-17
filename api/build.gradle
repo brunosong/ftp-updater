@@ -34,20 +34,15 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	runtimeOnly 'com.h2database:h2'
 
-	// SFTP: 업로드한 파일을 SFTP 서버(오브젝트 스토리지 입구)로 보냅니다.
+	// SFTP: 받은 파일을 SFTP 서버(NAS 등)에 저장하고, 읽고, 지웁니다.
 	// 테스트에서는 같은 라이브러리로 가짜 SFTP 서버를 띄워 진짜 전송까지 확인합니다.
 	implementation 'org.apache.sshd:sshd-sftp:2.20.1'
 
-	// S3 방식 오브젝트 스토리지 (AWS S3, 네이버 클라우드, MinIO 등): Presigned URL 만들기, 파일 확인, 목록 훑기
-	implementation platform('software.amazon.awssdk:bom:2.61.0')
-	implementation 'software.amazon.awssdk:s3'
 	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
-	// 테스트 때 Docker 로 S3 방식 저장소(RustFS)를 자동으로 띄워서 진짜 S3 방식 업로드까지 확인합니다.
-	testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 

@@ -1,6 +1,6 @@
 package com.ftpupdater.api.upload.application.port.in;
 
-/** 내려받거나 지우려는 파일이 저장소에 없을 때 (이미 지워졌거나, 이름이 틀림) */
+/** 내려받거나 지우려는 파일이 목록에 없을 때 (이미 지워졌거나, 이름이 틀림) */
 public class StoredFileNotFoundException extends RuntimeException {
 
     public StoredFileNotFoundException(String folderPath, String fileName) {

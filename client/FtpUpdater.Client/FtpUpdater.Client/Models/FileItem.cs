@@ -14,13 +14,10 @@ namespace FtpUpdater.Client.Models
         /// <summary>파일 크기 (바이트)</summary>
         public long FileSize { get; set; }
 
-        /// <summary>저장소에 적힌 마지막 수정 시각</summary>
+        /// <summary>마지막으로 올린 시각 (서버 시각)</summary>
         public DateTimeOffset ModifiedAt { get; set; }
 
-        /// <summary>마지막으로 올린 업로드 기록 번호. 이 프로그램을 거치지 않고 생기거나 바뀌었으면 null</summary>
-        public long? LastUploadId { get; set; }
-
-        /// <summary>마지막으로 올린 사람. 기록이 없으면 null</summary>
+        /// <summary>마지막으로 올린 사람. 모르면 null (이 프로그램을 거치지 않고 생긴 파일)</summary>
         public string? UploadedBy { get; set; }
     }
 }

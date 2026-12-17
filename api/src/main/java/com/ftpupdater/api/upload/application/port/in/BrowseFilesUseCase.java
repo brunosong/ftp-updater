@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * [입력 포트] 폴더·파일 목록 보기.
- * 저장소(SFTP)에 직접 가지 않고, 서버 DB에 있는 파일 목록에서 읽습니다. (빠르고 저장소에 부담이 없음)
+ * 저장소(SFTP)에 직접 가지 않고, 서버 DB에 적어 둔 목록에서 읽습니다. (빠르고 저장소에 부담이 없음)
  */
 public interface BrowseFilesUseCase {
 

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Security.Cryptography;
 using FtpUpdater.Client.Models;
 using FtpUpdater.Client.Services;
 
@@ -1423,9 +1422,8 @@ namespace FtpUpdater.Client
 
         /// <summary>
         /// 파일 하나를 내려받습니다.
-        ///   1) 서버에 "내려받기 준비"를 요청 → 파일이 있는지 확인하고, 크기와 받을 곳을 알려줌
-        ///   2) 받을 곳에서 받기 (S3: 저장소에서 직접 / SFTP: 서버에서)
-        ///      임시 파일로 받고, 크기가 맞으면 진짜 이름으로 바꿉니다. (ApiClient.DownloadFileAsync)
+        /// 서버(API)에서 받아 임시 파일에 쓰고, 다 받으면 진짜 이름으로 바꿉니다. (ApiClient.DownloadFileAsync)
+        /// 서버가 "누가 내려받았는지" 기록합니다.
         /// </summary>
         private async Task<TransferResult> DownloadOneFileAsync(DataGridViewRow row)
         {
@@ -1433,12 +1431,10 @@ namespace FtpUpdater.Client
             string folderPath = Convert.ToString(row.Cells[colQueueRemote.Index].Value) ?? "/";
             string fileName = Path.GetFileName(localPath);
 
-            SetQueueStatus(row, "확인 중");
+            SetQueueStatus(row, "받는 중");
             try
             {
-                DownloadInfo info = await _api.PrepareDownloadAsync(folderPath, fileName);
-                SetQueueStatus(row, "받는 중");
-                await _api.DownloadFileAsync(info, localPath);
+                await _api.DownloadFileAsync(folderPath, fileName, localPath);
             }
             catch (ApiException ex)
             {
@@ -1463,96 +1459,34 @@ namespace FtpUpdater.Client
 
         /// <summary>
         /// 파일 하나를 올립니다.
-        ///   1) 파일 크기와 해시(SHA-256, 파일 내용의 지문)를 구합니다.
-        ///   2) 서버에 "올리기 시작"을 알립니다. → 서버가 기록을 만듦 (상태: 업로드 중)
-        ///   3) 파일 내용을 보냅니다. 보낼 곳은 서버가 알려줍니다.
-        ///      - 운영(S3): 저장소에 직접 올리고 → 서버가 저장소에서 확인한 뒤 기록을 "완료"로 바꿈
-        ///      - NAS(SFTP): 서버로 보내면 → 서버가 저장하고 해시가 맞으면 기록을 "완료"로 바꿈
-        /// "완료"는 서버가 파일을 실제로 저장하고 확인한 뒤에만 됩니다.
+        /// 서버(API)로 파일을 보내면, 서버가 저장소(SFTP)에 저장하고 목록과 기록을 남깁니다. (ApiClient.UploadFileAsync)
+        /// 서버가 저장을 끝낸 뒤에 응답하므로, 성공 응답을 받았으면 저장이 끝난 것입니다.
         /// </summary>
         private async Task<TransferResult> UploadOneFileAsync(DataGridViewRow row)
         {
             string localPath = Convert.ToString(row.Cells[colQueueLocal.Index].Value) ?? "";
             string folderPath = Convert.ToString(row.Cells[colQueueRemote.Index].Value) ?? "/";
 
-            // 1) 파일 크기와 해시
-            SetQueueStatus(row, "확인 중");
-            long fileSize;
-            string fileHash;
-            try
-            {
-                fileSize = new FileInfo(localPath).Length;
-                fileHash = await ComputeFileHashAsync(localPath);
-            }
-            catch (Exception ex)
-            {
-                return TransferResult.Failed("파일을 읽을 수 없습니다: " + ex.Message);
-            }
-
-            // 2) 서버에 시작 알림 → 기록 생성
-            UploadRecord record;
-            try
-            {
-                record = await _api.StartUploadAsync(Path.GetFileName(localPath), fileSize, fileHash, folderPath);
-            }
-            catch (ApiException ex)
-            {
-                return TransferResult.Failed(ex.Message);
-            }
             SetQueueStatus(row, "전송 중");
-
-            // 3) 파일 내용 보내기 (S3: 저장소에 직접 / SFTP: 서버로) → 서버가 확인하고 기록을 끝냄
+            FileRecord record;
             try
             {
-                await _api.SendFileContentAsync(record, localPath);
-            }
-            catch (StorageUploadException ex)
-            {
-                // 저장소가 거부함 (내용이 다름, 주소 만료 등): 서버는 아직 모르므로 실패를 알립니다.
-                return await ReportLocalFailureAsync(record.Id, ex.Message);
+                record = await _api.UploadFileAsync(localPath, folderPath);
             }
             catch (ApiException ex)
             {
-                // 서버 쪽 실패(해시가 다름, SFTP 오류 등): 서버가 이미 기록을 "실패"로 남겼습니다.
                 return TransferResult.Failed(ex.Message);
             }
             catch (IOException ex)
             {
-                return await ReportLocalFailureAsync(record.Id, "내 PC에서 파일을 열 수 없음: " + ex.Message);
+                return TransferResult.Failed("내 PC에서 파일을 열 수 없음: " + ex.Message);
             }
             catch (UnauthorizedAccessException ex)
             {
-                return await ReportLocalFailureAsync(record.Id, "내 PC에서 파일을 열 권한이 없음: " + ex.Message);
+                return TransferResult.Failed("내 PC에서 파일을 열 권한이 없음: " + ex.Message);
             }
 
-            return TransferResult.Succeeded(DisplayText.UploadAction(record.Action));
-        }
-
-        /// <summary>
-        /// 내 PC 쪽 문제로 파일을 못 보냈을 때: 서버에 알려서 기록을 "실패"로 남깁니다.
-        /// (서버에 알리는 것까지 실패하면, 서버 기록은 "업로드 중"으로 남습니다)
-        /// </summary>
-        private async Task<TransferResult> ReportLocalFailureAsync(long uploadId, string reason)
-        {
-            try
-            {
-                await _api.FailUploadAsync(uploadId, reason);
-            }
-            catch (ApiException)
-            {
-                // 서버에도 알리지 못함. 화면에는 실패로 보여줍니다.
-            }
-            return TransferResult.Failed(reason);
-        }
-
-        /// <summary>파일 내용으로 SHA-256 해시(64자리 글자)를 구합니다. 내용이 1바이트만 달라도 값이 달라집니다.</summary>
-        private static async Task<string> ComputeFileHashAsync(string path)
-        {
-            using (FileStream stream = File.OpenRead(path))
-            {
-                byte[] hash = await SHA256.HashDataAsync(stream);
-                return Convert.ToHexString(hash).ToLowerInvariant();
-            }
+            return TransferResult.Succeeded(DisplayText.FileAction(record.Action));
         }
 
         // ═════════════════════════ 끝난 전송 ═════════════════════════
@@ -1698,48 +1632,15 @@ namespace FtpUpdater.Client
         }
 
         /// <summary>
-        /// 동기화: 서버가 저장소(SFTP 등) 전체를 훑어서 파일 목록을 맞춥니다.
-        /// 처음 쓸 때(기존 파일 가져오기)와, 파일질라 등으로 바뀐 파일을 찾을 때 씁니다.
+        /// 동기화: 이 버전에서는 뺐습니다. (목록은 이 프로그램으로 올리고 지울 때만 바뀝니다)
+        /// 화면의 [동기화] 버튼과 메뉴는 Visual Studio 디자이너에서 지우면 됩니다.
         /// </summary>
-        private async void Sync_Click(object? sender, EventArgs e)
+        private void Sync_Click(object? sender, EventArgs e)
         {
-            DialogResult answer = MessageBox.Show(this,
-                "저장소 전체를 훑어서 파일 목록을 맞춥니다.\n파일이 많으면 오래 걸릴 수 있습니다. 진행할까요?",
-                "저장소와 목록 맞추기", MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
-            if (answer != DialogResult.OK)
-            {
-                return;
-            }
-
-            tbSync.Enabled = false;
-            menuServerSync.Enabled = false;
-            AddLog("저장소와 목록을 맞추는 중... (끝날 때까지 기다려 주세요)");
-            try
-            {
-                SyncResult result = await _api.SyncStorageAsync();
-                AddLog("동기화 완료: 새 파일 " + result.AddedCount + "개, 바뀐 파일 " + result.ChangedCount
-                    + "개, 사라진 파일 " + result.RemovedCount + "개");
-                MessageBox.Show(this, MakeSyncResultText(result), "동기화 완료",
-                    MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
-            catch (ApiException ex)
-            {
-                AddLog("동기화 실패: " + ex.Message);
-                MessageBox.Show(this, ex.Message, "동기화 실패", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
-            tbSync.Enabled = true;
-            menuServerSync.Enabled = true;
-
-            await LoadRemoteTreeAsync();
-        }
-
-        private static string MakeSyncResultText(SyncResult result)
-        {
-            return "폴더 " + result.FolderCount.ToString("N0") + "개, 파일 " + result.FileCount.ToString("N0") + "개를 확인했습니다.\n\n"
-                + "새로 찾은 파일: " + result.AddedCount.ToString("N0") + "개\n"
-                + "기록 없이 바뀐 파일: " + result.ChangedCount.ToString("N0") + "개\n"
-                + "저장소에서 사라진 파일: " + result.RemovedCount.ToString("N0") + "개\n\n"
-                + "걸린 시간: " + (result.ElapsedMillis / 1000.0).ToString("N1") + "초";
+            MessageBox.Show(this,
+                "동기화 기능은 이 버전에서 뺐습니다.\n"
+                + "서버의 파일 목록은 이 프로그램으로 올리거나 지울 때 서버가 바로 고칩니다.",
+                "동기화", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         /// <summary>업로드 기록 창을 엽니다.</summary>
@@ -1893,7 +1794,7 @@ namespace FtpUpdater.Client
                 + "  · [끝난 전송]: 성공/실패와 실패 이유. 오른쪽 클릭 → [실패한 전송 다시 시도]\n"
                 + "  · [작업 메시지]: 프로그램이 한 일\n\n"
                 + "■ 기록\n"
-                + "  · 서버가 누가·언제·무엇을·어디에 올렸는지(지웠는지) 기록합니다. [업로드 기록] (Ctrl+H)\n\n"
+                + "  · 서버가 누가·언제·무엇을·어디에 올렸는지(내려받았는지, 지웠는지) 기록합니다. [업로드 기록] (Ctrl+H)\n\n"
                 + "■ 단축키\n"
                 + "  · F5 새로고침, Ctrl+U 파일 올리기, Backspace 상위 폴더, Del 서버 파일 지우기";
             MessageBox.Show(this, usage, "사용법", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -1903,7 +1804,7 @@ namespace FtpUpdater.Client
         {
             MessageBox.Show(this,
                 "FTP Updater  버전 " + Application.ProductVersion + "\n\n"
-                + "누가·언제·무엇을·어디에·어떻게 파일을 올렸는지 기록하고 관리하는 업로드 프로그램입니다.\n\n"
+                + "누가·언제·무엇을·어디에·어떻게 파일을 올리고 내려받고 지웠는지 기록하고 관리하는 프로그램입니다.\n\n"
                 + "서버: " + _api.BaseUrl,
                 "프로그램 정보", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }

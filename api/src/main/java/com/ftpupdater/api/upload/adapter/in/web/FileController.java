@@ -1,15 +1,13 @@
 package com.ftpupdater.api.upload.adapter.in.web;
 
 import com.ftpupdater.api.upload.application.port.in.BrowseFilesUseCase;
-import com.ftpupdater.api.upload.application.port.in.DeleteFileCommand;
 import com.ftpupdater.api.upload.application.port.in.DeleteFileUseCase;
 import com.ftpupdater.api.upload.application.port.in.DownloadFileUseCase;
 import com.ftpupdater.api.upload.application.port.in.FolderSummary;
-import com.ftpupdater.api.upload.application.port.in.PreparedDownload;
-import com.ftpupdater.api.upload.application.port.in.SyncResult;
-import com.ftpupdater.api.upload.application.port.in.SyncStorageUseCase;
+import com.ftpupdater.api.upload.application.port.in.Requester;
+import com.ftpupdater.api.upload.application.port.in.UploadFileUseCase;
+import com.ftpupdater.api.upload.domain.FileRecord;
 import com.ftpupdater.api.upload.domain.StoredFile;
-import com.ftpupdater.api.upload.domain.UploadRecord;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.constraints.Pattern;
@@ -18,48 +16,44 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * [입력 어댑터] 폴더·파일 목록, 내려받기, 삭제 HTTP API. 모두 로그인(토큰)이 필요합니다.
+ * [입력 어댑터] 폴더·파일 목록, 올리기, 내려받기, 삭제 HTTP API. 모두 로그인(토큰)이 필요합니다.
  *
- *   GET    /api/folders?parentPath=/images             하위 폴더 목록 (맨 위는 parentPath=/)
+ *   GET    /api/folders?parentPath=/images                     하위 폴더 목록 (맨 위는 parentPath=/)
  *   GET    /api/files?folderPath=/images&afterName=&size=200   파일 목록 (이름순, 나눠서)
- *   POST   /api/files/sync                             저장소와 목록 맞추기
  *
- *   GET    /api/files/download?folderPath=&fileName=   ① 내려받기 준비: 파일 크기와 받을 주소
- *     - S3  : 받을 주소 = 저장소의 임시 내려받기 주소 (직접 받음)
- *     - SFTP: 받을 주소 = GET /api/files/content?...  (이 서버가 저장소에서 읽어서 보냄)
- *   GET    /api/files/content?folderPath=&fileName=    ② (SFTP) 파일 내용
+ *   PUT    /api/files?folderPath=&fileName=          올리기. 요청 본문(body)이 파일 그 자체 (application/octet-stream)
+ *   GET    /api/files/content?folderPath=&fileName=  내려받기. 응답 본문(body)이 파일 그 자체
+ *   DELETE /api/files?folderPath=&fileName=          지우기
  *
- *   DELETE /api/files?folderPath=&fileName=            파일 지우기 → 삭제 기록을 돌려줌
+ * 목록은 서버 DB에서 읽습니다. 올리기·내려받기·삭제는 모두 이 서버를 거쳐 저장소(SFTP)와 주고받고,
+ * 끝나면 서버가 기록을 남깁니다. (올리기와 삭제는 남긴 기록을 응답으로 돌려줌)
  *
- * 목록은 서버 DB에서 읽습니다. 저장소에 직접 가지 않아서 빠르고 저장소에 부담이 없습니다.
- * 내려받기와 삭제는 실제 저장소에서 파일이 있는지 확인합니다.
- *
- * 폴더 경로와 파일 이름은 업로드와 같은 규칙(FilePathRules)으로 검사합니다. ("/../" 같은 경로 거부)
+ * "누가"는 토큰(jwt)에서, "어디서"는 접속 IP에서 꺼냅니다. 클라이언트가 보낸 값을 믿지 않습니다.
+ * 폴더 경로와 파일 이름은 FilePathRules 로 검사합니다. ("/../" 같은 경로 거부)
  */
 @RestController
 class FileController {
 
     private final BrowseFilesUseCase browseFilesUseCase;
-    private final SyncStorageUseCase syncStorageUseCase;
+    private final UploadFileUseCase uploadFileUseCase;
     private final DownloadFileUseCase downloadFileUseCase;
     private final DeleteFileUseCase deleteFileUseCase;
 
-    FileController(BrowseFilesUseCase browseFilesUseCase, SyncStorageUseCase syncStorageUseCase,
+    FileController(BrowseFilesUseCase browseFilesUseCase, UploadFileUseCase uploadFileUseCase,
                    DownloadFileUseCase downloadFileUseCase, DeleteFileUseCase deleteFileUseCase) {
         this.browseFilesUseCase = browseFilesUseCase;
-        this.syncStorageUseCase = syncStorageUseCase;
+        this.uploadFileUseCase = uploadFileUseCase;
         this.downloadFileUseCase = downloadFileUseCase;
         this.deleteFileUseCase = deleteFileUseCase;
     }
@@ -82,65 +76,57 @@ class FileController {
         return responses;
     }
 
-    /** 저장소 전체를 훑으므로 오래 걸릴 수 있습니다. 끝나면 결과(개수)를 돌려줍니다. */
-    @PostMapping("/api/files/sync")
-    SyncResult sync(@AuthenticationPrincipal Jwt jwt) {
-        return syncStorageUseCase.syncWithStorage(jwt.getSubject());
-    }
-
-    // ═════════════════════════ 내려받기 ═════════════════════════
-
-    /** ① 내려받기 준비: 파일이 있는지 확인하고, 크기와 받을 주소를 알려줍니다. */
-    @GetMapping("/api/files/download")
-    DownloadResponse prepareDownload(
-            @AuthenticationPrincipal Jwt jwt,
-            @RequestParam @Pattern(regexp = FilePathRules.FOLDER_PATH, message = FilePathRules.FOLDER_PATH_MESSAGE)
-            String folderPath,
-            @RequestParam @Pattern(regexp = FilePathRules.FILE_NAME, message = FilePathRules.FILE_NAME_MESSAGE)
-            String fileName) {
-        PreparedDownload prepared = downloadFileUseCase.prepareDownload(jwt.getSubject(), folderPath, fileName);
-
-        if (prepared.target().direct()) {
-            return new DownloadResponse(folderPath, fileName, prepared.fileSize(), true, prepared.target().url());
-        }
-        String serverUrl = "/api/files/content?folderPath=" + encode(folderPath) + "&fileName=" + encode(fileName);
-        return new DownloadResponse(folderPath, fileName, prepared.fileSize(), false, serverUrl);
-    }
+    // ═════════════════════════ 올리기 ═════════════════════════
 
     /**
-     * ② (SFTP) 파일 내용을 보냅니다. 응답 본문(body)이 파일 그 자체입니다.
-     * 저장소에서 읽는 대로 흘려보내서 큰 파일도 메모리에 다 올리지 않습니다.
-     *
-     * 보내기 전에 파일이 있는지 확인합니다. (없으면 404 JSON 오류. 파일을 보내기 시작한 뒤에는 오류 JSON 을 보낼 수 없어서)
+     * 파일을 받아 저장소에 저장합니다. 파일을 메모리에 다 올리지 않고, 받는 대로 저장소로 흘려보냅니다.
+     * 같은 이름 파일이 있으면 덮어씁니다. 성공하면 남긴 기록(action: NEW 또는 OVERWRITE)을 돌려줍니다.
      */
-    @GetMapping("/api/files/content")
-    void downloadContent(
+    @PutMapping(value = "/api/files", consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
+    FileRecordResponse upload(
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam @Pattern(regexp = FilePathRules.FOLDER_PATH, message = FilePathRules.FOLDER_PATH_MESSAGE)
             String folderPath,
             @RequestParam @Pattern(regexp = FilePathRules.FILE_NAME, message = FilePathRules.FILE_NAME_MESSAGE)
             String fileName,
-            HttpServletResponse response) throws IOException {
-        long fileSize = downloadFileUseCase.findFileSize(folderPath, fileName);
-
-        response.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);
-        response.setContentLengthLong(fileSize);
-        downloadFileUseCase.writeContent(jwt.getSubject(), folderPath, fileName, response.getOutputStream());
+            @RequestHeader(value = ClientVersionHeader.NAME, required = false) String clientVersion,
+            HttpServletRequest httpRequest,
+            InputStream content) {
+        Requester requester = toRequester(jwt, clientVersion, httpRequest);
+        FileRecord record = uploadFileUseCase.upload(requester, folderPath, fileName, content);
+        return FileRecordResponse.from(record);
     }
 
-    /** 주소 뒤에 붙이는 값(?folderPath=...)에 쓸 수 있게 바꿉니다. 공백은 %20 으로. */
-    private static String encode(String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
+    // ═════════════════════════ 내려받기 ═════════════════════════
+
+    /**
+     * 파일 내용을 보냅니다. 저장소에서 읽는 대로 흘려보내서 큰 파일도 메모리에 다 올리지 않습니다.
+     *
+     * 보내기 전에 목록에 있는 파일인지 먼저 확인합니다.
+     * (없으면 404 JSON 오류. 파일을 보내기 시작한 뒤에는 오류 JSON 을 보낼 수 없어서)
+     */
+    @GetMapping("/api/files/content")
+    void download(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam @Pattern(regexp = FilePathRules.FOLDER_PATH, message = FilePathRules.FOLDER_PATH_MESSAGE)
+            String folderPath,
+            @RequestParam @Pattern(regexp = FilePathRules.FILE_NAME, message = FilePathRules.FILE_NAME_MESSAGE)
+            String fileName,
+            @RequestHeader(value = ClientVersionHeader.NAME, required = false) String clientVersion,
+            HttpServletRequest httpRequest,
+            HttpServletResponse response) throws IOException {
+        downloadFileUseCase.findFile(folderPath, fileName); // 없으면 여기서 404
+
+        response.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);
+        Requester requester = toRequester(jwt, clientVersion, httpRequest);
+        downloadFileUseCase.download(requester, folderPath, fileName, response.getOutputStream());
     }
 
     // ═════════════════════════ 삭제 ═════════════════════════
 
-    /**
-     * 파일 지우기. "누가"는 토큰에서, "어디서"는 접속 IP에서 꺼냅니다.
-     * 성공하면 삭제 기록(action: DELETE, status: COMPLETED)을 돌려줍니다.
-     */
+    /** 파일을 지웁니다. 성공하면 남긴 기록(action: DELETE)을 돌려줍니다. */
     @DeleteMapping("/api/files")
-    UploadRecordResponse delete(
+    FileRecordResponse delete(
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam @Pattern(regexp = FilePathRules.FOLDER_PATH, message = FilePathRules.FOLDER_PATH_MESSAGE)
             String folderPath,
@@ -148,15 +134,19 @@ class FileController {
             String fileName,
             @RequestHeader(value = ClientVersionHeader.NAME, required = false) String clientVersion,
             HttpServletRequest httpRequest) {
-        DeleteFileCommand command = new DeleteFileCommand(
+        Requester requester = toRequester(jwt, clientVersion, httpRequest);
+        FileRecord record = deleteFileUseCase.delete(requester, folderPath, fileName);
+        return FileRecordResponse.from(record);
+    }
+
+    // ═════════════════════════ 도우미 ═════════════════════════
+
+    /** 요청한 사람: "누가"는 토큰에서, "어디서"는 접속 IP에서 꺼냅니다. */
+    private static Requester toRequester(Jwt jwt, String clientVersion, HttpServletRequest httpRequest) {
+        return new Requester(
                 jwt.getSubject(),               // 누가: 토큰의 아이디
                 jwt.getClaimAsString("name"),   // 누가: 토큰의 이름
-                folderPath,
-                fileName,
                 httpRequest.getRemoteAddr(),    // 어디서: 접속 IP
                 ClientVersionHeader.shorten(clientVersion));
-
-        UploadRecord record = deleteFileUseCase.delete(command);
-        return UploadRecordResponse.from(record);
     }
 }

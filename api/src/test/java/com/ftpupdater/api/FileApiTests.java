@@ -1,0 +1,267 @@
+package com.ftpupdater.api;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * 파일 API 전체를 확인합니다: 올리기 → 목록 → 내려받기 → 덮어쓰기 → 삭제 → 기록 검색.
+ * 저장소는 가짜 SFTP 서버(TestSftpServer)를 씁니다. 파일이 실제로 SFTP 에 저장되는지까지 봅니다.
+ */
+@SpringBootTest
+@ActiveProfiles("test")
+class FileApiTests {
+
+    private static final String BASE_PATH = "/cdn";
+
+    private static TestSftpServer sftpServer;
+
+    @Autowired
+    private WebApplicationContext context;
+
+    private MockMvc mvc;
+    private String folder; // 테스트마다 다른 폴더 (예: /t-1a2b3c4d), 테스트끼리 섞이지 않게
+
+    @DynamicPropertySource
+    static void sftpSettings(DynamicPropertyRegistry registry) throws IOException {
+        sftpServer = TestSftpServer.start();
+        registry.add("app.sftp.host", () -> "localhost");
+        registry.add("app.sftp.port", () -> sftpServer.port());
+        registry.add("app.sftp.username", () -> TestSftpServer.USERNAME);
+        registry.add("app.sftp.password", () -> TestSftpServer.PASSWORD);
+        registry.add("app.sftp.host-key-fingerprint", () -> sftpServer.fingerprint());
+        registry.add("app.sftp.base-path", () -> BASE_PATH);
+    }
+
+    @AfterAll
+    static void stopSftpServer() throws IOException {
+        sftpServer.stop();
+    }
+
+    @BeforeEach
+    void setUp() {
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        folder = "/t-" + UUID.randomUUID().toString().substring(0, 8);
+    }
+
+    // ───────── 도우미 ─────────
+
+    private static RequestPostProcessor loggedInAs(String username) {
+        return jwt().jwt(token -> token.subject(username).claim("name", username + "님"));
+    }
+
+    /** 가짜 SFTP 서버 안에서 이 테스트 폴더의 파일 위치 */
+    private Path fileInStorage(String fileName) {
+        return sftpServer.root().resolve(BASE_PATH.substring(1) + folder + "/" + fileName);
+    }
+
+    private static byte[] bytes(String text) {
+        return text.getBytes(StandardCharsets.UTF_8);
+    }
+
+    // ───────── 올리기 ─────────
+
+    @Test
+    void 올리면_SFTP에_저장되고_목록과_기록에_남는다() throws Exception {
+        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+                        .param("folderPath", folder + "/banner").param("fileName", "main 1.txt")
+                        .header("X-Client-Version", "1.2.3")
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("배너 내용")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.action").value("NEW"))
+                .andExpect(jsonPath("$.username").value("kim"))
+                .andExpect(jsonPath("$.displayName").value("kim님"))
+                .andExpect(jsonPath("$.fileSize").value(bytes("배너 내용").length))
+                .andExpect(jsonPath("$.clientVersion").value("1.2.3"))
+                .andExpect(jsonPath("$.recordedAt").isNotEmpty());
+
+        // 실제 SFTP 저장소에 저장됨
+        assertThat(sftpServer.root().resolve(BASE_PATH.substring(1) + folder + "/banner/main 1.txt"))
+                .hasContent("배너 내용");
+
+        // 폴더 목록: 상위 폴더까지 생김
+        mvc.perform(get("/api/folders").with(loggedInAs("hong")).param("parentPath", folder))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].path").value(folder + "/banner"))
+                .andExpect(jsonPath("$[0].fileCount").value(1));
+
+        // 파일 목록: 누가 올렸는지 보임
+        mvc.perform(get("/api/files").with(loggedInAs("hong")).param("folderPath", folder + "/banner"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].fileName").value("main 1.txt"))
+                .andExpect(jsonPath("$[0].uploadedBy").value("kim님"));
+    }
+
+    @Test
+    void 같은_이름으로_다시_올리면_덮어쓰고_OVERWRITE로_기록한다() throws Exception {
+        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+                        .param("folderPath", folder).param("fileName", "a.txt")
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("처음")))
+                .andExpect(jsonPath("$.action").value("NEW"));
+
+        mvc.perform(put("/api/files").with(loggedInAs("lee"))
+                        .param("folderPath", folder).param("fileName", "a.txt")
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("바뀐 내용")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.action").value("OVERWRITE"));
+
+        assertThat(fileInStorage("a.txt")).hasContent("바뀐 내용");
+        mvc.perform(get("/api/files").with(loggedInAs("hong")).param("folderPath", folder))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].uploadedBy").value("lee님"));
+    }
+
+    @Test
+    void 경로를_빠져나가는_폴더나_이름은_거부한다() throws Exception {
+        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+                        .param("folderPath", "/images/../..").param("fileName", "a.txt")
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("x")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+
+        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+                        .param("folderPath", folder).param("fileName", "..")
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("x")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 로그인하지_않으면_올릴_수_없다() throws Exception {
+        mvc.perform(put("/api/files")
+                        .param("folderPath", folder).param("fileName", "a.txt")
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("x")))
+                .andExpect(status().isUnauthorized());
+
+        assertThat(fileInStorage("a.txt")).doesNotExist();
+    }
+
+    // ───────── 내려받기 ─────────
+
+    @Test
+    void 올린_파일을_같은_내용으로_내려받고_기록에_남는다() throws Exception {
+        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+                        .param("folderPath", folder).param("fileName", "report 1.txt")
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("내려받을 내용")))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/files/content").with(loggedInAs("hong"))
+                        .param("folderPath", folder).param("fileName", "report 1.txt"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_OCTET_STREAM))
+                .andExpect(content().bytes(bytes("내려받을 내용")));
+
+        mvc.perform(get("/api/records").with(loggedInAs("hong")).param("folderPath", folder))
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].action").value("DOWNLOAD"))   // 최근 것부터
+                .andExpect(jsonPath("$[0].username").value("hong"))
+                .andExpect(jsonPath("$[1].action").value("NEW"));
+    }
+
+    @Test
+    void 목록에_없는_파일을_내려받으면_404() throws Exception {
+        mvc.perform(get("/api/files/content").with(loggedInAs("hong"))
+                        .param("folderPath", folder).param("fileName", "없는파일.txt"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("FILE_NOT_FOUND"));
+    }
+
+    // ───────── 삭제 ─────────
+
+    @Test
+    void 지우면_SFTP와_목록에서_사라지고_누가_지웠는지_기록한다() throws Exception {
+        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+                        .param("folderPath", folder).param("fileName", "old.txt")
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("지울 파일")))
+                .andExpect(status().isOk());
+
+        mvc.perform(delete("/api/files").with(loggedInAs("park"))
+                        .param("folderPath", folder).param("fileName", "old.txt"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.action").value("DELETE"))
+                .andExpect(jsonPath("$.username").value("park"))
+                .andExpect(jsonPath("$.fileSize").value(bytes("지울 파일").length));
+
+        assertThat(fileInStorage("old.txt")).doesNotExist();
+        mvc.perform(get("/api/files").with(loggedInAs("hong")).param("folderPath", folder))
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        // 다시 지우려 하면 404
+        mvc.perform(delete("/api/files").with(loggedInAs("park"))
+                        .param("folderPath", folder).param("fileName", "old.txt"))
+                .andExpect(status().isNotFound());
+    }
+
+    // ───────── 기록 검색 ─────────
+
+    @Test
+    void 기록을_사람과_파일_이름으로_찾을_수_있다() throws Exception {
+        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+                        .param("folderPath", folder).param("fileName", "kim_file.txt")
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("1")))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/files").with(loggedInAs("lee"))
+                        .param("folderPath", folder).param("fileName", "lee_file.txt")
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("2")))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/records").with(loggedInAs("hong"))
+                        .param("folderPath", folder).param("username", "lee"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].fileName").value("lee_file.txt"));
+
+        mvc.perform(get("/api/records").with(loggedInAs("hong"))
+                        .param("folderPath", folder).param("fileName", "KIM_"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].username").value("kim"));
+    }
+
+    // ───────── 저장소 실패 ─────────
+
+    @Test
+    void 저장소에서_파일이_사라졌으면_내려받기는_502이고_기록을_남기지_않는다() throws Exception {
+        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+                        .param("folderPath", folder).param("fileName", "gone.txt")
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("곧 사라짐")))
+                .andExpect(status().isOk());
+        Files.delete(fileInStorage("gone.txt")); // 이 프로그램을 거치지 않고 지워짐 (예: 파일질라)
+
+        mvc.perform(get("/api/files/content").with(loggedInAs("hong"))
+                        .param("folderPath", folder).param("fileName", "gone.txt"))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.code").value("STORAGE_ERROR"));
+
+        mvc.perform(get("/api/records").with(loggedInAs("hong")).param("folderPath", folder))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].action").value("NEW"));
+    }
+}

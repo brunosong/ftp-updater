@@ -23,8 +23,8 @@ namespace FtpUpdater.Client.Services
             return bytes + " B";
         }
 
-        /// <summary>서버의 작업 값(NEW, OVERWRITE, DELETE)을 한국어로 바꿉니다.</summary>
-        public static string UploadAction(string action)
+        /// <summary>서버 기록의 작업 값(NEW, OVERWRITE, DOWNLOAD, DELETE)을 한국어로 바꿉니다.</summary>
+        public static string FileAction(string action)
         {
             if (action == "NEW")
             {
@@ -34,29 +34,15 @@ namespace FtpUpdater.Client.Services
             {
                 return "덮어씀";
             }
+            if (action == "DOWNLOAD")
+            {
+                return "내려받음";
+            }
             if (action == "DELETE")
             {
                 return "삭제";
             }
             return action;
-        }
-
-        /// <summary>서버의 상태 값(UPLOADING, COMPLETED, FAILED)을 한국어로 바꿉니다.</summary>
-        public static string UploadStatus(string status)
-        {
-            if (status == "UPLOADING")
-            {
-                return "진행 중";
-            }
-            if (status == "COMPLETED")
-            {
-                return "완료";
-            }
-            if (status == "FAILED")
-            {
-                return "실패";
-            }
-            return status;
         }
 
         /// <summary>서버 시각을 내 PC 시간대로 바꿔서 "2026-12-15 14:03:21" 모양으로 보여줍니다.</summary>

@@ -11,10 +11,10 @@ import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 
 /**
- * DB 테이블(stored_file)과 1:1로 맞춘 클래스. 저장소에 실제로 있는 파일 목록입니다.
+ * DB 테이블(stored_file)과 1:1로 맞춘 클래스. 서버(저장소)에 있는 파일 목록입니다.
  *
  * (폴더, 파일 이름)은 겹치지 않습니다(UNIQUE). 이 제약이 만드는 인덱스 덕분에
- * "이 폴더의 파일을 이름순으로 200개" 가 파일이 천만 건이어도 빠릅니다. (키셋 페이징)
+ * "이 폴더의 파일을 이름순으로 200개" 가 파일이 많아도 빠릅니다. (키셋 페이징)
  */
 @Entity
 @Table(name = "stored_file", uniqueConstraints = {
@@ -35,11 +35,11 @@ class StoredFileJpaEntity {
     @Column(nullable = false)
     private long fileSize;
 
+    /** 마지막으로 올린 시각 */
     @Column(nullable = false)
     private Instant modifiedAt;
 
-    private Long lastUploadId;
-
+    /** 마지막으로 올린 사람 이름 */
     @Column(length = 50)
     private String uploadedBy;
 
@@ -52,11 +52,10 @@ class StoredFileJpaEntity {
         this.fileName = fileName;
     }
 
-    /** 크기, 수정 시각, 올린 사람을 바꿉니다. */
-    void update(long fileSize, Instant modifiedAt, Long lastUploadId, String uploadedBy) {
+    /** 크기, 올린 시각, 올린 사람을 바꿉니다. */
+    void update(long fileSize, Instant modifiedAt, String uploadedBy) {
         this.fileSize = fileSize;
         this.modifiedAt = modifiedAt;
-        this.lastUploadId = lastUploadId;
         this.uploadedBy = uploadedBy;
     }
 
@@ -64,6 +63,5 @@ class StoredFileJpaEntity {
     String getFileName() { return fileName; }
     long getFileSize() { return fileSize; }
     Instant getModifiedAt() { return modifiedAt; }
-    Long getLastUploadId() { return lastUploadId; }
     String getUploadedBy() { return uploadedBy; }
 }
