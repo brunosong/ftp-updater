@@ -26,14 +26,17 @@ dependencies {
 	implementation 'org.springframework.modulith:spring-modulith-starter-core'
 	testImplementation 'org.springframework.modulith:spring-modulith-starter-test'
 
-	implementation 'org.springframework.boot:spring-boot-h2console'
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
-	runtimeOnly 'org.postgresql:postgresql'   // 개발(도커)·운영 DB
-	runtimeOnly 'com.h2database:h2'           // 테스트용 메모리 DB
+	runtimeOnly 'org.postgresql:postgresql'   // DB: PostgreSQL 17 (개발·테스트는 도커, 운영은 같은 버전)
+
+	// Flyway: 표를 만들고 바꾸는 SQL 파일(src/main/resources/db/migration)을 서버가 켜질 때 순서대로 적용합니다.
+	// 표 변경은 이 방법으로만 합니다. (JPA 는 확인만: ddl-auto validate)
+	implementation 'org.springframework.boot:spring-boot-starter-flyway'
+	runtimeOnly 'org.flywaydb:flyway-database-postgresql'
 
 	// SFTP: 받은 파일을 SFTP 서버(NAS 등)에 저장하고, 읽고, 지웁니다.
 	// 테스트에서는 같은 라이브러리로 가짜 SFTP 서버를 띄워 진짜 전송까지 확인합니다.

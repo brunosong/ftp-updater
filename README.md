@@ -147,7 +147,7 @@ flowchart LR
 | 데스크톱 프로그램 | C# · .NET 10 · WinForms |
 | API 서버 | Java 21 · Spring Boot 4.2 · Spring Security · Spring Data JPA · **Spring Modulith** |
 | 인증 | JWT (HS256), 비밀번호는 BCrypt로 암호화 |
-| DB | PostgreSQL 17 (개발: 도커 `brunosong-postgresql`, 운영: 같은 버전) · 테스트는 H2 메모리 DB |
+| DB | PostgreSQL 17 (개발·테스트: 도커 `brunosong-postgresql`, 운영: 같은 버전) · 표는 **Flyway** SQL 로만 만들고 바꿈 · 기록 표는 월 단위 파티션 |
 | 파일 저장소 | SFTP (Apache MINA SSHD) |
 | 테스트 | JUnit 5 · MockMvc · ArchUnit (구조 규칙 검사) · 가짜 SFTP 서버 (Apache MINA SSHD) |
 
@@ -374,9 +374,15 @@ docker exec -it brunosong-postgresql psql -U brunosong
   CREATE ROLE ftpupdater LOGIN;
   \password ftpupdater
   CREATE DATABASE ftpupdater OWNER ftpupdater ENCODING 'UTF8' TEMPLATE template0;
+
+# 처음 한 번: 테스트 전용 계정과 DB (테스트용 가짜 값, application-test.yaml 과 같음)
+docker exec -it brunosong-postgresql psql -U brunosong -c "CREATE ROLE ftpupdater_test LOGIN PASSWORD 'test'"
+docker exec -it brunosong-postgresql psql -U brunosong -c "CREATE DATABASE ftpupdater_test OWNER ftpupdater_test ENCODING 'UTF8' TEMPLATE template0"
 ```
 
-테이블은 API 서버가 처음 켜질 때 만듭니다. (local 프로필은 `ddl-auto: update`)
+표는 API 서버가 켜질 때 **Flyway** 가 `api/src/main/resources/db/migration/` 의 SQL 파일을 순서대로 적용해서 만듭니다.
+JPA 는 표를 만들지 않고 엔티티와 맞는지 확인만 합니다. (`ddl-auto: validate`)
+기록 표(`file_record`)는 달마다 나뉘어 있고(파티션), 서버가 켜질 때와 매일 새벽 3시에 앞으로 3달 치 파티션을 미리 만듭니다.
 
 ### ① API 서버
 
@@ -392,7 +398,8 @@ cp src/main/resources/application-local.yaml.example src/main/resources/applicat
 # 2) 서버 실행 (http://localhost:18090)
 ./gradlew bootRun
 
-# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 파일 API(올리기·목록·내려받기·삭제·기록) + SFTP, 26개)
+# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 파일 API(올리기·목록·내려받기·삭제·옮기기·기록) + SFTP + 기록 파티션, 43개)
+#   도커 DB 가 켜져 있어야 합니다. 테스트 DB 를 비우고 Flyway 로 다시 만든 뒤 검사합니다.
 #   가짜 SFTP 서버를 직접 띄워서 실제 저장까지 확인합니다.
 ./gradlew test
 ```

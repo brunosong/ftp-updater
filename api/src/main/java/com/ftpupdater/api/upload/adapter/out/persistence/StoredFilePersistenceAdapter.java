@@ -58,8 +58,15 @@ class StoredFilePersistenceAdapter implements LoadStoredFilePort, SaveStoredFile
 
     @Override
     public List<StoredFile> findFiles(String folderPath, String afterName, int size) {
+        List<StoredFileJpaEntity> entities;
+        if (afterName == null) {
+            entities = fileRepository.findByFolderPathOrderByFileName(folderPath, Limit.of(size));
+        } else {
+            entities = fileRepository.findByFolderPathAndFileNameGreaterThanOrderByFileName(folderPath, afterName, Limit.of(size));
+        }
+
         List<StoredFile> files = new ArrayList<>();
-        for (StoredFileJpaEntity entity : fileRepository.findPage(folderPath, afterName, Limit.of(size))) {
+        for (StoredFileJpaEntity entity : entities) {
             files.add(toDomain(entity));
         }
         return files;

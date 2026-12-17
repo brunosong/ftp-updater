@@ -8,7 +8,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Index;
+import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
@@ -16,23 +16,23 @@ import java.time.Instant;
 /**
  * DB 테이블(file_record)과 1:1로 맞춘 클래스. 올리기·내려받기·삭제·옮기기 기록입니다.
  *
- * 인덱스(검색을 빠르게 하는 목차):
- *   - 폴더+파일이름 : 파일 하나의 기록
- *   - 사용자        : "이 사람이 한 것"
- *   - 기록 시각     : "이 기간에 한 것"
- *   - 작업 번호     : "한 번에 옮긴 파일들"
+ * 표는 JPA 가 만들지 않고 Flyway SQL(db/migration/V1__create_tables.sql)이 만듭니다.
+ *   - 기록 시각(recorded_at) 기준 월 단위 파티션
+ *   - 인덱스도 그 SQL 에 있습니다
+ *
+ * DB 의 기본키는 (id, recorded_at) 이지만(파티션 규칙), id 만으로도 겹치지 않아서 JPA 에는 id 만 알려줍니다.
  */
 @Entity
-@Table(name = "file_record", indexes = {
-        @Index(name = "idx_file_record_folder_file", columnList = "folderPath, fileName"),
-        @Index(name = "idx_file_record_username", columnList = "username"),
-        @Index(name = "idx_file_record_recorded_at", columnList = "recordedAt"),
-        @Index(name = "idx_file_record_move_id", columnList = "moveId")
-})
+@Table(name = "file_record")
 class FileRecordJpaEntity {
 
+    /**
+     * 번호는 DB 시퀀스(file_record_id_seq)에서 50개씩 받아 와서 씁니다.
+     * (기록을 여러 줄 저장할 때 줄마다 DB 에 번호를 묻지 않으려고. SQL 의 INCREMENT BY 50 과 같아야 함)
+     */
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "file_record_id")
+    @SequenceGenerator(name = "file_record_id", sequenceName = "file_record_id_seq", allocationSize = 50)
     private Long id;
 
     @Column(nullable = false, length = 50)

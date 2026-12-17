@@ -14,18 +14,14 @@ interface StoredFileJpaRepository extends JpaRepository<StoredFileJpaEntity, Lon
     Optional<StoredFileJpaEntity> findByFolderPathAndFileName(String folderPath, String fileName);
 
     /**
-     * 폴더 안의 파일을 이름순으로. afterName 이 있으면 그 이름 "다음" 것부터. (키셋 페이징)
+     * 폴더 안의 파일을 이름순으로: 첫 페이지 / 이 이름 "다음" 것부터. (키셋 페이징)
      * OFFSET(몇 번째부터) 방식과 달리, 뒤쪽 페이지로 가도 느려지지 않습니다.
+     * 두 메서드로 나눈 이유: "afterName 이 없으면 무시" 를 한 쿼리에 넣으면 DB 가 인덱스 범위 읽기를 잘 못 합니다.
      */
-    @Query("""
-            select f from StoredFileJpaEntity f
-            where f.folderPath = :folderPath
-              and (:afterName is null or f.fileName > :afterName)
-            order by f.fileName
-            """)
-    List<StoredFileJpaEntity> findPage(@Param("folderPath") String folderPath,
-                                       @Param("afterName") String afterName,
-                                       Limit limit);
+    List<StoredFileJpaEntity> findByFolderPathOrderByFileName(String folderPath, Limit limit);
+
+    List<StoredFileJpaEntity> findByFolderPathAndFileNameGreaterThanOrderByFileName(String folderPath, String afterName,
+                                                                                    Limit limit);
 
     /** 폴더마다 파일 수. 결과 한 줄 = (폴더, 파일 수) */
     @Query("""

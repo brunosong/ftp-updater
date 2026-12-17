@@ -55,6 +55,11 @@
 - 생성자 주입만 쓴다. (`@Autowired` 필드 주입 금지, Lombok 쓰지 않음)
 - 모듈 밖에 공개할 필요 없는 클래스는 `public` 을 빼서 패키지 안에 숨긴다.
 - 로그: 성공/실패 같은 업무 흐름은 `info`/`warn`, 디버깅용은 `debug`. 비밀번호·토큰은 로그에 남기지 않는다.
+- **표(테이블)를 만들거나 바꾸는 일은 Flyway 로만 한다.** `api/src/main/resources/db/migration/V번호__무엇을_했는지.sql`
+  - 새 변경은 언제나 새 파일(V2, V3 …). 이미 적용된 파일은 절대 고치지 않는다.
+  - JPA 는 모든 환경에서 `ddl-auto: validate` (표를 만들지 않고 엔티티와 맞는지 확인만). 엔티티를 바꾸면 같은 내용의 SQL 파일도 만든다.
+  - 인덱스·제약·파티션도 SQL 파일에. 엔티티의 `@Table(indexes=...)` 같은 것으로 만들지 않는다.
+  - 1억 줄 표에 인덱스를 더할 때는 `CREATE INDEX CONCURRENTLY` (서비스를 멈추지 않게)
 
 ### admin (React 관리자 페이지)
 - 담당자는 React 경험이 없다. **폴더 이름만 보고 "여기 있겠구나" 할 수 있는 구조**를 지킨다. (지도는 `admin/README.md`)
@@ -75,7 +80,7 @@
 ## 자주 쓰는 명령
 
 ```bash
-# API 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API 검사)
+# API 테스트 (도커 brunosong-postgresql 이 켜져 있어야 함. 테스트 DB 를 비우고 Flyway 로 다시 만든 뒤 검사)
 cd api && ./gradlew test
 
 # API 서버 실행 (포트 18090, local 프로필)
@@ -91,7 +96,8 @@ cd admin && npm run build
 
 ## 설정과 비밀값
 - `api/src/main/resources/application-local.yaml` : 내 PC 전용 비밀값. **Git 제외, 절대 커밋 금지.** 견본은 `application-local.yaml.example`.
-- `api/src/test/resources/application-test.yaml` : 테스트용 가짜 값 (메모리 DB).
+- `api/src/test/resources/application-test.yaml` : 테스트용 가짜 값. DB 는 도커 PostgreSQL 의 테스트 전용 DB `ftpupdater_test`.
+- 개발 DB: 도커 `brunosong-postgresql` (포트 5440, `D:/SideProject/modules/ops/infra/db/docker-compose.postgresql.yml`), DB `ftpupdater`.
 - 운영 서버는 환경변수(`JWT_SECRET`, `INIT_ADMIN_PASSWORD`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`)를 쓴다.
 - 클라이언트의 API 주소는 `client/.../appsettings.json`.
 - 이 PC에서 8080, 8090 포트는 다른 프로그램이 써서 API는 18090 포트를 쓴다.

@@ -1,22 +1,24 @@
 # 테스트 전용 설정 (Git에 올라갑니다. 진짜 비밀값이 아니라 테스트용 가짜 값입니다)
-# - 메모리 DB를 써서 개발용 DB(api/data)를 건드리지 않습니다.
+# - DB: 도커 brunosong-postgresql 안의 테스트 전용 DB(ftpupdater_test). 운영과 같은 PostgreSQL 17 이라
+#       Flyway SQL(파티션 등)을 그대로 실행해서 확인합니다. 테스트를 돌리기 전에 도커 DB 가 켜져 있어야 합니다.
+#       (계정 ftpupdater_test / test 는 이 테스트 DB 전용 가짜 값)
+# - 테스트를 시작할 때마다 테스트 DB 를 비우고 Flyway 로 처음부터 다시 만듭니다. (TestDatabaseReset)
 # - application-local.yaml 이 없어도 테스트가 돌아갑니다.
 
 spring:
   datasource:
-    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1
-    username: sa
-    password:
-  jpa:
-    hibernate:
-      ddl-auto: create-drop
+    url: jdbc:postgresql://localhost:5440/ftpupdater_test
+    username: ftpupdater_test
+    password: test
+  flyway:
+    clean-disabled: false   # 테스트 DB 만 비울 수 있게 (운영·개발은 꺼져 있음)
 
 app:
   jwt:
     secret: dGVzdC1vbmx5LXNlY3JldC1rZXktZm9yLXVuaXQtdGVzdHMtMTIzNDU2Nzg5MA==
   init-admin:
     password: test-password
-  # SFTP 는 실제로 쓰는 테스트(UploadRecordApiTests)에서 가짜 SFTP 서버를 띄우고 값을 덮어씁니다.
+  # SFTP 는 실제로 쓰는 테스트(FileApiTests)에서 가짜 SFTP 서버를 띄우고 값을 덮어씁니다.
   sftp:
     host:
     port: 22

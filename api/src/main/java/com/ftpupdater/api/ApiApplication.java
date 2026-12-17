@@ -4,6 +4,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.modulith.Modulithic;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * FTP Updater API 서버 시작점.
@@ -15,10 +16,13 @@ import org.springframework.modulith.Modulithic;
  *
  * 모듈끼리는 상대 모듈의 "맨 위 패키지에 있는 공개 타입"만 쓸 수 있습니다.
  * 규칙을 어기면 ModularityTests 테스트가 실패합니다.
+ *
+ * @EnableScheduling: 정해진 시각에 도는 작업(@Scheduled)을 켭니다. 예) 다음 달 기록 파티션 미리 만들기
  */
 @Modulithic(systemName = "FTP Updater API", sharedModules = "common")
 @SpringBootApplication
 @ConfigurationPropertiesScan
+@EnableScheduling
 public class ApiApplication {
 
 	public static void main(String[] args) {

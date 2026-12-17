@@ -20,9 +20,14 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD:}
 
+  # ── 표 만들기·바꾸기: Flyway 로만 (src/main/resources/db/migration 의 V1__, V2__ ... SQL 파일) ──
+  # 서버가 켜질 때 아직 적용 안 된 파일을 순서대로 실행합니다.
+  flyway:
+    clean-disabled: true   # 표를 통째로 지우는 기능은 꺼 둠 (테스트에서만 켬)
+
   jpa:
     hibernate:
-      ddl-auto: validate   # 운영에서는 테이블을 자동으로 바꾸지 않도록 (local은 update)
+      ddl-auto: validate   # 모든 환경에서 JPA 는 표를 만들지 않고, 엔티티와 맞는지 확인만 합니다
     open-in-view: false
 
 server:

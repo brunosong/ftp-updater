@@ -16,9 +16,6 @@ spring:
     username: ftpupdater
     password: <ftpupdater 계정 비밀번호>
 
-  jpa:
-    hibernate:
-      ddl-auto: update
 
 app:
   jwt:
