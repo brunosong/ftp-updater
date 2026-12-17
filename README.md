@@ -147,7 +147,7 @@ flowchart LR
 | 데스크톱 프로그램 | C# · .NET 10 · WinForms |
 | API 서버 | Java 21 · Spring Boot 4.2 · Spring Security · Spring Data JPA · **Spring Modulith** |
 | 인증 | JWT (HS256), 비밀번호는 BCrypt로 암호화 |
-| DB | H2 (개발용) → 운영 DB로 교체 예정 |
+| DB | PostgreSQL 17 (개발: 도커 `brunosong-postgresql`, 운영: 같은 버전) · 테스트는 H2 메모리 DB |
 | 파일 저장소 | SFTP (Apache MINA SSHD) |
 | 테스트 | JUnit 5 · MockMvc · ArchUnit (구조 규칙 검사) · 가짜 SFTP 서버 (Apache MINA SSHD) |
 
@@ -357,7 +357,26 @@ WARN  [e5f6a7b8] http                      : HTTP POST /api/auth/login -> 401 (2
 ### 준비물
 
 - Java 21
+- Docker (개발용 PostgreSQL)
 - Windows + .NET 10 SDK (프로그램 화면 수정은 Visual Studio Community 권장)
+
+### ⓪ 개발용 DB (PostgreSQL 17, 도커)
+
+`D:/SideProject/modules/ops/infra/db/docker-compose.postgresql.yml` 로 띄웁니다. (포트 5440)
+
+```bash
+# 처음 한 번: 볼륨 만들고 띄우기
+docker volume create brunosong-postgresql-data
+docker compose -f D:/SideProject/modules/ops/infra/db/docker-compose.postgresql.yml up -d
+
+# 처음 한 번: 이 프로그램 전용 계정과 DB (비밀번호는 application-local.yaml 에만 적기)
+docker exec -it brunosong-postgresql psql -U brunosong
+  CREATE ROLE ftpupdater LOGIN;
+  \password ftpupdater
+  CREATE DATABASE ftpupdater OWNER ftpupdater ENCODING 'UTF8' TEMPLATE template0;
+```
+
+테이블은 API 서버가 처음 켜질 때 만듭니다. (local 프로필은 `ddl-auto: update`)
 
 ### ① API 서버
 
@@ -507,5 +526,7 @@ ftp-updater/
 - [ ] 처음 운영할 때 저장소에 이미 있던 파일을 목록(DB)에 넣는 초기 가져오기
 - [ ] 파일 하나의 변경 이력 보기 (같은 파일의 이전 버전들)
 - [ ] 사용자 관리 (계정 추가·비활성화, 폴더별 권한)
+- [x] 개발 DB를 운영과 같은 PostgreSQL 17 로 (도커)
 - [ ] 운영 DB 연결
+- [ ] 대용량(표마다 1억 줄) 대비 — [docs/대용량-준비.md](docs/대용량-준비.md)
 - [ ] 운영 저장소 정하고 연결
