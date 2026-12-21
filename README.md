@@ -21,7 +21,7 @@
 | 문서 | 내용 |
 |---|---|
 | [docs/아키텍처-1단계.md](docs/아키텍처-1단계.md) | **지금 구조 그림 전부**: 구성도, 신뢰 경계, 로그인·올리기·내려받기·지우기·옮기기·목록·검색 흐름, 접속 보관함, 모듈·헥사고날, ERD·파티션, UTC, 오류 코드, 알려진 한계 |
-| [docs/아키텍처-2단계.md](docs/아키텍처-2단계.md) | **S3 직접 올리기**: 허가증 주소로 저장소에 직접, 받는 자리 + 서버 마무리, 신뢰 경계, 정리 작업, 아직 서버를 지나가는 것 |
+| [docs/아키텍처-2단계.md](docs/아키텍처-2단계.md) | **S3 직접 올리기**: 허가증 주소로 저장소에 직접, 받는 자리 + 서버 마무리, 신뢰 경계, 정리 작업, 아직 서버를 지나가는 것, **저장소 점검**(초기 가져오기·매일 밤 대사, 1억 개를 조각으로) |
 | [docs/설계-결정-기록.md](docs/설계-결정-기록.md) | **왜 이렇게 만들었나**: 결정과 버린 대안, 타임라인, 문제 해결 기록 |
 | [docs/파일-전송-구조.md](docs/파일-전송-구조.md) | 1단계 중계 방식에서 API 부하 줄이기, "NAS 계정을 건네주면?"·SFTP 프록시·NAS 감사 로그 비교, 발레 키(Valet Key) 패턴의 계보 → 2단계 S3 직접 업로드(Presigned URL) |
 | [docs/대용량-준비.md](docs/대용량-준비.md) | 표마다 1억 줄 대비 체크리스트와 설정값 |
@@ -404,9 +404,11 @@ JPA 는 표를 만들지 않고 엔티티와 맞는지 확인만 합니다. (`dd
 # 키는 환경변수로만 넘기고, application-local.yaml 의 app.s3 에도 같은 키를 적습니다 (Git 제외)
 aws --endpoint-url http://localhost:8333 s3 mb s3://ftpupdater        # 개발용
 aws --endpoint-url http://localhost:8333 s3 mb s3://ftpupdater-test   # 테스트용 (S3DirectUploadApiTests)
+# 저장소 점검 테스트(StorageScanApiTests)의 ftpupdater-scan-test 는 테스트가 스스로 만들고 비웁니다
 ```
 
 `application-local.yaml` 에 S3 키가 없으면 S3 테스트는 건너뜁니다. 저장소를 바꾸면(sftp ↔ s3) 목록(DB)에는 있지만 그 저장소에는 없는 파일이 생길 수 있습니다.
+저장소에 이미 파일이 있으면 관리자 페이지의 **[저장소 점검 → 초기 가져오기 시작]** 으로 목록에 넣습니다. 저장소와 목록이 어긋난 곳은 매일 밤 대사가 찾아서 같은 화면에 보여줍니다.
 
 ### ① API 서버
 
@@ -493,6 +495,9 @@ curl "http://localhost:18090/api/files/content?folderPath=/test&fileName=a.txt" 
 | GET | `/api/records?username=&folderPath=&fileName=&from=&to=&beforeId=&size=` | 기록 검색 (최근 것부터, 최대 100건씩). `from`·`to` 는 UTC 시각 (예: `2026-11-30T15:00:00Z`) | ✓ |
 | POST | `/api/files/move` (JSON `folderPath`, `fileName`(없으면 폴더 통째), `targetFolderPath`) | 파일·폴더 옮기기. 옮긴 파일마다 기록(MOVE) 한 줄, 같은 작업 번호 | ✓ |
 | GET | `/api/admin/records?...&action=DOWNLOAD` | 관리자용 기록 검색. 작업 종류(NEW, OVERWRITE, DOWNLOAD, DELETE, MOVE)로도 거름 | 관리자 |
+| POST | `/api/admin/storage-scans` (JSON `kind`: `IMPORT` 또는 `RECONCILE`) | 저장소 점검 시작 (S3 만). 202 로 바로 돌아오고 서버가 뒤에서 조각으로 진행. 진행 중이면 409 | 관리자 |
+| GET | `/api/admin/storage-scans`, `/api/admin/storage-scans/{id}` | 점검 작업 진행 상황 (누가·언제·지금 보는 곳·본/넣은/찾은 개수) | 관리자 |
+| GET | `/api/admin/storage-scans/{id}/mismatches?afterId=&size=` | 점검에서 찾은 어긋난 곳 (기록 없이 생김·사라짐·바뀜), 번호순 키셋 | 관리자 |
 
 ---
 
@@ -559,7 +564,7 @@ ftp-updater/
 - [x] **S3 직접 올리기** (허가증 주소, 파일 내용이 API 를 지나가지 않음) — [docs/아키텍처-2단계.md](docs/아키텍처-2단계.md)
 - [ ] S3 내려받기 허가증, 5GB 넘는 파일 조각 올리기, 저장소 이름을 UUID 로
 - [x] **폴더/파일 목록** (서버 DB, 키셋 페이징, 올린 사람 표시)
-- [ ] 처음 운영할 때 저장소에 이미 있던 파일을 목록(DB)에 넣는 초기 가져오기
+- [x] **저장소 점검** (S3): 처음 운영할 때 이미 있던 파일을 목록에 넣는 초기 가져오기 + 매일 밤 대사(기록 없이 생김·사라짐·바뀜 알리기), 관리자 페이지 화면
 - [ ] 파일 하나의 변경 이력 보기 (같은 파일의 이전 버전들)
 - [ ] 사용자 관리 (계정 추가·비활성화, 폴더별 권한)
 - [x] 개발 DB를 운영과 같은 PostgreSQL 17 로 (도커)
