@@ -1,4 +1,4 @@
-// 날짜·파일 크기·작업 이름을 바꾸는 도우미들.
+// 날짜·파일 크기·작업 이름·점검 상태를 한국어 글자로 바꾸는 도우미들.
 //
 // 시각 규칙: 서버와는 언제나 UTC 시각(끝이 Z)으로 주고받고, 사람에게 보여줄 때만 이 브라우저의 시간대로 바꿉니다.
 
@@ -60,4 +60,55 @@ export function actionLabel(action) {
     }
   }
   return action;
+}
+
+// ═════════════════════ 저장소 점검 ═════════════════════
+
+const SCAN_KIND_LABELS = {
+  IMPORT: '초기 가져오기',
+  RECONCILE: '대사',
+};
+
+const SCAN_STATUS_LABELS = {
+  WAITING: '기다리는 중',
+  RUNNING: '진행 중',
+  DONE: '끝',
+  FAILED: '실패로 멈춤',
+};
+
+const SCAN_PHASE_LABELS = {
+  STORAGE_TO_LIST: '1단계 저장소 → 목록',
+  LIST_TO_STORAGE: '2단계 목록 → 저장소',
+};
+
+const MISMATCH_KIND_LABELS = {
+  NOT_IN_LIST: '기록 없이 생김',
+  NOT_IN_STORAGE: '기록 없이 사라짐',
+  SIZE_DIFFERENT: '기록 없이 바뀜 (크기 다름)',
+  UNSUPPORTED_NAME: '쓸 수 없는 이름',
+};
+
+/** 점검 종류(IMPORT 등)를 한국어로 */
+export function scanKindLabel(kind) {
+  return SCAN_KIND_LABELS[kind] || kind;
+}
+
+/** 점검 상태(RUNNING 등)를 한국어로 */
+export function scanStatusLabel(status) {
+  return SCAN_STATUS_LABELS[status] || status;
+}
+
+/** 점검 단계를 한국어로 */
+export function scanPhaseLabel(phase) {
+  return SCAN_PHASE_LABELS[phase] || phase;
+}
+
+/** 어긋난 모양(NOT_IN_LIST 등)을 한국어로 */
+export function mismatchKindLabel(kind) {
+  return MISMATCH_KIND_LABELS[kind] || kind;
+}
+
+/** 숫자를 "12,345" 처럼 */
+export function formatCount(number) {
+  return number.toLocaleString('ko-KR');
 }

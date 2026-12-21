@@ -4,6 +4,9 @@
 //   getMe()                   저장된 로그인이 아직 쓸 만한지 확인
 //   logout()                  로그아웃
 //   searchRecords(조건)       기록 검색 (누가·언제·무엇을 올리고/내려받고/지웠는지)
+//   startStorageScan(종류)    저장소 점검 시작 ('IMPORT' 초기 가져오기, 'RECONCILE' 대사)
+//   getStorageScans()         최근 저장소 점검 작업들 (진행 상황)
+//   getStorageMismatches(…)   점검에서 찾은 어긋난 곳
 //
 // 로그인 토큰은 브라우저 탭을 닫으면 사라지는 곳(sessionStorage)에 둡니다.
 // 서버 주소: 개발 중에는 vite.config.js 의 proxy 가 "/api/..." 요청을 API 서버로 넘겨줍니다.
@@ -69,12 +72,51 @@ export async function searchRecords(conditions) {
   return await getWithToken('/api/admin/records?' + query.toString());
 }
 
+// ═════════════════════ 저장소 점검 ═════════════════════
+
+/**
+ * 저장소 점검 시작. kind: 'IMPORT'(초기 가져오기) 또는 'RECONCILE'(대사)
+ * 서버는 작업만 만들고 바로 돌아옵니다. 실제로 훑는 일은 서버가 뒤에서 조금씩 합니다.
+ * 이미 진행 중인 작업이 있으면 오류. ("누가"는 서버가 로그인 토큰에서 꺼냄)
+ */
+export async function startStorageScan(kind) {
+  return await postWithToken('/api/admin/storage-scans', { kind: kind });
+}
+
+/** 최근 저장소 점검 작업들 (최근 것부터) */
+export async function getStorageScans() {
+  return await getWithToken('/api/admin/storage-scans');
+}
+
+/** 점검 scanId 에서 찾은 어긋난 곳. 번호순으로 size 개. afterId 가 있으면 그 번호 다음부터 */
+export async function getStorageMismatches(scanId, afterId, size) {
+  const query = new URLSearchParams();
+  query.append('size', size);
+  if (afterId !== null) {
+    query.append('afterId', afterId);
+  }
+  return await getWithToken('/api/admin/storage-scans/' + scanId + '/mismatches?' + query.toString());
+}
+
 // ═════════════════════ 공통 ═════════════════════
 
 /** 로그인 토큰을 붙여서 GET 요청을 보내고, 응답 JSON 을 돌려줍니다. */
 async function getWithToken(path) {
   const response = await fetch(API_URL + path, {
     headers: { Authorization: 'Bearer ' + sessionStorage.getItem(TOKEN_KEY) },
+  });
+  return await readBody(response);
+}
+
+/** 로그인 토큰을 붙여서 POST 요청(JSON)을 보내고, 응답 JSON 을 돌려줍니다. */
+async function postWithToken(path, body) {
+  const response = await fetch(API_URL + path, {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + sessionStorage.getItem(TOKEN_KEY),
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
   });
   return await readBody(response);
 }

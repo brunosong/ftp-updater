@@ -1,6 +1,6 @@
 // 기록 화면: 누가 · 언제 · 어떤 파일을 올리고 / 내려받고 / 지웠는지 검색해서 봅니다.
 //
-//   맨 위   : 제목, 로그인한 사람, [로그아웃]          (이 파일 아래쪽 return 부분)
+//   맨 위   : 제목, 화면 바꾸기, [로그아웃]             (components/TopBar.jsx)
 //   그 아래 : 검색 조건                                 (components/SearchForm.jsx)
 //   가운데  : 기록 표                                   (components/RecordTable.jsx)
 //   맨 아래 : 몇 건인지, [더 보기]
@@ -10,10 +10,11 @@ import { useEffect, useState } from 'react';
 import { searchRecords } from '../api.js';
 import SearchForm from '../components/SearchForm.jsx';
 import RecordTable from '../components/RecordTable.jsx';
+import TopBar from '../components/TopBar.jsx';
 
 const PAGE_SIZE = 100;
 
-export default function RecordsPage({ user, onLogout }) {
+export default function RecordsPage({ user, onLogout, onNavigate }) {
   const [records, setRecords] = useState([]);        // 지금 표에 보이는 기록들
   const [conditions, setConditions] = useState({});  // 지금 보고 있는 검색 조건
   const [hasMore, setHasMore] = useState(false);     // 더 불러올 기록이 남았는지
@@ -61,13 +62,7 @@ export default function RecordsPage({ user, onLogout }) {
 
   return (
     <div className="records-page">
-      <header className="top-bar">
-        <h1>FTP Updater 관리자 · 기록</h1>
-        <div>
-          {user.displayName} ({user.username})
-          <button className="link-button" onClick={onLogout}>로그아웃</button>
-        </div>
-      </header>
+      <TopBar title="기록" currentPage="records" onNavigate={onNavigate} user={user} onLogout={onLogout} />
 
       <SearchForm onSearch={search} disabled={loading} />
 
