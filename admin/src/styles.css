@@ -290,3 +290,11 @@ select {
   background: #eceef1;
   color: #555;
 }
+
+.scan-folder {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: #555;
+}

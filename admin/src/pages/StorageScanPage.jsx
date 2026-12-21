@@ -1,7 +1,7 @@
 // 저장소 점검 화면: 저장소(S3)와 파일 목록(DB)이 맞는지 봅니다.
 //
 //   맨 위   : 제목, 화면 바꾸기, [로그아웃]                    (components/TopBar.jsx)
-//   그 아래 : [초기 가져오기 시작] [대사 지금 시작] [새로고침]
+//   그 아래 : 폴더 칸(비우면 저장소 전체), [초기 가져오기 시작] [대사 지금 시작] [새로고침]
 //   가운데  : 최근 점검 작업 표                                (components/ScanTable.jsx)
 //   맨 아래 : 고른 작업에서 찾은 어긋난 곳 표, [더 보기]       (components/MismatchTable.jsx)
 //
@@ -26,6 +26,7 @@ export default function StorageScanPage({ user, onLogout, onNavigate }) {
   const [hasMoreMismatches, setHasMoreMismatches] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [folderPath, setFolderPath] = useState('');            // 점검할 폴더. 비우면 저장소 전체
 
   // 화면이 열리면 작업 목록을 불러오고, 그 뒤로 10초마다 다시 불러옵니다. 화면을 떠나면 멈춥니다.
   useEffect(() => {
@@ -44,17 +45,18 @@ export default function StorageScanPage({ user, onLogout, onNavigate }) {
 
   /** [초기 가져오기 시작] / [대사 지금 시작] */
   async function start(kind) {
-    const message = kind === 'IMPORT'
-      ? '저장소에 있는 파일 중 목록에 없는 것을 목록에 넣습니다. (올린 사람은 "기록 없음") 시작할까요?'
-      : '저장소와 목록이 어긋난 곳을 찾습니다. 목록은 고치지 않습니다. 시작할까요?';
-    if (!window.confirm(message)) {
+    const where = folderPath.trim() === '' ? '저장소 전체' : folderPath.trim() + ' 폴더 바로 안';
+    const what = kind === 'IMPORT'
+      ? '에서 목록에 없는 파일을 목록에 넣습니다. (올린 사람은 "기록 없음")'
+      : '에서 저장소와 목록이 어긋난 곳을 찾습니다. 목록은 고치지 않습니다.';
+    if (!window.confirm(where + what + ' 시작할까요?')) {
       return;
     }
 
     setLoading(true);
     setErrorMessage('');
     try {
-      await startStorageScan(kind);
+      await startStorageScan(kind, folderPath.trim());
       await loadScans();
     } catch (error) {
       setErrorMessage(error.message);
@@ -102,11 +104,15 @@ export default function StorageScanPage({ user, onLogout, onNavigate }) {
       <TopBar title="저장소 점검" currentPage="storage-scans" onNavigate={onNavigate} user={user} onLogout={onLogout} />
 
       <section className="scan-actions">
+        <label className="scan-folder">
+          폴더 (비우면 저장소 전체)
+          <input value={folderPath} placeholder="예: /배포" onChange={(event) => setFolderPath(event.target.value)} />
+        </label>
         <button onClick={() => start('IMPORT')} disabled={loading}>초기 가져오기 시작</button>
         <button onClick={() => start('RECONCILE')} disabled={loading}>대사 지금 시작</button>
         <button onClick={loadScans} disabled={loading}>새로고침</button>
         <span className="scan-help">
-          대사는 매일 밤 저절로 돕니다. 한 번에 하나만 진행하며, 파일이 많으면 끝나는 데 며칠 걸릴 수 있습니다.
+          대사는 매일 밤 저절로 돕니다. 저장소 전체는 파일이 많으면 며칠 걸릴 수 있고, 그동안에도 폴더 하나는 따로 할 수 있습니다.
         </span>
       </section>
 

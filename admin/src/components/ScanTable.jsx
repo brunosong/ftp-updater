@@ -13,6 +13,7 @@ export default function ScanTable({ scans, selectedScanId, onSelect }) {
         <tr>
           <th>번호</th>
           <th>종류</th>
+          <th>범위</th>
           <th>시작한 사람</th>
           <th>시작 시각</th>
           <th>상태</th>
@@ -29,6 +30,7 @@ export default function ScanTable({ scans, selectedScanId, onSelect }) {
           <tr key={scan.id} className={scan.id === selectedScanId ? 'selected-row' : ''}>
             <td>{scan.id}</td>
             <td>{scanKindLabel(scan.kind)}</td>
+            <td>{scan.folderPath === null ? '저장소 전체' : scan.folderPath}</td>
             <td>{scan.startedBy}</td>
             <td>{formatDateTime(scan.startedAt)}</td>
             <td>

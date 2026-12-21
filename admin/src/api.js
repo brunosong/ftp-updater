@@ -76,11 +76,12 @@ export async function searchRecords(conditions) {
 
 /**
  * 저장소 점검 시작. kind: 'IMPORT'(초기 가져오기) 또는 'RECONCILE'(대사)
- * 서버는 작업만 만들고 바로 돌아옵니다. 실제로 훑는 일은 서버가 뒤에서 조금씩 합니다.
- * 이미 진행 중인 작업이 있으면 오류. ("누가"는 서버가 로그인 토큰에서 꺼냄)
+ * folderPath: 비우면 저장소 전체, '/배포' 처럼 적으면 그 폴더 바로 안(파일과 하위 폴더 이름)만
+ * 저장소 전체는 작업만 만들고 바로 돌아옵니다. 실제로 훑는 일은 서버가 뒤에서 조금씩 합니다.
+ * 같은 범위에 진행 중인 작업이 있으면 오류. ("누가"는 서버가 로그인 토큰에서 꺼냄)
  */
-export async function startStorageScan(kind) {
-  return await postWithToken('/api/admin/storage-scans', { kind: kind });
+export async function startStorageScan(kind, folderPath) {
+  return await postWithToken('/api/admin/storage-scans', { kind: kind, folderPath: folderPath });
 }
 
 /** 최근 저장소 점검 작업들 (최근 것부터) */
