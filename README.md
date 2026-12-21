@@ -21,6 +21,7 @@
 | 문서 | 내용 |
 |---|---|
 | [docs/아키텍처-1단계.md](docs/아키텍처-1단계.md) | **지금 구조 그림 전부**: 구성도, 신뢰 경계, 로그인·올리기·내려받기·지우기·옮기기·목록·검색 흐름, 접속 보관함, 모듈·헥사고날, ERD·파티션, UTC, 오류 코드, 알려진 한계 |
+| [docs/아키텍처-2단계.md](docs/아키텍처-2단계.md) | **S3 직접 올리기**: 허가증 주소로 저장소에 직접, 받는 자리 + 서버 마무리, 신뢰 경계, 정리 작업, 아직 서버를 지나가는 것 |
 | [docs/설계-결정-기록.md](docs/설계-결정-기록.md) | **왜 이렇게 만들었나**: 결정과 버린 대안, 타임라인, 문제 해결 기록 |
 | [docs/파일-전송-구조.md](docs/파일-전송-구조.md) | 1단계 중계 방식에서 API 부하 줄이기, "NAS 계정을 건네주면?"·SFTP 프록시·NAS 감사 로그 비교, 발레 키(Valet Key) 패턴의 계보 → 2단계 S3 직접 업로드(Presigned URL) |
 | [docs/대용량-준비.md](docs/대용량-준비.md) | 표마다 1억 줄 대비 체크리스트와 설정값 |
@@ -368,7 +369,7 @@ WARN  [e5f6a7b8] http                      : HTTP POST /api/auth/login -> 401 (2
 ### 준비물
 
 - Java 21
-- Docker (개발용 PostgreSQL)
+- Docker (개발용 PostgreSQL, S3 저장소를 쓰면 SeaweedFS)
 - Windows + .NET 10 SDK (프로그램 화면 수정은 Visual Studio Community 권장)
 
 ### ⓪ 개발용 DB (PostgreSQL 17, 도커)
@@ -394,6 +395,18 @@ docker exec -it brunosong-postgresql psql -U brunosong -c "CREATE DATABASE ftpup
 표는 API 서버가 켜질 때 **Flyway** 가 `api/src/main/resources/db/migration/` 의 SQL 파일을 순서대로 적용해서 만듭니다.
 JPA 는 표를 만들지 않고 엔티티와 맞는지 확인만 합니다. (`ddl-auto: validate`)
 기록 표(`file_record`)는 달마다 나뉘어 있고(파티션), 서버가 켜질 때와 매일 18:00 UTC 에 앞으로 3달 치 파티션을 미리 만듭니다. (달 경계도 UTC)
+
+### ⓪-2 S3 저장소 (SeaweedFS, 도커) — `app.storage.type: s3` 일 때만
+
+도커 `brunosong-seaweedfs` (S3 입구 `localhost:8333`) 를 씁니다. 버킷은 처음 한 번 만듭니다.
+
+```bash
+# 키는 환경변수로만 넘기고, application-local.yaml 의 app.s3 에도 같은 키를 적습니다 (Git 제외)
+aws --endpoint-url http://localhost:8333 s3 mb s3://ftpupdater        # 개발용
+aws --endpoint-url http://localhost:8333 s3 mb s3://ftpupdater-test   # 테스트용 (S3DirectUploadApiTests)
+```
+
+`application-local.yaml` 에 S3 키가 없으면 S3 테스트는 건너뜁니다. 저장소를 바꾸면(sftp ↔ s3) 목록(DB)에는 있지만 그 저장소에는 없는 파일이 생길 수 있습니다.
 
 ### ① API 서버
 
@@ -472,7 +485,9 @@ curl "http://localhost:18090/api/files/content?folderPath=/test&fileName=a.txt" 
 | GET | `/api/auth/me` | 로그인한 사용자 정보 | ✓ |
 | GET | `/api/folders?parentPath=/` | 하위 폴더 목록 (DB, 파일 수·하위 폴더 여부 포함) | ✓ |
 | GET | `/api/files?folderPath=&afterName=&size=` | 파일 목록 (DB, 이름순, 최대 500건씩, 올린 사람 포함) | ✓ |
-| PUT | `/api/files?folderPath=&fileName=` | 올리기. 본문 = 파일 내용 (`application/octet-stream`) → 저장, 목록 갱신, 기록 | ✓ |
+| POST | `/api/uploads` (JSON `folderPath`, `fileName`, `fileSize`) | 올리기 시작. S3 이면 `direct: true` + 허가증 주소(15분), SFTP 이면 `direct: false` | ✓ |
+| POST | `/api/uploads/{uploadId}/complete` | 저장소에 직접 다 올렸음 → 서버가 저장소에서 확인, 진짜 자리로 옮기고 목록 갱신, 기록 | ✓ |
+| PUT | `/api/files?folderPath=&fileName=` | 올리기 (SFTP 중계). 본문 = 파일 내용 (`application/octet-stream`) → 저장, 목록 갱신, 기록 | ✓ |
 | GET | `/api/files/content?folderPath=&fileName=` | 내려받기. 응답 본문 = 파일 내용 → 기록 | ✓ |
 | DELETE | `/api/files?folderPath=&fileName=` | 지우기 → 목록에서 빼고 기록 | ✓ |
 | GET | `/api/records?username=&folderPath=&fileName=&from=&to=&beforeId=&size=` | 기록 검색 (최근 것부터, 최대 100건씩). `from`·`to` 는 UTC 시각 (예: `2026-11-30T15:00:00Z`) | ✓ |
@@ -541,6 +556,8 @@ ftp-updater/
 - [x] **기록** (올리기·내려받기·삭제마다 누가·언제·무엇을·어디에·어떻게, 덮어씀 판단) — 이 프로그램의 핵심
 - [x] 기록 조회 화면 (사람별·폴더별·파일 이름·기간 검색, 자세히 보기)
 - [x] **실제 파일 전송** — 올리기·내려받기·삭제 모두 API 서버 → SFTP
+- [x] **S3 직접 올리기** (허가증 주소, 파일 내용이 API 를 지나가지 않음) — [docs/아키텍처-2단계.md](docs/아키텍처-2단계.md)
+- [ ] S3 내려받기 허가증, 5GB 넘는 파일 조각 올리기, 저장소 이름을 UUID 로
 - [x] **폴더/파일 목록** (서버 DB, 키셋 페이징, 올린 사람 표시)
 - [ ] 처음 운영할 때 저장소에 이미 있던 파일을 목록(DB)에 넣는 초기 가져오기
 - [ ] 파일 하나의 변경 이력 보기 (같은 파일의 이전 버전들)
