@@ -6,6 +6,7 @@ import com.ftpupdater.api.upload.domain.StorageMismatch;
 import com.ftpupdater.api.upload.domain.StorageScan;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -17,15 +18,16 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * [입력 어댑터] 저장소 점검 HTTP API. 관리자만 부를 수 있습니다. (SecurityConfig 가 /api/admin/** 을 막음)
  *
- *   POST /api/admin/storage-scans  { "kind": "IMPORT" }      시작 (IMPORT 초기 가져오기, RECONCILE 대사)
- *        → 202 와 작업. 실제로 훑는 일은 뒤에서 조금씩 하므로 바로 돌아옵니다.
+ *   POST /api/admin/storage-scans  { "kind": "IMPORT", "folderPath": "/배포" }
+ *        시작 (IMPORT 초기 가져오기, RECONCILE 대사). folderPath 가 없거나 비면 저장소 전체,
+ *        있으면 그 폴더 바로 안(파일과 하위 폴더 이름)만.
+ *        → 202 와 작업. 저장소 전체는 뒤에서 조금씩 하므로 바로 돌아옵니다. 폴더 하나는 첫 조각을 마치고 돌아옵니다.
  *   GET  /api/admin/storage-scans                            최근 작업들 (진행 상황 보기)
  *   GET  /api/admin/storage-scans/{scanId}                   작업 하나
  *   GET  /api/admin/storage-scans/{scanId}/mismatches?afterId=123&size=100
@@ -44,7 +46,7 @@ class StorageScanController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     StorageScanResponse start(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody StartScanRequest request) {
         // "누가"는 보낸 값이 아니라 토큰에서
-        StorageScan scan = storageScanUseCase.start(request.kind(), jwt.getSubject());
+        StorageScan scan = storageScanUseCase.start(request.kind(), emptyToNull(request.folderPath()), jwt.getSubject());
         return StorageScanResponse.from(scan);
     }
 
@@ -69,29 +71,18 @@ class StorageScanController {
         return storageScanUseCase.findMismatches(scanId, afterId, size);
     }
 
-    /** 시작 요청 */
-    record StartScanRequest(@NotNull(message = "kind(IMPORT 또는 RECONCILE)가 필요합니다.") ScanKind kind) {
+    /** 시작 요청. folderPath 는 비워도 됨 (= 저장소 전체) */
+    record StartScanRequest(
+            @NotNull(message = "kind(IMPORT 또는 RECONCILE)가 필요합니다.") ScanKind kind,
+            @Pattern(regexp = "^$|" + FilePathRules.FOLDER_PATH, message = FilePathRules.FOLDER_PATH_MESSAGE)
+            String folderPath) {
     }
 
-    /** 작업 응답. 진행 위치(어디까지 봤나)도 함께 보여줍니다. */
-    record StorageScanResponse(long id, String kind, String startedBy, Instant startedAt, String status,
-                               String phase, Instant finishedAt, String currentPosition,
-                               long scannedCount, long importedCount, long mismatchCount,
-                               int failureCount, String lastError) {
-
-        static StorageScanResponse from(StorageScan scan) {
-            return new StorageScanResponse(scan.id(), scan.kind().name(), scan.startedBy(), scan.startedAt(),
-                    scan.status().name(), scan.phase().name(), scan.finishedAt(), currentPositionOf(scan),
-                    scan.scannedCount(), scan.importedCount(), scan.mismatchCount(),
-                    scan.failureCount(), scan.lastError());
+    /** 폴더 칸이 비어 있으면 null (= 저장소 전체) */
+    private static String emptyToNull(String text) {
+        if (text == null || text.isBlank()) {
+            return null;
         }
-
-        /** 사람이 읽을 "지금 보는 곳". 1단계는 저장소 키, 2단계는 목록의 폴더 */
-        private static String currentPositionOf(StorageScan scan) {
-            if (scan.listFolderPath() != null) {
-                return scan.listFolderPath();
-            }
-            return scan.storagePosition();
-        }
+        return text;
     }
 }

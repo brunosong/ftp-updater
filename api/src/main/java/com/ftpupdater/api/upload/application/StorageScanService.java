@@ -34,23 +34,39 @@ class StorageScanService implements StorageScanUseCase {
     private final StorageScanPort scanPort;
     private final StorageMismatchPort mismatchPort;
     private final LoadStoredFilePort loadStoredFilePort;
+    private final StorageScanRunner runner;
 
     StorageScanService(Optional<StorageListingPort> storageListingPort, StorageScanPort scanPort,
-                       StorageMismatchPort mismatchPort, LoadStoredFilePort loadStoredFilePort) {
+                       StorageMismatchPort mismatchPort, LoadStoredFilePort loadStoredFilePort,
+                       StorageScanRunner runner) {
         this.storageListingPort = storageListingPort;
         this.scanPort = scanPort;
         this.mismatchPort = mismatchPort;
         this.loadStoredFilePort = loadStoredFilePort;
+        this.runner = runner;
     }
 
     @Override
-    public StorageScan start(ScanKind kind, String startedBy) {
+    public StorageScan start(ScanKind kind, String folderPath, String startedBy) {
         checkSupported();
-        // 끝나지 않은 작업이 있으면 시작하지 않음. (DB 가 하나만 받아 줌. 두 번 눌러도, 서버가 여러 대여도)
-        StorageScan saved = scanPort.saveNewIfNoneUnfinished(StorageScan.start(kind, startedBy, Instant.now()))
-                .orElseThrow(StorageScanAlreadyRunningException::new);
-        log.info("저장소 점검 #{} 시작 ({}): {}", saved.id(), kind, startedBy);
-        return saved;
+        // 같은 범위에 끝나지 않은 작업이 있으면 시작하지 않음. (DB 가 하나만 받아 줌. 두 번 눌러도, 서버가 여러 대여도)
+        StorageScan saved = scanPort.saveNewIfNoneUnfinished(StorageScan.start(kind, folderPath, startedBy, Instant.now()))
+                .orElseThrow(() -> new StorageScanAlreadyRunningException(folderPath));
+        log.info("저장소 점검 #{} 시작 ({}, {}): {}", saved.id(), kind, scopeText(folderPath), startedBy);
+
+        if (saved.isWholeStorage()) {
+            return saved;
+        }
+        // 폴더 하나: 첫 조각을 바로 함. 다 못 끝내면 나머지는 스케줄러가 이어서 함
+        runner.runSliceOf(saved.id());
+        return find(saved.id());
+    }
+
+    private static String scopeText(String folderPath) {
+        if (folderPath == null) {
+            return "저장소 전체";
+        }
+        return "폴더 " + folderPath;
     }
 
     /**

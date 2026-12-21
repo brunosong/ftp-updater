@@ -31,6 +31,9 @@ class StorageScanJpaEntity {
     @Column(nullable = false, length = 20)
     private ScanKind kind;
 
+    @Column(length = 500)
+    private String folderPath;
+
     @Column(nullable = false, length = 50)
     private String startedBy;
 
@@ -77,6 +80,7 @@ class StorageScanJpaEntity {
     /** 새 작업 */
     StorageScanJpaEntity(StorageScan scan) {
         this.kind = scan.kind();
+        this.folderPath = scan.folderPath();
         this.startedBy = scan.startedBy();
         this.startedAt = scan.startedAt();
         copyProgressFrom(scan);
@@ -98,7 +102,7 @@ class StorageScanJpaEntity {
     }
 
     StorageScan toDomain() {
-        return new StorageScan(id, kind, startedBy, startedAt, status, phase, finishedAt,
+        return new StorageScan(id, kind, folderPath, startedBy, startedAt, status, phase, finishedAt,
                 storagePosition, listFolderPath, listAfterName,
                 scannedCount, importedCount, mismatchCount, failureCount, lastError);
     }

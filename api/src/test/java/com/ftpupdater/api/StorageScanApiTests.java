@@ -203,6 +203,60 @@ class StorageScanApiTests {
         assertThat(jdbc.queryForObject("select count(*) from storage_scan", Integer.class)).isEqualTo(1);
     }
 
+    @Test
+    void 폴더_불러오기는_그_폴더_바로_안만_보이게_하고_다른_곳은_건드리지_않는다() throws Exception {
+        putToStorage("files/배포/a.txt", "1");
+        putToStorage("files/배포/a/안쪽.txt", "1");        // 하위 폴더 a: 이름순으로 파일 사이에 끼어 옴
+        putToStorage("files/배포/b.txt", "22");
+        putToStorage("files/배포/c.txt", "333");
+        putToStorage("files/배포/하위/깊은.txt", "1");
+        putToStorage("files/배포/빈하위/", "");             // 사이버덕이 만든 빈 폴더
+        putToStorage("files/다른폴더/x.txt", "1");
+        listFile("/배포", "b.txt", 22, "kim");              // 이미 보이는 파일
+
+        // 관리자가 아닌 사람도 데스크톱 프로그램에서 부를 수 있음. 조각이 작아(2개) 첫 조각에 다 못 끝냄
+        String response = mvc.perform(post("/api/folders/import").with(jwt().jwt(token -> token.subject("lee")))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"folderPath\":\"/배포\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        long scanId = ((Number) JsonPath.read(response, "$.id")).longValue();
+        runUntilFinished(scanId);
+
+        // 그 폴더 바로 안의 파일만 새로 보임. 이미 있던 줄은 그대로
+        assertThat(uploaderOf("/배포", "a.txt")).isEqualTo("(없음)");
+        assertThat(uploaderOf("/배포", "c.txt")).isEqualTo("(없음)");
+        assertThat(uploaderOf("/배포", "b.txt")).isEqualTo("kim");
+        // 하위 폴더는 이름만 보임 (들어가서 다시 누르면 그 안의 파일이 보임)
+        assertThat(folderCount("/배포/a")).isEqualTo(1);
+        assertThat(folderCount("/배포/하위")).isEqualTo(1);
+        assertThat(folderCount("/배포/빈하위")).isEqualTo(1);
+        // 하위 폴더 안과 다른 폴더는 건드리지 않음
+        assertThat(jdbc.queryForObject("select count(*) from stored_file", Integer.class)).isEqualTo(3);
+        assertThat(folderCount("/다른폴더")).isZero();
+
+        Map<String, Object> scan = scanRow(scanId);
+        assertThat(scan.get("status")).isEqualTo("DONE");
+        assertThat(scan.get("started_by")).isEqualTo("lee");
+        assertThat(scan.get("folder_path")).isEqualTo("/배포");
+        assertThat(scan.get("imported_count")).isEqualTo(2L);
+    }
+
+    @Test
+    void 전체_점검이_도는_중에도_폴더는_불러올_수_있고_같은_폴더는_하나만_돈다() throws Exception {
+        putToStorage("files/배포/a.txt", "1");
+        putToStorage("files/배포/b.txt", "1");
+        putToStorage("files/배포/c.txt", "1");               // 조각(2개)보다 많아서 첫 조각에 안 끝남
+        startScan("RECONCILE", asAdmin("boss"));            // 저장소 전체 (아직 진행 전)
+
+        mvc.perform(post("/api/folders/import").with(jwt().jwt(token -> token.subject("lee")))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"folderPath\":\"/배포\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/folders/import").with(jwt().jwt(token -> token.subject("kim")))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"folderPath\":\"/배포\"}"))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select count(*) from storage_scan", Integer.class)).isEqualTo(2);
+    }
+
     // ───────── 도우미 ─────────
 
     private static RequestPostProcessor asAdmin(String username) {

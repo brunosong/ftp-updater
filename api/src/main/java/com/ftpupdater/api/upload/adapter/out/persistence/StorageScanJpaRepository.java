@@ -12,12 +12,15 @@ import java.util.Optional;
 
 interface StorageScanJpaRepository extends JpaRepository<StorageScanJpaEntity, Long> {
 
-    /** 끝나지 않은 작업 중 가장 오래된 것의 번호 */
+    /**
+     * 끝나지 않은 작업의 번호. 폴더 작업을 먼저, 그다음 오래된 순.
+     * 폴더 하나는 금방 끝나는데, 하루 넘게 걸리는 전체 작업 뒤에서 기다리지 않게 앞에 둡니다.
+     */
     @Query("""
             select s.id from StorageScanJpaEntity s
             where s.status in (com.ftpupdater.api.upload.domain.ScanStatus.WAITING,
                                com.ftpupdater.api.upload.domain.ScanStatus.RUNNING)
-            order by s.id
+            order by case when s.folderPath is null then 1 else 0 end, s.id
             """)
     List<Long> findUnfinishedIds(Limit limit);
 

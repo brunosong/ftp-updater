@@ -184,6 +184,14 @@ class StoredFilePersistenceAdapter implements LoadStoredFilePort, SaveStoredFile
         return addedCount;
     }
 
+    @Override
+    @Transactional
+    public void addFoldersIfAbsent(List<String> folderPaths) {
+        for (String folderPath : folderPaths) {
+            addFolderIfAbsent(folderPath);
+        }
+    }
+
     /** 폴더와 그 위 폴더들을 없는 것만 넣습니다. 이미 있는 폴더를 만나면 그 위도 있으므로 멈춥니다. */
     private void addFolderIfAbsent(String folderPath) {
         String path = folderPath;

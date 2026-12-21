@@ -37,6 +37,8 @@ import java.util.Set;
  *   조각 하나 = 저장소·DB 에 1,000개씩 20번 묻기. 끝나면 "어디까지 봤나"를 저장하고 다음 조각으로.
  *   서버가 꺼졌다 켜져도 저장해 둔 자리부터 이어서 합니다.
  *
+ * 범위: 저장소 전체(하위 폴더까지), 또는 폴더 하나(그 폴더 바로 안의 파일과 하위 폴더 이름만).
+ *
  * 두 단계로 봅니다.
  *   1단계 저장소 → 목록: 저장소 파일을 이름순으로 1,000개씩 받아, 목록에 있는지 폴더별로 한 번에 물어봄
  *     - 목록에 없음: 가져오기면 목록에 넣고, 대사면 "기록 없이 생김"으로 알림
@@ -92,7 +94,7 @@ class StorageScanRunner implements RunStorageScanUseCase {
         deleteOldMismatches();
 
         Optional<StorageScan> saved = scanPort.saveNewIfNoneUnfinished(
-                StorageScan.start(ScanKind.RECONCILE, AUTOMATIC, Instant.now()));
+                StorageScan.start(ScanKind.RECONCILE, null, AUTOMATIC, Instant.now()));
         if (saved.isEmpty()) {
             log.info("진행 중인 저장소 점검이 있어서 오늘 밤 대사는 건너뜁니다.");
             return;
@@ -131,13 +133,17 @@ class StorageScanRunner implements RunStorageScanUseCase {
         if (scanId.isEmpty()) {
             return;
         }
+        runSliceOf(scanId.get());
+    }
 
+    /** 이 작업을 한 조각만큼 진행합니다. 실패하면 실패 횟수만 남기고 오류를 밖으로 던지지 않습니다. */
+    void runSliceOf(long scanId) {
         try {
-            transaction.executeWithoutResult(status -> runSlice(scanId.get()));
+            transaction.executeWithoutResult(status -> runSlice(scanId));
         } catch (RuntimeException e) {
             // 조각에서 한 일은 되돌아갔음. 실패 횟수만 따로 저장 (여러 번 연달아 실패하면 멈춤)
-            log.warn("저장소 점검 #{} 조각 실패: {}", scanId.get(), e.getMessage());
-            transaction.executeWithoutResult(status -> recordFailure(scanId.get(), e));
+            log.warn("저장소 점검 #{} 조각 실패: {}", scanId, e.getMessage());
+            transaction.executeWithoutResult(status -> recordFailure(scanId, e));
         }
     }
 
@@ -189,8 +195,9 @@ class StorageScanRunner implements RunStorageScanUseCase {
         StorageListingPort listing = storageListingPort.orElseThrow();
 
         for (int pageNumber = 0; pageNumber < properties.pagesPerSlice(); pageNumber++) {
-            StorageListingPage page = listing.listFiles(scan.storagePosition(), properties.pageSize());
+            StorageListingPage page = listing.listFiles(scan.folderPath(), scan.storagePosition(), properties.pageSize());
             compareWithList(scan, page.entries());
+            addChildFolders(scan, page.childFolderPaths());
             scan.storageScannedUpTo(page.lastPosition(), page.entries().size());
 
             if (!page.hasMore()) {
@@ -220,6 +227,27 @@ class StorageScanRunner implements RunStorageScanUseCase {
         saveMismatches(scan, found);
     }
 
+    /**
+     * 폴더 하나를 볼 때 저장소에서 본 하위 폴더: 가져오기면 목록에 없는 것만 넣어서 화면에 보이게 합니다.
+     * (그 안의 파일은 넣지 않음. 그 폴더에 들어가서 다시 불러오면 됨) 대사는 파일만 맞춰 봅니다.
+     */
+    private void addChildFolders(StorageScan scan, List<String> childFolderPaths) {
+        if (scan.kind() != ScanKind.IMPORT || childFolderPaths.isEmpty()) {
+            return;
+        }
+        List<String> supported = new ArrayList<>();
+        List<StorageMismatch> found = new ArrayList<>();
+        for (String childFolderPath : childFolderPaths) {
+            if (FolderPaths.isSupported(childFolderPath)) {
+                supported.add(childFolderPath);
+            } else {
+                found.add(mismatch(scan, MismatchKind.UNSUPPORTED_NAME, null, childFolderPath + "/", null, null));
+            }
+        }
+        saveStoredFilePort.addFoldersIfAbsent(supported);
+        saveMismatches(scan, found);
+    }
+
     /** 폴더별로 묶습니다. 이름을 목록에 넣을 수 없는 것은 바로 알림으로. */
     private Map<String, List<StorageEntry>> groupByFolder(StorageScan scan, List<StorageEntry> entries,
                                                           List<StorageMismatch> found) {
@@ -236,11 +264,14 @@ class StorageScanRunner implements RunStorageScanUseCase {
 
     /**
      * 저장소의 파일 하나와 목록의 같은 이름(없으면 null)을 맞춰 봅니다.
-     * 방금 바뀐 파일은 건너뜁니다: 이 프로그램이 저장소에는 넣었는데 목록은 아직 안 고친 순간일 수 있어서.
+     *
+     * 대사는 방금 바뀐 파일을 건너뜁니다: 이 프로그램이 저장소에는 넣었는데 목록은 아직 안 고친 순간일 수 있어서.
+     * 가져오기는 건너뛰지 않습니다: 사이버덕으로 막 넣은 파일을 바로 보이게 하려고 누르는 것이고,
+     *   그 순간 이 프로그램으로 올리는 중이던 파일이라도 곧 올리기가 끝나며 "올린 사람"을 제대로 덮어 적습니다.
      */
     private void compareOne(StorageScan scan, StorageEntry entry, StoredFile listed, Instant changedAfter,
                             List<StorageMismatch> found, List<StoredFile> filesToImport) {
-        if (entry.lastModified().isAfter(changedAfter)) {
+        if (scan.kind() == ScanKind.RECONCILE && entry.lastModified().isAfter(changedAfter)) {
             return;
         }
         if (listed == null && scan.kind() == ScanKind.IMPORT) {
@@ -263,7 +294,7 @@ class StorageScanRunner implements RunStorageScanUseCase {
     // ═════════════════════════ 2단계: 목록 → 저장소 (대사만) ═════════════════════════
 
     /**
-     * 목록의 폴더를 경로순으로 돌며 폴더 안 파일을 저장소와 맞춰 봅니다.
+     * 목록의 폴더를 경로순으로 돌며 폴더 안 파일을 저장소와 맞춰 봅니다. (폴더 하나 작업이면 그 폴더만)
      * 조각 하나에서: 파일은 pageSize × pagesPerSlice 개까지, 폴더는 pageSize 개까지 넘어갑니다.
      * (빈 폴더가 아주 많아도 조각 하나가 너무 길어지지 않게 폴더 수도 셉니다)
      */
@@ -272,7 +303,7 @@ class StorageScanRunner implements RunStorageScanUseCase {
         int filesChecked = 0;
         int foldersMoved = 0;
 
-        String folderPath = scan.listFolderPath() == null ? FolderPaths.ROOT : scan.listFolderPath();
+        String folderPath = firstFolderOf(scan);
         String afterName = scan.listAfterName();
 
         while (filesChecked < maxFiles && foldersMoved < properties.pageSize()) {
@@ -288,7 +319,7 @@ class StorageScanRunner implements RunStorageScanUseCase {
                 continue; // 이 폴더에 파일이 더 있음
             }
 
-            Optional<String> nextFolder = loadStoredFilePort.findNextFolderPath(folderPath);
+            Optional<String> nextFolder = nextFolderOf(scan, folderPath);
             if (nextFolder.isEmpty()) {
                 scan.finishListToStorage(Instant.now());
                 return;
@@ -298,6 +329,25 @@ class StorageScanRunner implements RunStorageScanUseCase {
             foldersMoved++;
             scan.listScannedUpTo(folderPath, null, 0);
         }
+    }
+
+    /** 2단계를 어느 폴더부터: 이어서 하는 중이면 그 폴더, 아니면 폴더 작업은 그 폴더, 전체는 맨 위 */
+    private static String firstFolderOf(StorageScan scan) {
+        if (scan.listFolderPath() != null) {
+            return scan.listFolderPath();
+        }
+        if (scan.isWholeStorage()) {
+            return FolderPaths.ROOT;
+        }
+        return scan.folderPath();
+    }
+
+    /** 다음 폴더: 폴더 하나 작업이면 없음(끝), 전체면 경로순으로 다음 폴더 */
+    private Optional<String> nextFolderOf(StorageScan scan, String folderPath) {
+        if (!scan.isWholeStorage()) {
+            return Optional.empty();
+        }
+        return loadStoredFilePort.findNextFolderPath(folderPath);
     }
 
     /** 목록의 파일들(한 폴더, 이름순)이 저장소에 있는지 봅니다. 없는 것은 "기록 없이 사라짐" */

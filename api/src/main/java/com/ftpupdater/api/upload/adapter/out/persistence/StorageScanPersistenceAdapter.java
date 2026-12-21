@@ -32,7 +32,7 @@ class StorageScanPersistenceAdapter implements StorageScanPort, StorageMismatchP
     // ═════════════════════════ 작업 ═════════════════════════
 
     /**
-     * 끝나지 않은 작업이 이미 있으면 DB 의 UNIQUE 인덱스(uk_storage_scan_one_unfinished)가 거절합니다.
+     * 같은 범위(전체 / 같은 폴더)에 끝나지 않은 작업이 이미 있으면 DB 의 UNIQUE 인덱스(uk_storage_scan_one_unfinished)가 거절합니다.
      * "먼저 있나 보고 넣기"는 두 요청이 동시에 오면 둘 다 통과할 수 있어서, DB 가 막게 했습니다.
      */
     @Override

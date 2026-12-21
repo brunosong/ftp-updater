@@ -27,4 +27,7 @@ public interface SaveStoredFilePort {
      * "있나 보고 넣기" 사이에 누가 같은 파일을 올려도, 그 사람의 기록(올린 사람)을 덮어쓰지 않습니다.
      */
     int addFilesIfAbsent(List<StoredFile> files);
+
+    /** 목록에 없는 폴더만 넣습니다. (위 폴더도 없으면 함께) 초기 가져오기에서 저장소의 하위 폴더를 보이게 할 때 */
+    void addFoldersIfAbsent(List<String> folderPaths);
 }

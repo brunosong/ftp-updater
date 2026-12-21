@@ -13,7 +13,8 @@ public interface StorageScanPort {
 
     /**
      * 새 작업을 저장하고 번호를 붙여서 돌려줍니다.
-     * 끝나지 않은 작업이 이미 있으면 저장하지 않고 빈 값. (DB 의 UNIQUE 인덱스가 지켜 줌. 서버가 여러 대여도)
+     * 같은 범위(저장소 전체 / 같은 폴더)에 끝나지 않은 작업이 이미 있으면 저장하지 않고 빈 값.
+     * (DB 의 UNIQUE 인덱스가 지켜 줌. 서버가 여러 대여도)
      */
     Optional<StorageScan> saveNewIfNoneUnfinished(StorageScan scan);
 
@@ -22,7 +23,7 @@ public interface StorageScanPort {
 
     Optional<StorageScan> find(long scanId);
 
-    /** 끝나지 않은(WAITING, RUNNING) 작업 중 가장 오래된 것의 번호 */
+    /** 끝나지 않은(WAITING, RUNNING) 작업 중 다음에 진행할 것의 번호 (폴더 작업 먼저, 그다음 오래된 순) */
     Optional<Long> findOldestUnfinishedId();
 
     /**

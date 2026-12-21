@@ -13,12 +13,14 @@ import java.util.Set;
 public interface StorageListingPort {
 
     /**
-     * 저장소의 모든 파일을 이름순으로 size 개씩.
+     * 저장소의 파일을 이름순으로 size 개씩.
      *
+     * @param folderPath    null 이면 저장소 전체(하위 폴더 안까지 모두).
+     *                      있으면 그 폴더 바로 안의 파일과 하위 폴더 이름만 (하위 폴더 안은 보지 않음)
      * @param afterPosition 지난번 결과의 lastPosition. 처음이면 null.
      *                      (어떤 모양인지는 저장소 어댑터가 정함. 작업 표에 저장해 두었다가 그대로 다시 넘김)
      */
-    StorageListingPage listFiles(String afterPosition, int size);
+    StorageListingPage listFiles(String folderPath, String afterPosition, int size);
 
     /**
      * names(폴더 folderPath 바로 안의 파일 이름들, 이름순) 중에서 저장소에 정말 있는 것만 돌려줍니다.
