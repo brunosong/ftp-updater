@@ -35,3 +35,14 @@ app:
     # 가 나옵니다. 안내받은 서버가 맞는지 확인한 뒤 그 값을 넣으세요.
     host-key-fingerprint: <SHA256:...>
     base-path: <올릴 맨 위 폴더, 예: /upload (비우면 /)>
+
+  # 저장소 종류: sftp (위의 NAS) 또는 s3 (아래의 오브젝트 스토리지)
+  storage:
+    type: sftp
+
+  # S3 접속 정보 (storage.type 이 s3 일 때). 개발 PC 는 도커 SeaweedFS (README 의 "S3 저장소 준비")
+  s3:
+    endpoint: http://localhost:8333
+    bucket: ftpupdater
+    access-key: <저장소 액세스 키>
+    secret-key: <저장소 시크릿 키>

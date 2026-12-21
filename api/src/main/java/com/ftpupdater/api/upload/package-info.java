@@ -3,9 +3,11 @@
  * 파일을 올리고, 내려받고, 지우고, 그때마다 "누가 · 언제 · 무엇을 · 어디에 · 어떻게" 했는지 기록합니다.
  * 이 프로그램의 핵심 모듈입니다.
  *
- * 흐름은 하나뿐입니다: 클라이언트 ↔ API 서버 ↔ 저장소(SFTP)
+ * 저장소는 설정(app.storage.type)으로 고릅니다: sftp(NAS) 또는 s3(오브젝트 스토리지)
  *   - 목록    : 서버 DB 에서 읽음 (저장소에 직접 묻지 않음)
- *   - 올리기  : 서버가 받아서 저장소에 저장 → 목록 DB 고침 → 기록
+ *   - 올리기  : sftp → 서버가 받아서 저장소에 저장 → 목록 DB 고침 → 기록 (중계)
+ *               s3   → 서버가 허가증 주소 발급 → 앱이 저장소의 받는 자리에 직접 올림
+ *                      → 완료 요청 → 서버가 저장소에서 확인하고 진짜 자리로 옮김 → 목록 DB 고침 → 기록
  *   - 내려받기: 서버가 저장소에서 읽어서 보냄 → 기록
  *   - 삭제    : 서버가 저장소에서 지움 → 목록 DB 고침 → 기록
  *
@@ -18,11 +20,14 @@
  *
  * 안쪽 구조 (헥사고날):
  *   domain/                    StoredFile(목록의 파일), FileRecord(기록), FileAction (순수 자바)
- *   application/               유스케이스 구현 (FileListService, UploadFileService, DownloadFileService,
- *                              DeleteFileService, FileRecordService) + 포트 정의
- *   adapter/in/web/            HTTP 요청 → 유스케이스 (FileController, FileRecordController)
+ *   application/               유스케이스 구현 (FileListService, UploadFileService, DirectUploadService,
+ *                              PendingUploadCleanupService, DownloadFileService, DeleteFileService,
+ *                              MoveService, FileRecordService) + 포트 정의
+ *   adapter/in/web/            HTTP 요청 → 유스케이스 (FileController, DirectUploadController, FileRecordController)
+ *   adapter/in/schedule/       정해진 시각 → 유스케이스 (완료하지 않은 직접 올리기 정리)
  *   adapter/out/persistence/   유스케이스 → DB 저장 (JPA)
  *   adapter/out/sftp/          유스케이스 → 저장소(SFTP) 저장·읽기·삭제
+ *   adapter/out/s3/            유스케이스 → 저장소(S3) 허가증 주소·확인·옮기기·읽기·삭제
  */
 @ApplicationModule(displayName = "업로드 (파일 올리기·내려받기·삭제와 기록)", allowedDependencies = {"common"})
 package com.ftpupdater.api.upload;

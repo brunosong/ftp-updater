@@ -1,0 +1,244 @@
+package com.ftpupdater.api;
+
+import com.ftpupdater.api.upload.application.port.in.CleanUpPendingUploadsUseCase;
+import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Properties;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * 직접 올리기(S3 허가증 주소)를 실제 저장소로 확인합니다.
+ * 확인하는 것: 기록이 빠지거나 틀리는 경우, 남의 올리기 가로채기, 완료 전에 진짜 파일이 바뀌는 경우, 정리.
+ *
+ * 저장소: 도커 brunosong-seaweedfs (localhost:8333) 의 테스트 전용 버킷 ftpupdater-test (미리 만들어 둠)
+ * 키: application-local.yaml 의 app.s3.access-key / secret-key 두 값만 꺼내 씁니다. (비밀값을 테스트 설정에 넣지 않으려고)
+ *     그 파일이나 키가 없으면 이 테스트는 건너뜁니다.
+ */
+@SpringBootTest(properties = "app.storage.type=s3")
+@ActiveProfiles("test")
+@EnabledIf("hasS3Keys")
+class S3DirectUploadApiTests {
+
+    private static final Path LOCAL_SETTINGS = Path.of("src/main/resources/application-local.yaml");
+
+    private final HttpClient storageHttp = HttpClient.newHttpClient(); // 앱처럼 저장소에 직접 보내는 용도
+
+    @Autowired
+    private WebApplicationContext context;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private CleanUpPendingUploadsUseCase cleanUpPendingUploadsUseCase;
+
+    private MockMvc mvc;
+    private String folder; // 테스트마다 다른 폴더, 테스트끼리 섞이지 않게
+
+    static boolean hasS3Keys() {
+        Properties local = loadLocalSettings();
+        return local.getProperty("app.s3.access-key") != null && local.getProperty("app.s3.secret-key") != null;
+    }
+
+    private static Properties loadLocalSettings() {
+        if (!Files.exists(LOCAL_SETTINGS)) {
+            return new Properties();
+        }
+        YamlPropertiesFactoryBean yaml = new YamlPropertiesFactoryBean();
+        yaml.setResources(new FileSystemResource(LOCAL_SETTINGS));
+        return yaml.getObject();
+    }
+
+    @DynamicPropertySource
+    static void s3Settings(DynamicPropertyRegistry registry) {
+        Properties local = loadLocalSettings();
+        registry.add("app.s3.endpoint", () -> "http://localhost:8333");
+        registry.add("app.s3.bucket", () -> "ftpupdater-test");
+        registry.add("app.s3.access-key", () -> local.getProperty("app.s3.access-key"));
+        registry.add("app.s3.secret-key", () -> local.getProperty("app.s3.secret-key"));
+    }
+
+    @BeforeEach
+    void setUp() {
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        folder = "/s3-" + UUID.randomUUID().toString().substring(0, 8);
+    }
+
+    // ───────── 도우미 ─────────
+
+    private static RequestPostProcessor loggedInAs(String username) {
+        return jwt().jwt(token -> token.subject(username).claim("name", username + "님"));
+    }
+
+    private static byte[] bytes(String text) {
+        return text.getBytes(StandardCharsets.UTF_8);
+    }
+
+    /** 올리기 시작 → (업로드 번호, 허가증 주소) */
+    private String[] start(String username, String fileName, long fileSize) throws Exception {
+        String body = "{\"folderPath\":\"" + folder + "\",\"fileName\":\"" + fileName + "\",\"fileSize\":" + fileSize + "}";
+        String response = mvc.perform(post("/api/uploads").with(loggedInAs(username))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.direct").value(true))
+                .andReturn().getResponse().getContentAsString();
+        String uploadId = JsonPath.read(response, "$.uploadId");
+        String uploadUrl = JsonPath.read(response, "$.uploadUrl");
+        return new String[]{uploadId, uploadUrl};
+    }
+
+    /** 앱이 하듯이 허가증 주소로 저장소에 직접 PUT. 저장소의 응답 코드를 돌려줌 */
+    private int putToStorage(String uploadUrl, byte[] content) throws IOException, InterruptedException {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(uploadUrl))
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(content))
+                .build();
+        return storageHttp.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+    }
+
+    /** 이 테스트 폴더의 올리기 기록 수 (NEW, OVERWRITE. 내려받기 기록은 빼고) */
+    private int recordCount() {
+        return jdbc.queryForObject("select count(*) from file_record where folder_path = ? and action in ('NEW', 'OVERWRITE')",
+                Integer.class, folder);
+    }
+
+    // ───────── 시험 ─────────
+
+    @Test
+    void 저장소에_직접_올리고_완료하면_진짜_자리에_들어가고_기록에_남는다() throws Exception {
+        String[] upload = start("kim", "배포 파일.txt", bytes("직접 올린 내용").length);
+
+        assertThat(putToStorage(upload[1], bytes("직접 올린 내용"))).isEqualTo(200);
+
+        mvc.perform(post("/api/uploads/" + upload[0] + "/complete").with(loggedInAs("kim"))
+                        .header("X-Client-Version", "2.0.0"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.action").value("NEW"))
+                .andExpect(jsonPath("$.username").value("kim"))        // 누가: 토큰에서
+                .andExpect(jsonPath("$.folderPath").value(folder))
+                .andExpect(jsonPath("$.fileName").value("배포 파일.txt"))
+                .andExpect(jsonPath("$.fileSize").value(bytes("직접 올린 내용").length))
+                .andExpect(jsonPath("$.clientVersion").value("2.0.0"));
+
+        // 목록에 보이고, 내려받으면 올린 내용
+        mvc.perform(get("/api/files").with(loggedInAs("hong")).param("folderPath", folder))
+                .andExpect(jsonPath("$[0].fileName").value("배포 파일.txt"))
+                .andExpect(jsonPath("$[0].uploadedBy").value("kim님"));
+        mvc.perform(get("/api/files/content").with(loggedInAs("hong"))
+                        .param("folderPath", folder).param("fileName", "배포 파일.txt"))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(bytes("직접 올린 내용")));
+    }
+
+    @Test
+    void 완료를_알리지_않으면_진짜_파일은_바뀌지_않는다() throws Exception {
+        // 처음 것을 올려 둠
+        String[] first = start("kim", "a.txt", bytes("처음").length);
+        putToStorage(first[1], bytes("처음"));
+        mvc.perform(post("/api/uploads/" + first[0] + "/complete").with(loggedInAs("kim")))
+                .andExpect(status().isOk());
+
+        // 같은 이름으로 다시 올리지만 완료를 알리지 않음
+        String[] second = start("kim", "a.txt", bytes("몰래 바꾼 내용").length);
+        assertThat(putToStorage(second[1], bytes("몰래 바꾼 내용"))).isEqualTo(200);
+
+        // 진짜 파일은 그대로, 올리기 기록도 처음 것 하나뿐
+        mvc.perform(get("/api/files/content").with(loggedInAs("hong"))
+                        .param("folderPath", folder).param("fileName", "a.txt"))
+                .andExpect(content().bytes(bytes("처음")));
+        assertThat(recordCount()).isEqualTo(1);
+    }
+
+    @Test
+    void 다른_사람은_내_올리기를_완료할_수_없다() throws Exception {
+        String[] upload = start("kim", "a.txt", bytes("김의 파일").length);
+        putToStorage(upload[1], bytes("김의 파일"));
+
+        mvc.perform(post("/api/uploads/" + upload[0] + "/complete").with(loggedInAs("hong")))
+                .andExpect(status().isForbidden());
+        assertThat(recordCount()).isZero();
+
+        // 시작한 사람은 완료할 수 있고, 기록의 "누가"는 시작한 사람
+        mvc.perform(post("/api/uploads/" + upload[0] + "/complete").with(loggedInAs("kim")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("kim"));
+    }
+
+    @Test
+    void 올리기_전에_완료를_알리면_거부하고_기록하지_않는다_올린_뒤에는_된다() throws Exception {
+        String[] upload = start("kim", "a.txt", bytes("내용").length);
+
+        mvc.perform(post("/api/uploads/" + upload[0] + "/complete").with(loggedInAs("kim")))
+                .andExpect(status().isConflict());
+        assertThat(recordCount()).isZero();
+
+        putToStorage(upload[1], bytes("내용"));
+        mvc.perform(post("/api/uploads/" + upload[0] + "/complete").with(loggedInAs("kim")))
+                .andExpect(status().isOk());
+
+        // 같은 완료를 한 번 더 보내도 기록은 하나
+        mvc.perform(post("/api/uploads/" + upload[0] + "/complete").with(loggedInAs("kim")))
+                .andExpect(status().isNotFound());
+        assertThat(recordCount()).isEqualTo(1);
+    }
+
+    @Test
+    void 알려_준_크기와_다른_내용은_저장소가_받지_않는다() throws Exception {
+        String[] upload = start("kim", "a.txt", 5);
+
+        int storageStatus = putToStorage(upload[1], bytes("다섯 바이트보다 훨씬 긴 내용"));
+
+        assertThat(storageStatus).isEqualTo(403); // 크기(Content-Length)가 서명에 묶여 있음
+        mvc.perform(post("/api/uploads/" + upload[0] + "/complete").with(loggedInAs("kim")))
+                .andExpect(status().isConflict());
+        assertThat(recordCount()).isZero();
+    }
+
+    @Test
+    void 기한이_지난_올리기는_정리되고_완료할_수_없다() throws Exception {
+        String[] upload = start("kim", "a.txt", bytes("내용").length);
+        putToStorage(upload[1], bytes("내용"));
+        jdbc.update("update pending_upload set expires_at = now() - interval '1 hour' where upload_id = ?", upload[0]);
+
+        int cleanedCount = cleanUpPendingUploadsUseCase.cleanUpExpired();
+
+        assertThat(cleanedCount).isGreaterThanOrEqualTo(1);
+        mvc.perform(post("/api/uploads/" + upload[0] + "/complete").with(loggedInAs("kim")))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/files").with(loggedInAs("kim")).param("folderPath", folder))
+                .andExpect(jsonPath("$").isEmpty());
+        assertThat(recordCount()).isZero();
+    }
+}

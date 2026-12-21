@@ -9,6 +9,7 @@ import org.apache.sshd.sftp.common.SftpException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -26,8 +27,11 @@ import java.util.UUID;
  *   3) 잘 끝났으면 돌려주고, 오류가 났으면 그 접속은 버림 (finally 에서 returnConnection)
  *
  * 비밀번호는 로그에 남기지 않습니다.
+ *
+ * app.storage.type 이 sftp 일 때(또는 설정이 없을 때) 만들어집니다. (s3 이면 S3FileStorage)
  */
 @Component
+@ConditionalOnProperty(name = "app.storage.type", havingValue = "sftp", matchIfMissing = true)
 class SftpFileStorage implements FileStoragePort, DisposableBean {
 
     private static final Logger log = LoggerFactory.getLogger(SftpFileStorage.class);
