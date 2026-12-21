@@ -16,7 +16,7 @@ import java.time.Duration;
  *                           (저장소에는 막 들어왔는데 목록은 아직 안 고친 순간이 있음)
  * @param maxMismatchesPerScan 작업 하나에 저장할 어긋난 곳의 최대 수. 더 찾으면 수만 셉니다.
  *                           (가져오기 전에 대사를 돌리면 저장소의 모든 파일이 "목록에 없음"이 되어 1억 줄이 쌓일 수 있음)
- * @param mismatchKeepDays     어긋난 곳 알림을 며칠 둘지. 지난 것은 매일 밤 지웁니다. (작업 줄 자체는 남김)
+ * @param mismatchKeepDays     어긋난 곳 알림을 며칠 둘지. 지난 것은 자동 대사를 시작할 때 지웁니다. (작업 줄 자체는 남김)
  */
 @ConfigurationProperties("app.storage-scan")
 public record StorageScanProperties(int pageSize, int pagesPerSlice, Duration recentChangeGrace,

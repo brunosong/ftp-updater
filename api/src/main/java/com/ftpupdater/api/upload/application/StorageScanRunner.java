@@ -54,7 +54,7 @@ class StorageScanRunner implements RunStorageScanUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(StorageScanRunner.class);
 
-    /** 매일 밤 자동으로 시작한 작업의 "누가" */
+    /** 정해진 때 자동으로 시작한 작업의 "누가" */
     static final String AUTOMATIC = "자동";
 
     /** 오래된 알림을 지울 때 한 번에 지우는 개수 (한 번에 다 지우면 DB 를 오래 잡음) */
@@ -83,12 +83,12 @@ class StorageScanRunner implements RunStorageScanUseCase {
         this.transaction = transaction;
     }
 
-    // ═════════════════════════ 매일 밤 ═════════════════════════
+    // ═════════════════════════ 정해진 때 (주 1회) ═════════════════════════
 
     @Override
-    public void startNightlyReconcile() {
+    public void startScheduledReconcile() {
         if (storageListingPort.isEmpty() || !loadStoredFilePort.sortsNamesByByteOrder()) {
-            log.debug("저장소 점검을 할 수 없는 환경이라 매일 밤 대사를 건너뜁니다.");
+            log.debug("저장소 점검을 할 수 없는 환경이라 자동 대사를 건너뜁니다.");
             return;
         }
         deleteOldMismatches();
@@ -96,7 +96,7 @@ class StorageScanRunner implements RunStorageScanUseCase {
         Optional<StorageScan> saved = scanPort.saveNewIfNoneUnfinished(
                 StorageScan.start(ScanKind.RECONCILE, null, AUTOMATIC, Instant.now()));
         if (saved.isEmpty()) {
-            log.info("진행 중인 저장소 점검이 있어서 오늘 밤 대사는 건너뜁니다.");
+            log.info("저장소 전체를 보는 점검이 진행 중이라 이번 자동 대사는 건너뜁니다.");
             return;
         }
         log.info("저장소 점검 #{} 시작 (RECONCILE): {}", saved.get().id(), AUTOMATIC);

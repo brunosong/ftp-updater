@@ -7,7 +7,7 @@
 //
 // 초기 가져오기: 저장소에 이미 있던 파일을 목록에 넣습니다. 운영을 시작할 때 한 번. (올린 사람은 "기록 없음")
 // 대사        : 이 프로그램을 거치지 않고 생기거나 사라지거나 바뀐 파일을 찾아 보여주기만 합니다. 목록은 고치지 않습니다.
-//               매일 밤 서버가 저절로 한 번 시작합니다.
+//               일주일에 한 번(한국 일요일 새벽 2시) 서버가 저절로 시작합니다.
 //
 // 점검은 서버가 뒤에서 조금씩 하므로(파일이 많으면 며칠) 이 화면은 10초마다 진행 상황을 다시 불러옵니다.
 import { useEffect, useState } from 'react';
@@ -112,7 +112,7 @@ export default function StorageScanPage({ user, onLogout, onNavigate }) {
         <button onClick={() => start('RECONCILE')} disabled={loading}>대사 지금 시작</button>
         <button onClick={loadScans} disabled={loading}>새로고침</button>
         <span className="scan-help">
-          대사는 매일 밤 저절로 돕니다. 저장소 전체는 파일이 많으면 며칠 걸릴 수 있고, 그동안에도 폴더 하나는 따로 할 수 있습니다.
+          대사는 일주일에 한 번(기본: 한국 시간 일요일 새벽 2시) 저절로 돕니다. 저장소 전체는 파일이 많으면 며칠 걸릴 수 있고, 그동안에도 폴더 하나는 따로 할 수 있습니다.
         </span>
       </section>
 
