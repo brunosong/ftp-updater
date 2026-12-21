@@ -8,9 +8,10 @@ namespace FtpUpdater.Client.Services
     /// <summary>
     /// Java API 서버와 통신하는 클래스. 서버 호출은 전부 여기에 모읍니다.
     ///
-    /// 파일은 언제나 API 서버를 거쳐서 오갑니다.
     ///   - 목록    : GET    /api/folders, /api/files     (서버 DB 에서 읽음)
-    ///   - 올리기  : PUT    /api/files?folderPath=&amp;fileName=   요청 본문이 파일 내용
+    ///   - 올리기  : POST   /api/uploads 로 먼저 물어봄. 서버의 저장소에 따라 둘 중 하나
+    ///               · S3  : 받은 허가증 주소로 저장소에 직접 PUT → POST /api/uploads/{번호}/complete
+    ///               · SFTP: PUT /api/files?folderPath=&amp;fileName=  요청 본문이 파일 내용 (서버가 중계)
     ///   - 내려받기: GET    /api/files/content?...       응답 본문이 파일 내용
     ///   - 삭제    : DELETE /api/files?...
     ///   - 기록    : GET    /api/records?...
@@ -27,10 +28,14 @@ namespace FtpUpdater.Client.Services
         private static readonly TimeSpan NormalTimeout = TimeSpan.FromSeconds(15);  // 보통 요청
         private static readonly TimeSpan FileTransferTimeout = TimeSpan.FromHours(1); // 파일 올리기·내려받기 (큰 동영상도 끝나게)
 
-        private readonly HttpClient _http;
+        private readonly HttpClient _http;          // 우리 API 서버용 (로그인 토큰이 붙음)
+        private readonly HttpClient _storageHttp;   // 파일 저장소(S3)에 직접 올릴 때용 (토큰을 붙이지 않음)
 
         public ApiClient(string baseUrl)
         {
+            _storageHttp = new HttpClient();
+            _storageHttp.Timeout = Timeout.InfiniteTimeSpan; // 보낼 때마다 시간을 따로 정합니다
+
             _http = new HttpClient();
             _http.BaseAddress = new Uri(baseUrl);
             _http.Timeout = Timeout.InfiniteTimeSpan; // 요청마다 위의 시간을 따로 정합니다 (SendAsync)
@@ -106,14 +111,107 @@ namespace FtpUpdater.Client.Services
         /// 같은 이름 파일이 서버에 있으면 덮어씁니다.
         /// 파일은 메모리에 다 올리지 않고, 읽는 대로 보냅니다.
         ///
+        /// 순서:
+        ///   1) 서버에 "올릴래요"(이름·크기)를 알립니다.
+        ///   2) 서버가 직접 올리라고 하면(저장소가 S3) 받은 주소로 저장소에 바로 보내고, 서버에 "다 올렸어요"를 알립니다.
+        ///      파일 내용이 서버를 지나가지 않습니다.
+        ///   3) 아니면(저장소가 SFTP) 예전처럼 서버로 보냅니다. 서버가 저장소에 넣어 줍니다.
+        ///
         /// 성공하면 서버가 남긴 기록(Action: NEW 또는 OVERWRITE)을 돌려줍니다.
-        /// 서버가 거부하면 ApiException, 내 PC 의 파일을 열 수 없으면 IOException / UnauthorizedAccessException
+        /// 서버나 저장소가 거부하면 ApiException, 내 PC 의 파일을 열 수 없으면 IOException / UnauthorizedAccessException
         /// </summary>
         public async Task<FileRecord> UploadFileAsync(string localPath, string folderPath)
         {
+            string fileName = Path.GetFileName(localPath);
+            long fileSize = new FileInfo(localPath).Length;
+
+            // 1) 올릴래요
+            StartUploadResponse started = await StartUploadAsync(folderPath, fileName, fileSize);
+
+            // 3) 저장소가 SFTP: 서버로 보냄
+            if (!started.Direct)
+            {
+                return await UploadThroughServerAsync(localPath, folderPath, fileName);
+            }
+
+            // 2) 저장소가 S3: 저장소로 직접 보내고, 다 올렸다고 알림
+            await PutToStorageAsync(started.UploadUrl!, localPath);
+            return await CompleteUploadAsync(started.UploadId!);
+        }
+
+        /// <summary>서버에 올리기를 시작한다고 알립니다. 저장소가 S3 이면 허가증 주소를 받습니다.</summary>
+        private async Task<StartUploadResponse> StartUploadAsync(string folderPath, string fileName, long fileSize)
+        {
+            var body = new StartUploadRequest();
+            body.FolderPath = folderPath;
+            body.FileName = fileName;
+            body.FileSize = fileSize;
+
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/uploads");
+            request.Content = JsonContent.Create(body);
+            HttpResponseMessage response = await SendAsync(request, NormalTimeout);
+            return await ReadBodyAsync<StartUploadResponse>(response);
+        }
+
+        /// <summary>
+        /// 허가증 주소(uploadUrl)로 저장소에 파일을 직접 PUT 합니다.
+        ///
+        /// 저장소용 HttpClient(_storageHttp)를 따로 씁니다. 서버용(_http)에는 로그인 토큰이 붙어 있어서,
+        /// 그걸 쓰면 우리 토큰이 저장소로 가게 되고, 저장소도 그 헤더를 모르는 서명으로 보고 거부합니다.
+        ///
+        /// 주소에는 파일 크기가 서명으로 묶여 있습니다. 크기(Content-Length)는 HttpClient 가 파일에서 읽어 붙입니다.
+        /// 주소 자체가 열쇠라서 오류 메시지에 주소를 넣지 않습니다.
+        /// </summary>
+        private async Task PutToStorageAsync(string uploadUrl, string localPath)
+        {
+            using (FileStream file = File.OpenRead(localPath))
+            using (var timer = new CancellationTokenSource(FileTransferTimeout))
+            {
+                var request = new HttpRequestMessage(HttpMethod.Put, uploadUrl);
+                request.Content = new StreamContent(file);
+
+                HttpResponseMessage response;
+                try
+                {
+                    response = await _storageHttp.SendAsync(request, timer.Token);
+                }
+                catch (HttpRequestException)
+                {
+                    throw new ApiException("파일 저장소에 연결할 수 없습니다.");
+                }
+                catch (TaskCanceledException)
+                {
+                    throw new ApiException("파일을 올리는 시간이 너무 오래 걸려서 멈췄습니다.");
+                }
+
+                using (response)
+                {
+                    if (response.StatusCode == HttpStatusCode.Forbidden)
+                    {
+                        throw new ApiException("파일 저장소가 거부했습니다. 올리기 주소가 만료되었거나, 올리는 동안 파일이 바뀌었을 수 있습니다. 다시 올려 주세요.");
+                    }
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        throw new ApiException("파일 저장소에 올리지 못했습니다. (" + (int)response.StatusCode + ")");
+                    }
+                }
+            }
+        }
+
+        /// <summary>서버에 "다 올렸어요"를 알립니다. 서버가 저장소에서 직접 확인한 뒤 기록을 남기고 돌려줍니다.</summary>
+        private async Task<FileRecord> CompleteUploadAsync(string uploadId)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/uploads/" + Uri.EscapeDataString(uploadId) + "/complete");
+            HttpResponseMessage response = await SendAsync(request, NormalTimeout);
+            return await ReadBodyAsync<FileRecord>(response);
+        }
+
+        /// <summary>파일을 서버로 보냅니다. 서버가 받아서 저장소(SFTP)에 넣습니다. (중계)</summary>
+        private async Task<FileRecord> UploadThroughServerAsync(string localPath, string folderPath, string fileName)
+        {
             var query = new List<string>();
             AddQuery(query, "folderPath", folderPath);
-            AddQuery(query, "fileName", Path.GetFileName(localPath));
+            AddQuery(query, "fileName", fileName);
 
             using (FileStream file = File.OpenRead(localPath))
             {
@@ -420,6 +518,23 @@ namespace FtpUpdater.Client.Services
         public string FolderPath { get; set; } = "";
         public string? FileName { get; set; }
         public string TargetFolderPath { get; set; } = "";
+    }
+
+    /// <summary>올리기 시작 요청 (보내는 것)</summary>
+    public class StartUploadRequest
+    {
+        public string FolderPath { get; set; } = "";
+        public string FileName { get; set; } = "";
+        public long FileSize { get; set; }
+    }
+
+    /// <summary>올리기 시작 응답 (받는 것)</summary>
+    public class StartUploadResponse
+    {
+        public bool Direct { get; set; }               // true: 저장소에 직접 올림 (S3), false: 서버로 보냄 (SFTP)
+        public string? UploadId { get; set; }          // 다 올렸다고 알릴 때 쓰는 번호
+        public string? UploadUrl { get; set; }         // 허가증 주소. 주소 자체가 열쇠라서 화면·로그에 보여주지 않음
+        public DateTimeOffset? ExpiresAt { get; set; } // 주소를 쓸 수 있는 마지막 시각
     }
 
     /// <summary>옮기기 결과 (받는 것)</summary>
