@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using FtpUpdater.Client.Models;
 using FtpUpdater.Client.Services;
 
@@ -45,6 +45,9 @@ namespace FtpUpdater.Client
         private const string DirectionUpload = "↑ 올리기";
         private const string DirectionDownload = "↓ 내려받기";
         private const string StatusWaiting = "대기";
+
+        /// <summary>전송 중일 때 상태 표시줄에 보이는 "몇 번째 / 모두 몇 개"</summary>
+        private string _transferCountText = "";
 
         // 목록에서 폴더 줄의 글자색 (파일과 구분되게)
         private readonly Color _folderRowColor = Color.FromArgb(220, 190, 120);
@@ -1424,13 +1427,41 @@ namespace FtpUpdater.Client
             return waitingCount;
         }
 
-        /// <summary>상태 표시줄의 진행 막대: 끝낸 수 / (끝낸 수 + 남은 수)</summary>
+        /// <summary>
+        /// 상태 표시줄 글자: 몇 번째 파일인지 (끝낸 수 + 1 / 끝낸 수 + 남은 수)
+        /// 진행 막대는 지금 보내는 파일 하나의 % 를 보여줍니다. (ShowUploadProgress)
+        /// </summary>
         private void ShowTransferProgress(int finishedCount)
         {
             int totalCount = finishedCount + CountWaitingRows();
-            progressTransfer.Maximum = totalCount;
-            progressTransfer.Value = finishedCount;
-            lblStatus.Text = "전송 중... " + (finishedCount + 1) + " / " + totalCount;
+            _transferCountText = (finishedCount + 1) + " / " + totalCount;
+            progressTransfer.Maximum = 100;
+            progressTransfer.Value = 0;
+            lblStatus.Text = "전송 중... " + _transferCountText;
+        }
+
+        /// <summary>
+        /// 올리는 중인 파일 하나의 진행 상황을 대기열 줄의 "상태" 칸과 상태 표시줄에 보여줍니다.
+        /// 예: "준비 중" → "보내는 중 45%" → "마무리 중"
+        /// 준비·마무리에서 오래 멈춰 있으면 파일이 아니라 서버와 주고받는 쪽이 느린 것입니다.
+        /// </summary>
+        private void ShowUploadProgress(DataGridViewRow row, UploadProgress progress)
+        {
+            int percent = 100;
+            if (progress.TotalBytes > 0)
+            {
+                percent = (int)(progress.SentBytes * 100 / progress.TotalBytes);
+            }
+
+            string text = progress.Stage;
+            if (progress.Stage == UploadProgress.StageSending)
+            {
+                text = progress.Stage + " " + percent + "%";
+            }
+
+            SetQueueStatus(row, text);
+            progressTransfer.Value = percent;
+            lblStatus.Text = "전송 중... " + _transferCountText + " · " + text;
         }
 
         /// <summary>전송 중에는 [멈춤]만, 아닐 때는 [전송 시작]만 누를 수 있게 합니다.</summary>
@@ -1511,11 +1542,12 @@ namespace FtpUpdater.Client
             string localPath = Convert.ToString(row.Cells[colQueueLocal.Index].Value) ?? "";
             string folderPath = Convert.ToString(row.Cells[colQueueRemote.Index].Value) ?? "/";
 
-            SetQueueStatus(row, "전송 중");
-            FileRecord record;
+            SetQueueStatus(row, UploadProgress.StagePreparing);
+            var progress = new Progress<UploadProgress>(value => ShowUploadProgress(row, value));
+            UploadResult result;
             try
             {
-                record = await _api.UploadFileAsync(localPath, folderPath);
+                result = await _api.UploadFileAsync(localPath, folderPath, progress);
             }
             catch (ApiException ex)
             {
@@ -1530,7 +1562,25 @@ namespace FtpUpdater.Client
                 return TransferResult.Failed("내 PC에서 파일을 열 권한이 없음: " + ex.Message);
             }
 
-            return TransferResult.Succeeded(DisplayText.FileAction(record.Action));
+            AddLog(UploadTimeText(Path.GetFileName(localPath), result));
+            return TransferResult.Succeeded(DisplayText.FileAction(result.Record.Action));
+        }
+
+        /// <summary>로그에 남길 단계별 걸린 시간. 예: "올림 보고서.pdf: 준비 0.05초 · 보내기 0.01초 · 마무리 0.12초"</summary>
+        private static string UploadTimeText(string fileName, UploadResult result)
+        {
+            string text = "올림 " + fileName + ": 준비 " + SecondsText(result.PrepareTime)
+                + " · 보내기 " + SecondsText(result.SendTime);
+            if (result.FinishTime > TimeSpan.Zero)
+            {
+                text += " · 마무리 " + SecondsText(result.FinishTime);
+            }
+            return text;
+        }
+
+        private static string SecondsText(TimeSpan time)
+        {
+            return time.TotalSeconds.ToString("0.00") + "초";
         }
 
         // ═════════════════════════ 끝난 전송 ═════════════════════════

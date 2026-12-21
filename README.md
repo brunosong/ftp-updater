@@ -409,6 +409,8 @@ aws --endpoint-url http://localhost:8333 s3 mb s3://ftpupdater-test   # 테스�
 # 저장소 점검 테스트(StorageScanApiTests)의 ftpupdater-scan-test 는 테스트가 스스로 만들고 비웁니다
 ```
 
+`application-local.yaml` 의 `app.s3.endpoint` 는 `http://127.0.0.1:8333` 으로 적습니다. `localhost` 로 적으면 데스크톱 프로그램이 IPv6 로 먼저 접속하다가 파일마다 21초를 기다립니다. (`docs/설계-결정-기록.md` T7)
+
 `application-local.yaml` 에 S3 키가 없으면 S3 테스트는 건너뜁니다. 저장소를 바꾸면(sftp ↔ s3) 목록(DB)에는 있지만 그 저장소에는 없는 파일이 생길 수 있습니다.
 저장소에 이미 파일이 있으면 관리자 페이지의 **[저장소 점검 → 초기 가져오기 시작]** 으로 목록에 넣습니다. 저장소와 목록이 어긋난 곳은 주 1회 대사가 찾아서 같은 화면에 보여줍니다.
 

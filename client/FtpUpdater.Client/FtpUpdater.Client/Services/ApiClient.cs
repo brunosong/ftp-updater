@@ -1,3 +1,4 @@
+﻿using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -119,26 +120,60 @@ namespace FtpUpdater.Client.Services
         ///      파일 내용이 서버를 지나가지 않습니다.
         ///   3) 아니면(저장소가 SFTP) 예전처럼 서버로 보냅니다. 서버가 저장소에 넣어 줍니다.
         ///
-        /// 성공하면 서버가 남긴 기록(Action: NEW 또는 OVERWRITE)을 돌려줍니다.
+        /// 진행 상황은 progress 로 알립니다: "준비 중" → "보내는 중"(보낸 바이트) → "마무리 중".
+        /// 단계마다 걸린 시간도 재서 돌려줍니다. 느릴 때 파일 보내기가 느린지, 앞뒤 준비가 느린지 보려고.
+        ///
+        /// 성공하면 서버가 남긴 기록(Action: NEW 또는 OVERWRITE)과 걸린 시간을 돌려줍니다.
         /// 서버나 저장소가 거부하면 ApiException, 내 PC 의 파일을 열 수 없으면 IOException / UnauthorizedAccessException
         /// </summary>
-        public async Task<FileRecord> UploadFileAsync(string localPath, string folderPath)
+        public async Task<UploadResult> UploadFileAsync(string localPath, string folderPath, IProgress<UploadProgress>? progress)
         {
             string fileName = Path.GetFileName(localPath);
             long fileSize = new FileInfo(localPath).Length;
+            var result = new UploadResult();
+            var stopwatch = Stopwatch.StartNew();
 
             // 1) 올릴래요
+            ReportStage(progress, UploadProgress.StagePreparing, 0, fileSize);
             StartUploadResponse started = await StartUploadAsync(folderPath, fileName, fileSize);
+            result.PrepareTime = stopwatch.Elapsed;
 
-            // 3) 저장소가 SFTP: 서버로 보냄
+            // 보낸 바이트 수를 받으면 "보내는 중" 진행 상황으로 바꿔서 알림
+            var sentBytes = new Progress<long>(sent => ReportStage(progress, UploadProgress.StageSending, sent, fileSize));
+            ReportStage(progress, UploadProgress.StageSending, 0, fileSize);
+
+            // 3) 저장소가 SFTP: 서버로 보냄 (서버가 저장소에 넣을 때까지가 "보내기"에 들어감)
             if (!started.Direct)
             {
-                return await UploadThroughServerAsync(localPath, folderPath, fileName);
+                stopwatch.Restart();
+                result.Record = await UploadThroughServerAsync(localPath, folderPath, fileName, sentBytes);
+                result.SendTime = stopwatch.Elapsed;
+                return result;
             }
 
             // 2) 저장소가 S3: 저장소로 직접 보내고, 다 올렸다고 알림
-            await PutToStorageAsync(started.UploadUrl!, localPath);
-            return await CompleteUploadAsync(started.UploadId!);
+            stopwatch.Restart();
+            await PutToStorageAsync(started.UploadUrl!, localPath, sentBytes);
+            result.SendTime = stopwatch.Elapsed;
+
+            ReportStage(progress, UploadProgress.StageFinishing, fileSize, fileSize);
+            stopwatch.Restart();
+            result.Record = await CompleteUploadAsync(started.UploadId!);
+            result.FinishTime = stopwatch.Elapsed;
+            return result;
+        }
+
+        private static void ReportStage(IProgress<UploadProgress>? progress, string stage, long sentBytes, long totalBytes)
+        {
+            if (progress == null)
+            {
+                return;
+            }
+            var value = new UploadProgress();
+            value.Stage = stage;
+            value.SentBytes = sentBytes;
+            value.TotalBytes = totalBytes;
+            progress.Report(value);
         }
 
         /// <summary>서버에 올리기를 시작한다고 알립니다. 저장소가 S3 이면 허가증 주소를 받습니다.</summary>
@@ -164,13 +199,13 @@ namespace FtpUpdater.Client.Services
         /// 주소에는 파일 크기가 서명으로 묶여 있습니다. 크기(Content-Length)는 HttpClient 가 파일에서 읽어 붙입니다.
         /// 주소 자체가 열쇠라서 오류 메시지에 주소를 넣지 않습니다.
         /// </summary>
-        private async Task PutToStorageAsync(string uploadUrl, string localPath)
+        private async Task PutToStorageAsync(string uploadUrl, string localPath, IProgress<long> sentBytes)
         {
             using (FileStream file = File.OpenRead(localPath))
             using (var timer = new CancellationTokenSource(FileTransferTimeout))
             {
                 var request = new HttpRequestMessage(HttpMethod.Put, uploadUrl);
-                request.Content = new StreamContent(file);
+                request.Content = new ProgressFileContent(file, sentBytes);
 
                 HttpResponseMessage response;
                 try
@@ -209,7 +244,7 @@ namespace FtpUpdater.Client.Services
         }
 
         /// <summary>파일을 서버로 보냅니다. 서버가 받아서 저장소(SFTP)에 넣습니다. (중계)</summary>
-        private async Task<FileRecord> UploadThroughServerAsync(string localPath, string folderPath, string fileName)
+        private async Task<FileRecord> UploadThroughServerAsync(string localPath, string folderPath, string fileName, IProgress<long> sentBytes)
         {
             var query = new List<string>();
             AddQuery(query, "folderPath", folderPath);
@@ -217,7 +252,7 @@ namespace FtpUpdater.Client.Services
 
             using (FileStream file = File.OpenRead(localPath))
             {
-                var body = new StreamContent(file);
+                var body = new ProgressFileContent(file, sentBytes);
                 body.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
 
                 var request = new HttpRequestMessage(HttpMethod.Put, "/api/files?" + string.Join("&", query));
@@ -551,6 +586,27 @@ namespace FtpUpdater.Client.Services
     }
 
     /// <summary>올리기 시작 응답 (받는 것)</summary>
+    /// <summary>올리는 중인 파일 하나의 진행 상황 (화면의 진행 막대용)</summary>
+    public class UploadProgress
+    {
+        public const string StagePreparing = "준비 중";   // 서버에 "올릴래요"를 알리는 중
+        public const string StageSending = "보내는 중";   // 파일 내용을 보내는 중
+        public const string StageFinishing = "마무리 중"; // 서버가 저장소에서 확인하고 기록하는 중
+
+        public string Stage { get; set; } = "";
+        public long SentBytes { get; set; }
+        public long TotalBytes { get; set; }
+    }
+
+    /// <summary>파일 하나를 올린 결과: 서버가 남긴 기록 + 단계마다 걸린 시간</summary>
+    public class UploadResult
+    {
+        public FileRecord Record { get; set; } = new FileRecord();
+        public TimeSpan PrepareTime { get; set; }  // 준비 ("올릴래요" 요청)
+        public TimeSpan SendTime { get; set; }     // 파일 내용 보내기
+        public TimeSpan FinishTime { get; set; }   // 마무리 ("다 올렸어요" 요청). 서버를 거쳐 올리면 0
+    }
+
     public class StartUploadResponse
     {
         public bool Direct { get; set; }               // true: 저장소에 직접 올림 (S3), false: 서버로 보냄 (SFTP)

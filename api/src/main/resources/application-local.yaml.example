@@ -42,7 +42,9 @@ app:
 
   # S3 접속 정보 (storage.type 이 s3 일 때). 개발 PC 는 도커 SeaweedFS (README 의 "S3 저장소 준비")
   s3:
-    endpoint: http://localhost:8333
+    # localhost 가 아니라 127.0.0.1 로 적습니다. 허가증 주소에 이 주소가 그대로 들어가는데,
+    # localhost 로 쓰면 데스크톱 프로그램(.NET)이 IPv6(::1)로 먼저 접속하다가 21초를 기다립니다. (도커 저장소는 IPv4 만 응답)
+    endpoint: http://127.0.0.1:8333
     bucket: ftpupdater
     access-key: <저장소 액세스 키>
     secret-key: <저장소 시크릿 키>
