@@ -3,9 +3,12 @@ package com.ftpupdater.api.upload.adapter.out.persistence;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -50,4 +53,22 @@ interface StoredFileJpaRepository extends JpaRepository<StoredFileJpaEntity, Lon
     @Modifying
     @Query("delete from StoredFileJpaEntity f where f.folderPath = :folderPath and f.fileName = :fileName")
     int deleteFile(@Param("folderPath") String folderPath, @Param("fileName") String fileName);
+
+    // ───────── 저장소 점검용 ─────────
+
+    /** 폴더 안에서 이름이 names 중 하나인 파일들 (UNIQUE (folder_path, file_name) 인덱스를 탐) */
+    List<StoredFileJpaEntity> findByFolderPathAndFileNameIn(String folderPath, Collection<String> fileNames);
+
+    /**
+     * 없을 때만 넣습니다. 넣었으면 1, 이미 있었으면 0.
+     * "있나 보고 넣기" 사이에 누가 같은 파일을 올렸어도 그 줄을 덮어쓰지 않고, 오류도 나지 않습니다.
+     */
+    @Modifying
+    @NativeQuery("""
+            insert into stored_file (folder_path, file_name, file_size, modified_at, uploaded_by)
+            values (:folderPath, :fileName, :fileSize, :modifiedAt, null)
+            on conflict (folder_path, file_name) do nothing
+            """)
+    int insertIfAbsent(@Param("folderPath") String folderPath, @Param("fileName") String fileName,
+                       @Param("fileSize") long fileSize, @Param("modifiedAt") Instant modifiedAt);
 }

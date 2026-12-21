@@ -4,6 +4,9 @@ import com.ftpupdater.api.common.web.ApiError;
 import com.ftpupdater.api.upload.application.port.in.FileTooLargeException;
 import com.ftpupdater.api.upload.application.port.in.InvalidMoveException;
 import com.ftpupdater.api.upload.application.port.in.MoveTargetExistsException;
+import com.ftpupdater.api.upload.application.port.in.StorageScanAlreadyRunningException;
+import com.ftpupdater.api.upload.application.port.in.StorageScanNotFoundException;
+import com.ftpupdater.api.upload.application.port.in.StorageScanNotSupportedException;
 import com.ftpupdater.api.upload.application.port.in.StoredFileNotFoundException;
 import com.ftpupdater.api.upload.application.port.in.StoredFolderNotFoundException;
 import com.ftpupdater.api.upload.application.port.in.UploadNotFoundException;
@@ -92,6 +95,29 @@ class UploadExceptionHandler {
     }
 
     /** 저장소 접속을 모두 다른 작업이 쓰는 중 → 503 (잠시 후 다시). 목록과 기록은 바뀌지 않음 */
+    /** 저장소 점검: 이 저장소·DB 에서는 할 수 없음 (예: SFTP) */
+    @ExceptionHandler(StorageScanNotSupportedException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    ApiError handleStorageScanNotSupported(StorageScanNotSupportedException e) {
+        log.info("저장소 점검 불가: {}", e.getMessage());
+        return new ApiError("STORAGE_SCAN_NOT_SUPPORTED", e.getMessage());
+    }
+
+    /** 저장소 점검: 끝나지 않은 작업이 이미 있음 */
+    @ExceptionHandler(StorageScanAlreadyRunningException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    ApiError handleStorageScanAlreadyRunning(StorageScanAlreadyRunningException e) {
+        log.info("저장소 점검 중복 시작 요청");
+        return new ApiError("STORAGE_SCAN_ALREADY_RUNNING", e.getMessage());
+    }
+
+    /** 저장소 점검: 없는 작업 번호 */
+    @ExceptionHandler(StorageScanNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    ApiError handleStorageScanNotFound(StorageScanNotFoundException e) {
+        return new ApiError("STORAGE_SCAN_NOT_FOUND", e.getMessage());
+    }
+
     @ExceptionHandler(StorageBusyException.class)
     @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
     ApiError handleStorageBusy(StorageBusyException e) {

@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -92,6 +93,31 @@ class StoredFilePersistenceAdapter implements LoadStoredFilePort, SaveStoredFile
         return files;
     }
 
+    // ───────── 저장소 점검용 ─────────
+
+    @Override
+    public Map<String, StoredFile> findFilesNamed(String folderPath, Collection<String> names) {
+        Map<String, StoredFile> filesByName = new HashMap<>();
+        if (names.isEmpty()) {
+            return filesByName;
+        }
+        for (StoredFileJpaEntity entity : fileRepository.findByFolderPathAndFileNameIn(folderPath, names)) {
+            filesByName.put(entity.getFileName(), toDomain(entity));
+        }
+        return filesByName;
+    }
+
+    @Override
+    public Optional<String> findNextFolderPath(String afterPath) {
+        return folderRepository.findNextPath(afterPath);
+    }
+
+    @Override
+    public boolean sortsNamesByByteOrder() {
+        String collation = folderRepository.findDatabaseCollation();
+        return "C".equals(collation) || "POSIX".equals(collation);
+    }
+
     // ═════════════════════════ 쓰기 ═════════════════════════
 
     @Override
@@ -136,6 +162,37 @@ class StoredFilePersistenceAdapter implements LoadStoredFilePort, SaveStoredFile
         }
         for (StoredFileJpaEntity file : fileRepository.findAllInside(folderPath, children)) {
             file.moveTo(FolderPaths.replaceStart(file.getFolderPath(), folderPath, newFolderPath));
+        }
+    }
+
+    /**
+     * 초기 가져오기: 없는 것만 넣습니다. 폴더도 없는 것만 넣습니다.
+     * 줄마다 INSERT ... ON CONFLICT DO NOTHING 이라 동시에 누가 올려도 그 사람의 줄을 덮어쓰지 않습니다.
+     */
+    @Override
+    @Transactional
+    public int addFilesIfAbsent(List<StoredFile> files) {
+        Set<String> checkedFolders = new HashSet<>();
+        int addedCount = 0;
+        for (StoredFile file : files) {
+            if (checkedFolders.add(file.folderPath())) {
+                addFolderIfAbsent(file.folderPath());
+            }
+            addedCount += fileRepository.insertIfAbsent(file.folderPath(), file.fileName(), file.fileSize(),
+                    file.modifiedAt());
+        }
+        return addedCount;
+    }
+
+    /** 폴더와 그 위 폴더들을 없는 것만 넣습니다. 이미 있는 폴더를 만나면 그 위도 있으므로 멈춥니다. */
+    private void addFolderIfAbsent(String folderPath) {
+        String path = folderPath;
+        while (!FolderPaths.ROOT.equals(path)) {
+            int inserted = folderRepository.insertIfAbsent(path, FolderPaths.parentOf(path));
+            if (inserted == 0) {
+                return;
+            }
+            path = FolderPaths.parentOf(path);
         }
     }
 

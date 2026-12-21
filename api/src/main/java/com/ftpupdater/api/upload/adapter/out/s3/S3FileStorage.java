@@ -6,18 +6,11 @@ import com.ftpupdater.api.upload.application.port.out.FileStorageException;
 import com.ftpupdater.api.upload.application.port.out.FileStoragePort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.DisposableBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
-import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
-import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
-import software.amazon.awssdk.core.checksums.RequestChecksumCalculation;
-import software.amazon.awssdk.core.checksums.ResponseChecksumValidation;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.ResponseTransformer;
-import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
@@ -28,7 +21,6 @@ import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequ
 
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.URI;
 import java.util.OptionalLong;
 
 /**
@@ -48,7 +40,7 @@ import java.util.OptionalLong;
  */
 @Component
 @ConditionalOnProperty(name = "app.storage.type", havingValue = "s3")
-class S3FileStorage implements FileStoragePort, DirectUploadPort, DisposableBean {
+class S3FileStorage implements FileStoragePort, DirectUploadPort {
 
     private static final Logger log = LoggerFactory.getLogger(S3FileStorage.class);
 
@@ -59,56 +51,11 @@ class S3FileStorage implements FileStoragePort, DirectUploadPort, DisposableBean
     private final S3Client s3Client;       // 서버가 저장소에 직접 보내는 요청 (확인, 복사, 지우기, 읽기)
     private final S3Presigner presigner;   // 허가증 주소 만들기 (저장소와 통신하지 않고 서명만)
 
-    S3FileStorage(S3Properties properties) {
-        checkConfigured(properties);
+    /** 두 도구는 S3ClientConfig 가 만들어 줍니다. (닫는 일도 그쪽에서) */
+    S3FileStorage(S3Properties properties, S3Client s3Client, S3Presigner presigner) {
         this.properties = properties;
-
-        StaticCredentialsProvider credentials = StaticCredentialsProvider.create(
-                AwsBasicCredentials.create(properties.accessKey(), properties.secretKey()));
-        URI endpoint = URI.create(properties.endpoint());
-        Region region = Region.of(properties.region());
-
-        this.s3Client = S3Client.builder()
-                .endpointOverride(endpoint)
-                .region(region)
-                .credentialsProvider(credentials)
-                // 주소 모양을 http://저장소/버킷/키 로. (기본값 http://버킷.저장소/키 는 로컬 SeaweedFS 에서 이름을 못 찾음)
-                .forcePathStyle(true)
-                // 새 SDK 는 요청마다 CRC 검사값을 붙이는데, AWS 가 아닌 S3 호환 저장소는 모르는 경우가 있어서
-                // 저장소가 꼭 요구할 때만 붙이게 합니다.
-                .requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED)
-                .responseChecksumValidation(ResponseChecksumValidation.WHEN_REQUIRED)
-                .build();
-
-        this.presigner = S3Presigner.builder()
-                .endpointOverride(endpoint)
-                .region(region)
-                .credentialsProvider(credentials)
-                .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(true).build())
-                .build();
-
-        log.info("S3 저장소 사용: {} 버킷 {}", properties.endpoint(), properties.bucket());
-    }
-
-    /** s3 를 고르고도 설정을 빠뜨렸으면 서버가 켜질 때 바로 알려 줍니다. (시크릿 키 값은 로그에 남기지 않음) */
-    private static void checkConfigured(S3Properties properties) {
-        if (isBlank(properties.endpoint()) || isBlank(properties.bucket())) {
-            throw new IllegalStateException("S3 저장소 주소 또는 버킷 설정이 없습니다. (app.s3.endpoint, app.s3.bucket)");
-        }
-        if (isBlank(properties.accessKey()) || isBlank(properties.secretKey())) {
-            throw new IllegalStateException("S3 저장소 키 설정이 없습니다. (app.s3.access-key, app.s3.secret-key)");
-        }
-    }
-
-    private static boolean isBlank(String text) {
-        return text == null || text.isBlank();
-    }
-
-    /** 서버가 꺼질 때 저장소 접속을 닫습니다. */
-    @Override
-    public void destroy() {
-        s3Client.close();
-        presigner.close();
+        this.s3Client = s3Client;
+        this.presigner = presigner;
     }
 
     // ═════════════════════════ 직접 올리기 (DirectUploadPort) ═════════════════════════
