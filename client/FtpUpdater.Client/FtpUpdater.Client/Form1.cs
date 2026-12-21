@@ -474,7 +474,7 @@ namespace FtpUpdater.Client
 
             if (rootNode.Nodes.Count == 0)
             {
-                AddLog("서버에 폴더가 없습니다. 처음이면 툴바의 [동기화]로 저장소의 파일 목록을 가져오세요.");
+                AddLog("서버에 폴더가 없습니다. 처음이면 관리자가 관리자 페이지의 [저장소 점검 → 초기 가져오기]로 저장소의 파일을 목록에 넣습니다.");
             }
         }
 
@@ -1676,13 +1676,14 @@ namespace FtpUpdater.Client
         }
 
         /// <summary>
-        /// 동기화: 이 버전에서는 뺐습니다. (목록은 이 프로그램으로 올리고 지울 때만 바뀝니다)
+        /// 동기화: 이 프로그램에서는 하지 않습니다. 저장소와 목록 맞추기는 관리자 페이지의 [저장소 점검]이 합니다.
         /// 화면의 [동기화] 버튼과 메뉴는 Visual Studio 디자이너에서 지우면 됩니다.
         /// </summary>
         private void Sync_Click(object? sender, EventArgs e)
         {
             MessageBox.Show(this,
-                "동기화 기능은 이 버전에서 뺐습니다.\n"
+                "저장소와 목록 맞추기는 이 프로그램에서 하지 않습니다.\n"
+                + "관리자가 관리자 페이지의 [저장소 점검]에서 합니다. (대사는 매일 밤 저절로 돕니다)\n"
                 + "서버의 파일 목록은 이 프로그램으로 올리거나 지울 때 서버가 바로 고칩니다.",
                 "동기화", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
