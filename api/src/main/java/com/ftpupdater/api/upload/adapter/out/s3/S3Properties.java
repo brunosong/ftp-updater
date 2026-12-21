@@ -14,6 +14,7 @@ import java.time.Duration;
  * @param accessKey       저장소 계정 이름
  * @param secretKey       저장소 계정 비밀키 (비밀값)
  * @param uploadUrlExpiry 올리기 주소를 쓸 수 있는 시간
+ * @param downloadUrlExpiry 내려받기 주소로 받기를 시작할 수 있는 시간
  */
 @ConfigurationProperties("app.s3")
 public record S3Properties(
@@ -22,5 +23,6 @@ public record S3Properties(
         String bucket,
         String accessKey,
         String secretKey,
-        Duration uploadUrlExpiry) {
+        Duration uploadUrlExpiry,
+        Duration downloadUrlExpiry) {
 }

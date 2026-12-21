@@ -1,5 +1,7 @@
 package com.ftpupdater.api.upload.adapter.out.s3;
 
+import com.ftpupdater.api.upload.application.port.out.DirectDownloadPort;
+import com.ftpupdater.api.upload.application.port.out.DirectDownloadTarget;
 import com.ftpupdater.api.upload.application.port.out.DirectUploadPort;
 import com.ftpupdater.api.upload.application.port.out.DirectUploadTarget;
 import com.ftpupdater.api.upload.application.port.out.FileStorageException;
@@ -17,6 +19,7 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.model.S3Object;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
 
 import java.io.InputStream;
@@ -27,10 +30,10 @@ import java.util.OptionalLong;
  * [출력 어댑터] 파일 저장소를 S3(오브젝트 스토리지)로 구현합니다. (AWS SDK for Java v2)
  * app.storage.type 이 s3 일 때만 만들어집니다. (sftp 이면 SftpFileStorage)
  *
- * 두 가지 일을 합니다.
- *   - DirectUploadPort : 앱이 저장소에 직접 올리는 일. 허가증 주소 만들기, 올라온 파일 확인, 진짜 자리로 옮기기
- *   - FileStoragePort  : 서버가 대신 하는 일. 내려받기(읽기), 지우기, 옮기기
- *                        (내려받기도 나중에 허가증 주소로 바꿀 예정. 지금은 서버를 지나감)
+ * 세 가지 일을 합니다.
+ *   - DirectUploadPort   : 앱이 저장소에 직접 올리는 일. 허가증 주소 만들기, 올라온 파일 확인, 진짜 자리로 옮기기
+ *   - DirectDownloadPort : 앱이 저장소에서 직접 내려받는 일. 진짜 자리의 파일 하나를 GET 할 허가증 주소 만들기
+ *   - FileStoragePort    : 서버가 대신 하는 일. 읽기(예전 앱의 중계 내려받기), 지우기, 옮기기
  *
  * 저장소 안의 이름(키) 규칙. 두 곳을 앞머리로 나눠서 사용자의 폴더 이름과 절대 겹치지 않게 합니다.
  *   files/배포/a.zip        진짜 파일. 폴더 /배포 의 a.zip  (맨 위 폴더 / 의 a.zip 은 files/a.zip)
@@ -40,7 +43,7 @@ import java.util.OptionalLong;
  */
 @Component
 @ConditionalOnProperty(name = "app.storage.type", havingValue = "s3")
-class S3FileStorage implements FileStoragePort, DirectUploadPort {
+class S3FileStorage implements FileStoragePort, DirectUploadPort, DirectDownloadPort {
 
     private static final Logger log = LoggerFactory.getLogger(S3FileStorage.class);
 
@@ -113,6 +116,22 @@ class S3FileStorage implements FileStoragePort, DirectUploadPort {
     @Override
     public void deleteReceived(String uploadId) {
         deleteObject(incomingKey(uploadId));
+    }
+
+    // ═════════════════════════ 직접 내려받기 (DirectDownloadPort) ═════════════════════════
+
+    /**
+     * 진짜 자리(files/...)의 파일 하나를 GET 할 수 있는 허가증 주소를 만듭니다.
+     * 주소에 서명으로 묶이는 것: 버킷과 키(이 파일 하나), 방법(GET), 만든 시각과 유효 시간.
+     * 그래서 이 주소로는 이 파일만, 받기만, 유효 시간 안에만 할 수 있습니다.
+     */
+    @Override
+    public DirectDownloadTarget createDownloadTarget(String folderPath, String fileName) {
+        String key = fileKey(folderPath, fileName);
+        PresignedGetObjectRequest presigned = presigner.presignGetObject(builder -> builder
+                .signatureDuration(properties.downloadUrlExpiry())
+                .getObjectRequest(get -> get.bucket(properties.bucket()).key(key)));
+        return new DirectDownloadTarget(presigned.url().toString(), presigned.expiration());
     }
 
     // ═════════════════════════ 서버가 대신 하는 일 (FileStoragePort) ═════════════════════════

@@ -134,7 +134,56 @@ class S3DirectUploadApiTests {
                 Integer.class, folder);
     }
 
+    /** 앱이 하듯이 올리기 시작 → 저장소에 PUT → 완료 */
+    private void uploadDirect(String username, String fileName, byte[] content) throws Exception {
+        String[] upload = start(username, fileName, content.length);
+        assertThat(putToStorage(upload[1], content)).isEqualTo(200);
+        mvc.perform(post("/api/uploads/" + upload[0] + "/complete").with(loggedInAs(username)))
+                .andExpect(status().isOk());
+    }
+
+    /** 이 테스트 폴더의 내려받기 기록 수 */
+    private int downloadRecordCount() {
+        return jdbc.queryForObject("select count(*) from file_record where folder_path = ? and action = 'DOWNLOAD'",
+                Integer.class, folder);
+    }
+
     // ───────── 시험 ─────────
+
+    @Test
+    void 직접_내려받기는_주소를_내줄_때_누가_받았는지_기록하고_그_주소로_받은_내용이_맞다() throws Exception {
+        uploadDirect("kim", "보고서.txt", bytes("내려받을 내용"));
+
+        String body = "{\"folderPath\":\"" + folder + "\",\"fileName\":\"보고서.txt\"}";
+        String response = mvc.perform(post("/api/downloads").with(loggedInAs("hong"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.direct").value(true))
+                .andExpect(jsonPath("$.fileSize").value(bytes("내려받을 내용").length))
+                .andReturn().getResponse().getContentAsString();
+
+        // 기록: 누가(토큰의 hong), 무엇을
+        assertThat(downloadRecordCount()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select username from file_record where folder_path = ? and action = 'DOWNLOAD'",
+                String.class, folder)).isEqualTo("hong");
+
+        // 앱이 하듯이 주소로 저장소에서 바로 받기
+        String downloadUrl = JsonPath.read(response, "$.downloadUrl");
+        HttpResponse<byte[]> downloaded = storageHttp.send(HttpRequest.newBuilder(URI.create(downloadUrl)).GET().build(),
+                HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(downloaded.statusCode()).isEqualTo(200);
+        assertThat(downloaded.body()).isEqualTo(bytes("내려받을 내용"));
+    }
+
+    @Test
+    void 목록에_없는_파일은_내려받기_주소를_주지_않고_기록하지_않는다() throws Exception {
+        String body = "{\"folderPath\":\"" + folder + "\",\"fileName\":\"없는 파일.txt\"}";
+        mvc.perform(post("/api/downloads").with(loggedInAs("hong"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound());
+
+        assertThat(downloadRecordCount()).isZero();
+    }
 
     @Test
     void 저장소에_직접_올리고_완료하면_진짜_자리에_들어가고_기록에_남는다() throws Exception {

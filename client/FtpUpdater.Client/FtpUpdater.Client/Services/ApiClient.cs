@@ -126,7 +126,7 @@ namespace FtpUpdater.Client.Services
         /// 성공하면 서버가 남긴 기록(Action: NEW 또는 OVERWRITE)과 걸린 시간을 돌려줍니다.
         /// 서버나 저장소가 거부하면 ApiException, 내 PC 의 파일을 열 수 없으면 IOException / UnauthorizedAccessException
         /// </summary>
-        public async Task<UploadResult> UploadFileAsync(string localPath, string folderPath, IProgress<UploadProgress>? progress)
+        public async Task<UploadResult> UploadFileAsync(string localPath, string folderPath, IProgress<TransferProgress>? progress)
         {
             string fileName = Path.GetFileName(localPath);
             long fileSize = new FileInfo(localPath).Length;
@@ -134,13 +134,13 @@ namespace FtpUpdater.Client.Services
             var stopwatch = Stopwatch.StartNew();
 
             // 1) 올릴래요
-            ReportStage(progress, UploadProgress.StagePreparing, 0, fileSize);
+            ReportStage(progress, TransferProgress.StagePreparing, 0, fileSize);
             StartUploadResponse started = await StartUploadAsync(folderPath, fileName, fileSize);
             result.PrepareTime = stopwatch.Elapsed;
 
             // 보낸 바이트 수를 받으면 "보내는 중" 진행 상황으로 바꿔서 알림
-            var sentBytes = new Progress<long>(sent => ReportStage(progress, UploadProgress.StageSending, sent, fileSize));
-            ReportStage(progress, UploadProgress.StageSending, 0, fileSize);
+            var sentBytes = new Progress<long>(sent => ReportStage(progress, TransferProgress.StageSending, sent, fileSize));
+            ReportStage(progress, TransferProgress.StageSending, 0, fileSize);
 
             // 3) 저장소가 SFTP: 서버로 보냄 (서버가 저장소에 넣을 때까지가 "보내기"에 들어감)
             if (!started.Direct)
@@ -156,20 +156,20 @@ namespace FtpUpdater.Client.Services
             await PutToStorageAsync(started.UploadUrl!, localPath, sentBytes);
             result.SendTime = stopwatch.Elapsed;
 
-            ReportStage(progress, UploadProgress.StageFinishing, fileSize, fileSize);
+            ReportStage(progress, TransferProgress.StageFinishing, fileSize, fileSize);
             stopwatch.Restart();
             result.Record = await CompleteUploadAsync(started.UploadId!);
             result.FinishTime = stopwatch.Elapsed;
             return result;
         }
 
-        private static void ReportStage(IProgress<UploadProgress>? progress, string stage, long sentBytes, long totalBytes)
+        private static void ReportStage(IProgress<TransferProgress>? progress, string stage, long sentBytes, long totalBytes)
         {
             if (progress == null)
             {
                 return;
             }
-            var value = new UploadProgress();
+            var value = new TransferProgress();
             value.Stage = stage;
             value.SentBytes = sentBytes;
             value.TotalBytes = totalBytes;
@@ -268,24 +268,50 @@ namespace FtpUpdater.Client.Services
         /// <summary>
         /// 서버의 파일을 내려받아 localPath 에 저장합니다. 서버가 "누가 내려받았는지" 기록합니다.
         ///
+        /// 순서:
+        ///   1) 서버에 "받을래요"를 알립니다. 서버가 권한·목록을 확인하고 기록을 남깁니다.
+        ///   2) 서버가 직접 받으라고 하면(저장소가 S3) 받은 주소로 저장소에서 바로 받습니다. 파일 내용이 서버를 지나가지 않습니다.
+        ///      아니면(저장소가 SFTP) 예전처럼 서버에서 받습니다.
+        ///
         /// 안전하게 저장하는 순서:
-        ///   1) "파일이름.downloading" 임시 파일로 끝까지 받습니다. (받는 대로 디스크에 써서 메모리에 다 올리지 않음)
-        ///   2) 진짜 이름으로 바꿉니다. 같은 이름 파일이 있으면 바꿔 씁니다.
+        ///   - "파일이름.downloading" 임시 파일로 끝까지 받습니다. (받는 대로 디스크에 써서 메모리에 다 올리지 않음)
+        ///   - 받은 크기가 서버가 알려 준 크기와 같은지 확인합니다. (중간에 끊겼는데 성공으로 보이지 않게)
+        ///   - 진짜 이름으로 바꿉니다. 같은 이름 파일이 있으면 바꿔 씁니다.
         /// 중간에 실패하면 임시 파일을 지우고, 원래 있던 파일은 그대로 둡니다.
         ///
         /// 서버가 거부하면 ApiException, 내 PC 에 쓸 수 없으면 IOException / UnauthorizedAccessException
         /// </summary>
-        public async Task DownloadFileAsync(string folderPath, string fileName, string localPath)
+        public async Task<DownloadResult> DownloadFileAsync(string folderPath, string fileName, string localPath,
+            IProgress<TransferProgress>? progress)
         {
-            var query = new List<string>();
-            AddQuery(query, "folderPath", folderPath);
-            AddQuery(query, "fileName", fileName);
-            string url = "/api/files/content?" + string.Join("&", query);
+            var result = new DownloadResult();
+            var stopwatch = Stopwatch.StartNew();
 
+            // 1) 받을래요
+            ReportStage(progress, TransferProgress.StagePreparing, 0, 0);
+            StartDownloadResponse started = await StartDownloadAsync(folderPath, fileName);
+            result.Direct = started.Direct;
+            result.PrepareTime = stopwatch.Elapsed;
+
+            long totalBytes = started.FileSize ?? 0;
+            var receivedBytes = new Progress<long>(received =>
+                ReportStage(progress, TransferProgress.StageReceiving, received, totalBytes));
+            ReportStage(progress, TransferProgress.StageReceiving, 0, totalBytes);
+
+            // 2) 받기
             string tempPath = localPath + ".downloading";
+            stopwatch.Restart();
             try
             {
-                await ReceiveToFileAsync(url, tempPath);
+                if (started.Direct)
+                {
+                    await ReceiveFromStorageAsync(started.DownloadUrl!, tempPath, receivedBytes);
+                    CheckReceivedSize(tempPath, totalBytes);
+                }
+                else
+                {
+                    await ReceiveFromServerAsync(ContentUrl(folderPath, fileName), tempPath, receivedBytes);
+                }
                 File.Move(tempPath, localPath, true);
             }
             catch (Exception)
@@ -293,10 +319,38 @@ namespace FtpUpdater.Client.Services
                 DeleteQuietly(tempPath);
                 throw;
             }
+            result.ReceiveTime = stopwatch.Elapsed;
+            return result;
         }
 
-        /// <summary>url 에서 파일 내용을 받아 path 에 씁니다.</summary>
-        private async Task ReceiveToFileAsync(string url, string path)
+        /// <summary>서버에 내려받기를 시작한다고 알립니다. 저장소가 S3 이면 허가증 주소를 받습니다. (이때 서버가 기록)</summary>
+        private async Task<StartDownloadResponse> StartDownloadAsync(string folderPath, string fileName)
+        {
+            var body = new StartDownloadRequest();
+            body.FolderPath = folderPath;
+            body.FileName = fileName;
+
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/downloads");
+            request.Content = JsonContent.Create(body);
+            HttpResponseMessage response = await SendAsync(request, NormalTimeout);
+            return await ReadBodyAsync<StartDownloadResponse>(response);
+        }
+
+        /// <summary>서버를 거쳐 받는 주소 (저장소가 SFTP 일 때)</summary>
+        private static string ContentUrl(string folderPath, string fileName)
+        {
+            var query = new List<string>();
+            AddQuery(query, "folderPath", folderPath);
+            AddQuery(query, "fileName", fileName);
+            return "/api/files/content?" + string.Join("&", query);
+        }
+
+        /// <summary>
+        /// 허가증 주소로 저장소에서 바로 받아 path 에 씁니다.
+        /// 저장소용 HttpClient(_storageHttp)를 씁니다. 우리 로그인 토큰이 저장소로 가지 않게. (PutToStorageAsync 와 같은 이유)
+        /// 주소 자체가 열쇠라서 오류 메시지에 주소를 넣지 않습니다.
+        /// </summary>
+        private async Task ReceiveFromStorageAsync(string downloadUrl, string path, IProgress<long> receivedBytes)
         {
             using (var timer = new CancellationTokenSource(FileTransferTimeout))
             {
@@ -304,6 +358,47 @@ namespace FtpUpdater.Client.Services
                 try
                 {
                     // ResponseHeadersRead: 응답 본문을 메모리에 다 받지 않고, 받는 대로 읽을 수 있게 합니다.
+                    response = await _storageHttp.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, timer.Token);
+                }
+                catch (HttpRequestException)
+                {
+                    throw new ApiException("파일 저장소에 연결할 수 없습니다.");
+                }
+                catch (TaskCanceledException)
+                {
+                    throw new ApiException("파일 저장소 응답이 너무 늦습니다.");
+                }
+
+                using (response)
+                {
+                    if (response.StatusCode == HttpStatusCode.Forbidden)
+                    {
+                        throw new ApiException("파일 저장소가 거부했습니다. 내려받기 주소가 만료되었을 수 있습니다. 다시 받아 주세요.");
+                    }
+                    if (response.StatusCode == HttpStatusCode.NotFound)
+                    {
+                        throw new ApiException("파일 저장소에 파일이 없습니다. (목록에는 있지만 저장소에서 사라졌을 수 있음)");
+                    }
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        throw new ApiException("파일 저장소에서 받지 못했습니다. (" + (int)response.StatusCode + ")");
+                    }
+                    using (FileStream file = File.Create(path))
+                    {
+                        await CopyBodyAsync(response, file, receivedBytes, timer.Token);
+                    }
+                }
+            }
+        }
+
+        /// <summary>서버(url)에서 파일 내용을 받아 path 에 씁니다. (저장소가 SFTP 일 때)</summary>
+        private async Task ReceiveFromServerAsync(string url, string path, IProgress<long> receivedBytes)
+        {
+            using (var timer = new CancellationTokenSource(FileTransferTimeout))
+            {
+                HttpResponseMessage response;
+                try
+                {
                     response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, timer.Token);
                 }
                 catch (HttpRequestException)
@@ -320,26 +415,60 @@ namespace FtpUpdater.Client.Services
                     await ThrowIfFailedAsync(response);
                     using (FileStream file = File.Create(path))
                     {
-                        await CopyBodyAsync(response, file, timer.Token);
+                        await CopyBodyAsync(response, file, receivedBytes, timer.Token);
                     }
                 }
             }
         }
 
-        /// <summary>응답 본문을 파일로 복사합니다. 받는 도중에 연결이 끊기면 ApiException.</summary>
-        private static async Task CopyBodyAsync(HttpResponseMessage response, FileStream file, CancellationToken token)
+        /// <summary>
+        /// 응답 본문을 80KB 씩 읽어 파일에 쓰고, 받은 양을 알립니다. (메모리에 다 올리지 않음)
+        /// 받는 도중에 연결이 끊기면 ApiException.
+        /// </summary>
+        private static async Task CopyBodyAsync(HttpResponseMessage response, FileStream file, IProgress<long> receivedBytes,
+            CancellationToken token)
         {
+            var buffer = new byte[81920];
+            long receivedTotal = 0;
             try
             {
-                await response.Content.CopyToAsync(file, token);
+                using (Stream body = await response.Content.ReadAsStreamAsync(token))
+                {
+                    while (true)
+                    {
+                        int readCount = await body.ReadAsync(buffer, 0, buffer.Length, token);
+                        if (readCount == 0)
+                        {
+                            break; // 끝
+                        }
+                        await file.WriteAsync(buffer, 0, readCount, token);
+                        receivedTotal += readCount;
+                        receivedBytes.Report(receivedTotal);
+                    }
+                }
             }
             catch (HttpRequestException)
             {
                 throw new ApiException("파일을 받는 도중에 연결이 끊겼습니다. 다시 시도하세요.");
             }
+            catch (HttpIOException)
+            {
+                // 받는 쪽(네트워크)의 오류만. 내 PC 디스크에 쓰다 난 IOException 은 그대로 올려 보냄 (화면이 "내 PC에 저장할 수 없음")
+                throw new ApiException("파일을 받는 도중에 연결이 끊겼습니다. 다시 시도하세요.");
+            }
             catch (TaskCanceledException)
             {
                 throw new ApiException("파일을 받는 시간이 너무 오래 걸려서 멈췄습니다.");
+            }
+        }
+
+        /// <summary>받은 파일 크기가 서버가 알려 준 크기와 같은지 확인합니다. 다르면 덜 받은 것이라 실패로 봅니다.</summary>
+        private static void CheckReceivedSize(string path, long expectedSize)
+        {
+            long receivedSize = new FileInfo(path).Length;
+            if (receivedSize != expectedSize)
+            {
+                throw new ApiException("파일을 다 받지 못했습니다. (받은 크기 " + receivedSize + " / 목록의 크기 " + expectedSize + ")\n다시 받아 보고, 같으면 저장소의 파일이 프로그램 밖에서 바뀐 것일 수 있습니다.");
             }
         }
 
@@ -586,16 +715,39 @@ namespace FtpUpdater.Client.Services
     }
 
     /// <summary>올리기 시작 응답 (받는 것)</summary>
-    /// <summary>올리는 중인 파일 하나의 진행 상황 (화면의 진행 막대용)</summary>
-    public class UploadProgress
+    /// <summary>올리거나 내려받는 중인 파일 하나의 진행 상황 (화면의 진행 막대용)</summary>
+    public class TransferProgress
     {
-        public const string StagePreparing = "준비 중";   // 서버에 "올릴래요"를 알리는 중
-        public const string StageSending = "보내는 중";   // 파일 내용을 보내는 중
-        public const string StageFinishing = "마무리 중"; // 서버가 저장소에서 확인하고 기록하는 중
+        public const string StagePreparing = "준비 중";   // 서버에 "올릴래요"·"받을래요"를 알리는 중
+        public const string StageSending = "보내는 중";   // 파일 내용을 보내는 중 (올리기)
+        public const string StageReceiving = "받는 중";   // 파일 내용을 받는 중 (내려받기)
+        public const string StageFinishing = "마무리 중"; // 서버가 저장소에서 확인하고 기록하는 중 (올리기)
 
         public string Stage { get; set; } = "";
-        public long SentBytes { get; set; }
-        public long TotalBytes { get; set; }
+        public long SentBytes { get; set; }   // 지금까지 보내거나 받은 바이트
+        public long TotalBytes { get; set; }  // 전체 크기. 모르면 0
+    }
+
+    /// <summary>파일 하나를 내려받은 결과: 단계마다 걸린 시간</summary>
+    public class DownloadResult
+    {
+        public bool Direct { get; set; }          // true: 저장소에서 바로 받음, false: 서버를 거쳐 받음
+        public TimeSpan PrepareTime { get; set; } // 준비 ("받을래요" 요청)
+        public TimeSpan ReceiveTime { get; set; } // 파일 내용 받기
+    }
+
+    public class StartDownloadRequest
+    {
+        public string FolderPath { get; set; } = "";
+        public string FileName { get; set; } = "";
+    }
+
+    public class StartDownloadResponse
+    {
+        public bool Direct { get; set; }               // false 면 저장소가 SFTP. 서버를 거쳐 받음
+        public string? DownloadUrl { get; set; }       // 허가증 주소. 주소 자체가 열쇠라서 화면·로그에 보여주지 않음
+        public DateTimeOffset? ExpiresAt { get; set; }
+        public long? FileSize { get; set; }
     }
 
     /// <summary>파일 하나를 올린 결과: 서버가 남긴 기록 + 단계마다 걸린 시간</summary>

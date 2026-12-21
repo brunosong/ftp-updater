@@ -1429,7 +1429,7 @@ namespace FtpUpdater.Client
 
         /// <summary>
         /// 상태 표시줄 글자: 몇 번째 파일인지 (끝낸 수 + 1 / 끝낸 수 + 남은 수)
-        /// 진행 막대는 지금 보내는 파일 하나의 % 를 보여줍니다. (ShowUploadProgress)
+        /// 진행 막대는 지금 보내거나 받는 파일 하나의 % 를 보여줍니다. (ShowFileProgress)
         /// </summary>
         private void ShowTransferProgress(int finishedCount)
         {
@@ -1441,20 +1441,25 @@ namespace FtpUpdater.Client
         }
 
         /// <summary>
-        /// 올리는 중인 파일 하나의 진행 상황을 대기열 줄의 "상태" 칸과 상태 표시줄에 보여줍니다.
-        /// 예: "준비 중" → "보내는 중 45%" → "마무리 중"
+        /// 올리거나 내려받는 중인 파일 하나의 진행 상황을 대기열 줄의 "상태" 칸과 상태 표시줄에 보여줍니다.
+        /// 예: 올리기 "준비 중" → "보내는 중 45%" → "마무리 중", 내려받기 "준비 중" → "받는 중 45%"
         /// 준비·마무리에서 오래 멈춰 있으면 파일이 아니라 서버와 주고받는 쪽이 느린 것입니다.
         /// </summary>
-        private void ShowUploadProgress(DataGridViewRow row, UploadProgress progress)
+        private void ShowFileProgress(DataGridViewRow row, TransferProgress progress)
         {
             int percent = 100;
             if (progress.TotalBytes > 0)
             {
                 percent = (int)(progress.SentBytes * 100 / progress.TotalBytes);
             }
+            if (percent > 100)
+            {
+                percent = 100; // 저장소의 파일이 목록보다 클 때 (진행 막대는 100 을 넘길 수 없음)
+            }
 
             string text = progress.Stage;
-            if (progress.Stage == UploadProgress.StageSending)
+            bool moving = progress.Stage == TransferProgress.StageSending || progress.Stage == TransferProgress.StageReceiving;
+            if (moving)
             {
                 text = progress.Stage + " " + percent + "%";
             }
@@ -1497,7 +1502,7 @@ namespace FtpUpdater.Client
 
         /// <summary>
         /// 파일 하나를 내려받습니다.
-        /// 서버(API)에서 받아 임시 파일에 쓰고, 다 받으면 진짜 이름으로 바꿉니다. (ApiClient.DownloadFileAsync)
+        /// 저장소가 S3 이면 저장소에서 바로, SFTP 이면 서버(API)에서 받아 임시 파일에 쓰고, 다 받으면 진짜 이름으로 바꿉니다. (ApiClient.DownloadFileAsync)
         /// 서버가 "누가 내려받았는지" 기록합니다.
         /// </summary>
         private async Task<TransferResult> DownloadOneFileAsync(DataGridViewRow row)
@@ -1506,10 +1511,12 @@ namespace FtpUpdater.Client
             string folderPath = Convert.ToString(row.Cells[colQueueRemote.Index].Value) ?? "/";
             string fileName = Path.GetFileName(localPath);
 
-            SetQueueStatus(row, "받는 중");
+            SetQueueStatus(row, TransferProgress.StagePreparing);
+            var progress = new Progress<TransferProgress>(value => ShowFileProgress(row, value));
+            DownloadResult result;
             try
             {
-                await _api.DownloadFileAsync(folderPath, fileName, localPath);
+                result = await _api.DownloadFileAsync(folderPath, fileName, localPath, progress);
             }
             catch (ApiException ex)
             {
@@ -1529,6 +1536,7 @@ namespace FtpUpdater.Client
                 return TransferResult.Failed("Windows 에서 쓸 수 없는 파일 이름: " + ex.Message);
             }
 
+            AddLog(DownloadTimeText(fileName, result));
             return TransferResult.Succeeded("내려받음");
         }
 
@@ -1542,8 +1550,8 @@ namespace FtpUpdater.Client
             string localPath = Convert.ToString(row.Cells[colQueueLocal.Index].Value) ?? "";
             string folderPath = Convert.ToString(row.Cells[colQueueRemote.Index].Value) ?? "/";
 
-            SetQueueStatus(row, UploadProgress.StagePreparing);
-            var progress = new Progress<UploadProgress>(value => ShowUploadProgress(row, value));
+            SetQueueStatus(row, TransferProgress.StagePreparing);
+            var progress = new Progress<TransferProgress>(value => ShowFileProgress(row, value));
             UploadResult result;
             try
             {
@@ -1576,6 +1584,18 @@ namespace FtpUpdater.Client
                 text += " · 마무리 " + SecondsText(result.FinishTime);
             }
             return text;
+        }
+
+        /// <summary>로그에 남길 단계별 걸린 시간. 예: "받음 보고서.pdf (저장소에서 바로): 준비 0.05초 · 받기 0.30초"</summary>
+        private static string DownloadTimeText(string fileName, DownloadResult result)
+        {
+            string route = "서버를 거쳐";
+            if (result.Direct)
+            {
+                route = "저장소에서 바로";
+            }
+            return "받음 " + fileName + " (" + route + "): 준비 " + SecondsText(result.PrepareTime)
+                + " · 받기 " + SecondsText(result.ReceiveTime);
         }
 
         private static string SecondsText(TimeSpan time)

@@ -24,6 +24,7 @@
 | [docs/아키텍처-2단계.md](docs/아키텍처-2단계.md) | **S3 직접 올리기**: 허가증 주소로 저장소에 직접, 받는 자리 + 서버 마무리, 신뢰 경계, 정리 작업, 아직 서버를 지나가는 것, **저장소 점검**(초기 가져오기·매일 밤 대사, 1억 개를 조각으로) |
 | [docs/스캔 방식.md](docs/스캔%20방식.md) | **스캔(가져오기)**: 저장소에 있는데 안 보이는 파일을 목록에 넣기. 데스크톱 [이 폴더 불러오기], 저장소 전체 초기 가져오기, 조각으로 나눠 이어서 하기 |
 | [docs/대사 방식.md](docs/대사%20방식.md) | **대사**: 저장소와 목록이 어긋난 곳(기록 없이 생김·사라짐·바뀜) 찾기, 두 단계, 주 1회 자동, 잘못 알리지 않는 장치 |
+| [docs/내려받기 방식.md](docs/내려받기%20방식.md) | **내려받기**: S3 면 서버가 기록 후 5분짜리 주소, 저장소에서 바로 받기. 기록 시점, 크기 확인, 진행 표시 |
 | [docs/설계-결정-기록.md](docs/설계-결정-기록.md) | **왜 이렇게 만들었나**: 결정과 버린 대안, 타임라인, 문제 해결 기록 |
 | [docs/파일-전송-구조.md](docs/파일-전송-구조.md) | 1단계 중계 방식에서 API 부하 줄이기, "NAS 계정을 건네주면?"·SFTP 프록시·NAS 감사 로그 비교, 발레 키(Valet Key) 패턴의 계보 → 2단계 S3 직접 업로드(Presigned URL) |
 | [docs/대용량-준비.md](docs/대용량-준비.md) | 표마다 1억 줄 대비 체크리스트와 설정값 |
@@ -98,7 +99,7 @@ sequenceDiagram
 | 작업 | 주소 | 서버가 하는 일 |
 |---|---|---|
 | 올리기 | `PUT /api/files` | 저장소에 저장 → 목록(DB) 갱신 → 기록 (새로 올림 / 덮어씀) |
-| 내려받기 | `GET /api/files/content` | 목록에 있는지 확인 → 저장소에서 읽어서 보냄 → 기록 (내려받음) |
+| 내려받기 | `POST /api/downloads` → (S3) 저장소에서 바로 / (SFTP) `GET /api/files/content` | 목록에 있는지 확인 → (S3) 기록 후 5분짜리 주소, (SFTP) 저장소에서 읽어서 보낸 뒤 기록 (내려받음) |
 | 삭제 | `DELETE /api/files` | 목록에 있는지 확인 → 저장소에서 지움 → 목록에서 뺌 → 기록 (삭제) |
 
 - 파일은 메모리에 쌓지 않고 **받는 대로 흘려보냅니다.** 큰 파일도 괜찮습니다.
@@ -494,7 +495,8 @@ curl "http://localhost:18090/api/files/content?folderPath=/test&fileName=a.txt" 
 | POST | `/api/uploads` (JSON `folderPath`, `fileName`, `fileSize`) | 올리기 시작. S3 이면 `direct: true` + 허가증 주소(15분), SFTP 이면 `direct: false` | ✓ |
 | POST | `/api/uploads/{uploadId}/complete` | 저장소에 직접 다 올렸음 → 서버가 저장소에서 확인, 진짜 자리로 옮기고 목록 갱신, 기록 | ✓ |
 | PUT | `/api/files?folderPath=&fileName=` | 올리기 (SFTP 중계). 본문 = 파일 내용 (`application/octet-stream`) → 저장, 목록 갱신, 기록 | ✓ |
-| GET | `/api/files/content?folderPath=&fileName=` | 내려받기. 응답 본문 = 파일 내용 → 기록 | ✓ |
+| POST | `/api/downloads` (JSON `folderPath`, `fileName`) | 내려받기 시작. S3 이면 기록 후 `direct: true` + 허가증 주소(5분), SFTP 이면 `direct: false` + 크기. 목록에 없으면 404 | ✓ |
+| GET | `/api/files/content?folderPath=&fileName=` | 내려받기 (SFTP 중계, 예전 프로그램). 응답 본문 = 파일 내용 → 기록 | ✓ |
 | DELETE | `/api/files?folderPath=&fileName=` | 지우기 → 목록에서 빼고 기록 | ✓ |
 | GET | `/api/records?username=&folderPath=&fileName=&from=&to=&beforeId=&size=` | 기록 검색 (최근 것부터, 최대 100건씩). `from`·`to` 는 UTC 시각 (예: `2026-11-30T15:00:00Z`) | ✓ |
 | POST | `/api/files/move` (JSON `folderPath`, `fileName`(없으면 폴더 통째), `targetFolderPath`) | 파일·폴더 옮기기. 옮긴 파일마다 기록(MOVE) 한 줄, 같은 작업 번호 | ✓ |
@@ -567,7 +569,9 @@ ftp-updater/
 - [x] 기록 조회 화면 (사람별·폴더별·파일 이름·기간 검색, 자세히 보기)
 - [x] **실제 파일 전송** — 올리기·내려받기·삭제 모두 API 서버 → SFTP
 - [x] **S3 직접 올리기** (허가증 주소, 파일 내용이 API 를 지나가지 않음) — [docs/아키텍처-2단계.md](docs/아키텍처-2단계.md)
-- [ ] S3 내려받기 허가증, 5GB 넘는 파일 조각 올리기, 저장소 이름을 UUID 로
+- [x] **S3 직접 내려받기** (허가증 주소, 주소를 내줄 때 기록) — [docs/내려받기 방식.md](docs/내려받기%20방식.md)
+- [x] 올리기·내려받기 진행 표시 (준비 · 보내기/받기 % · 마무리, 단계별 걸린 시간 로그)
+- [ ] 5GB 넘는 파일 조각 올리기, 저장소 이름을 UUID 로
 - [x] **폴더/파일 목록** (서버 DB, 키셋 페이징, 올린 사람 표시)
 - [x] **저장소 점검** (S3): 처음 운영할 때 이미 있던 파일을 목록에 넣는 초기 가져오기 + 주 1회 대사(기록 없이 생김·사라짐·바뀜 알리기), 관리자 페이지 화면, 데스크톱 [이 폴더 불러오기]
 - [ ] 파일 하나의 변경 이력 보기 (같은 파일의 이전 버전들)
