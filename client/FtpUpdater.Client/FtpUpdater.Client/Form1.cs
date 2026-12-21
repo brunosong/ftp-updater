@@ -8,7 +8,7 @@ namespace FtpUpdater.Client
     /// 메인 화면. 파일질라 같은 파일 전송 프로그램에서 가장 흔한 배치입니다.
     ///
     ///   맨 위    : 메뉴 (파일 / 서버 / 전송 / 보기 / 도움말)
-    ///   그 아래  : 툴바 (올리기, 내려받기, 전송 시작/멈춤, 새로고침, 새 폴더, 이름 바꾸기, 삭제, 동기화, 업로드 기록, 계정)
+    ///   그 아래  : 툴바 (올리기, 내려받기, 전송 시작/멈춤, 새로고침, 새 폴더, 이름 바꾸기, 삭제, 이 폴더 불러오기, 업로드 기록, 계정)
     ///   왼쪽     : 내 PC   (위: 폴더 트리 / 아래: 파일 목록)
     ///   오른쪽   : 서버    (위: 폴더 트리 / 아래: 파일 목록)
     ///   아래     : 전송 창 (전송 대기열 / 끝난 전송 / 작업 메시지)
@@ -474,7 +474,7 @@ namespace FtpUpdater.Client
 
             if (rootNode.Nodes.Count == 0)
             {
-                AddLog("서버에 폴더가 없습니다. 처음이면 관리자가 관리자 페이지의 [저장소 점검 → 초기 가져오기]로 저장소의 파일을 목록에 넣습니다.");
+                AddLog("서버에 폴더가 없습니다. 저장소에 직접 넣은 파일이 있으면 툴바의 [이 폴더 불러오기]로 목록에 넣으세요.");
             }
         }
 
@@ -1651,7 +1651,7 @@ namespace FtpUpdater.Client
             lblStatus.Text = message;
         }
 
-        // ═════════════════════════ 서버 작업 (새로고침, 동기화, 기록) ═════════════════════════
+        // ═════════════════════════ 서버 작업 (새로고침, 이 폴더 불러오기, 기록) ═════════════════════════
 
         /// <summary>새로고침(F5): 내 PC 목록과, 서버의 지금 폴더(하위 폴더 포함)를 다시 불러옵니다.</summary>
         private async void Refresh_Click(object? sender, EventArgs e)
@@ -1676,16 +1676,58 @@ namespace FtpUpdater.Client
         }
 
         /// <summary>
-        /// 동기화: 이 프로그램에서는 하지 않습니다. 저장소와 목록 맞추기는 관리자 페이지의 [저장소 점검]이 합니다.
-        /// 화면의 [동기화] 버튼과 메뉴는 Visual Studio 디자이너에서 지우면 됩니다.
+        /// [이 폴더 불러오기] (예전 [동기화] 자리): 서버가 저장소의 지금 폴더 바로 안을 보고,
+        /// 목록에 없는 파일과 하위 폴더를 목록에 넣습니다. 사이버덕 등으로 저장소에 직접 넣어서 안 보이는 파일을 보이게 합니다.
+        /// 하위 폴더 안의 파일은 그 폴더에 들어가서 다시 누르면 됩니다.
+        /// 이미 보이는 파일은 건드리지 않고, 새로 보이는 파일의 올린 사람은 "기록 없음"으로 나옵니다.
         /// </summary>
-        private void Sync_Click(object? sender, EventArgs e)
+        private async void Sync_Click(object? sender, EventArgs e)
         {
-            MessageBox.Show(this,
-                "저장소와 목록 맞추기는 이 프로그램에서 하지 않습니다.\n"
-                + "관리자가 관리자 페이지의 [저장소 점검]에서 합니다. (대사는 매일 밤 저절로 돕니다)\n"
-                + "서버의 파일 목록은 이 프로그램으로 올리거나 지울 때 서버가 바로 고칩니다.",
-                "동기화", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (_currentRemoteFolder == null)
+            {
+                MessageBox.Show(this, "먼저 서버 쪽에서 폴더를 고르세요.", "이 폴더 불러오기",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            string folderPath = _currentRemoteFolder.Path;
+            lblStatus.Text = "저장소에서 " + folderPath + " 폴더를 불러오는 중...";
+
+            FolderImportResult result;
+            try
+            {
+                result = await _api.ImportFolderAsync(folderPath);
+            }
+            catch (ApiException ex)
+            {
+                lblStatus.Text = "";
+                AddLog("폴더를 불러오지 못했습니다: " + ex.Message);
+                MessageBox.Show(this, ex.Message, "이 폴더 불러오기", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            AddLog(FolderImportMessage(folderPath, result));
+            await RefreshCurrentRemoteFolderAsync();
+        }
+
+        /// <summary>폴더 불러오기 결과를 로그에 남길 글로</summary>
+        private static string FolderImportMessage(string folderPath, FolderImportResult result)
+        {
+            if (result.Status == "FAILED")
+            {
+                return "폴더 불러오기 실패 (" + folderPath + "): " + result.LastError;
+            }
+
+            string message = "폴더 불러오기 (" + folderPath + "): 새로 보이게 된 파일 " + result.ImportedCount.ToString("N0") + "개";
+            if (result.MismatchCount > 0)
+            {
+                message += ", 크기가 다르거나 이름을 쓸 수 없는 파일 " + result.MismatchCount.ToString("N0") + "개는 관리자 페이지에 알림";
+            }
+            if (result.Status != "DONE")
+            {
+                message += " (파일이 많아 서버가 이어서 불러오는 중입니다. 잠시 뒤 새로고침하세요)";
+            }
+            return message;
         }
 
         /// <summary>업로드 기록 창을 엽니다.</summary>

@@ -292,7 +292,7 @@
             // menuServerSync
             //
             menuServerSync.Name = "menuServerSync";
-            menuServerSync.Text = "저장소와 목록 맞추기 (동기화)";
+            menuServerSync.Text = "이 폴더 불러오기 (저장소에 직접 넣은 파일)";
             menuServerSync.Click += Sync_Click;
             //
             // menuServerHistory
@@ -491,8 +491,8 @@
             //
             tbSync.DisplayStyle = ToolStripItemDisplayStyle.Text;
             tbSync.Name = "tbSync";
-            tbSync.Text = "동기화";
-            tbSync.ToolTipText = "저장소 전체를 훑어서 서버의 파일 목록을 맞춥니다.";
+            tbSync.Text = "이 폴더 불러오기";
+            tbSync.ToolTipText = "저장소의 지금 폴더를 보고, 목록에 안 보이는 파일과 하위 폴더를 보이게 합니다.";
             tbSync.Click += Sync_Click;
             //
             // tbHistory

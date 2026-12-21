@@ -14,6 +14,7 @@ namespace FtpUpdater.Client.Services
     ///               · SFTP: PUT /api/files?folderPath=&amp;fileName=  요청 본문이 파일 내용 (서버가 중계)
     ///   - 내려받기: GET    /api/files/content?...       응답 본문이 파일 내용
     ///   - 삭제    : DELETE /api/files?...
+    ///   - 폴더 불러오기: POST /api/folders/import  저장소에 직접 넣어서 목록에 안 보이는 파일을 보이게 (S3 만)
     ///   - 기록    : GET    /api/records?...
     /// 올리기·내려받기·삭제는 서버가 "누가·언제·무엇을" 했는지 기록합니다.
     ///
@@ -27,6 +28,7 @@ namespace FtpUpdater.Client.Services
         // 서버 응답을 기다리는 최대 시간
         private static readonly TimeSpan NormalTimeout = TimeSpan.FromSeconds(15);  // 보통 요청
         private static readonly TimeSpan FileTransferTimeout = TimeSpan.FromHours(1); // 파일 올리기·내려받기 (큰 동영상도 끝나게)
+        private static readonly TimeSpan FolderImportTimeout = TimeSpan.FromMinutes(2); // 폴더 불러오기 (서버가 저장소를 훑고 돌아옴)
 
         private readonly HttpClient _http;          // 우리 API 서버용 (로그인 토큰이 붙음)
         private readonly HttpClient _storageHttp;   // 파일 저장소(S3)에 직접 올릴 때용 (토큰을 붙이지 않음)
@@ -353,6 +355,26 @@ namespace FtpUpdater.Client.Services
             return await ReadBodyAsync<MoveResult>(response);
         }
 
+        // ═════════════════════════ 폴더 불러오기 ═════════════════════════
+
+        /// <summary>
+        /// 서버가 저장소의 이 폴더 바로 안을 보고, 목록에 없는 파일과 하위 폴더를 목록에 넣습니다.
+        /// (사이버덕 같은 도구로 저장소에 직접 넣어서 화면에 안 보이는 파일을 보이게)
+        /// 이미 보이는 파일은 건드리지 않습니다. 새로 보이는 파일의 올린 사람은 "기록 없음"입니다.
+        /// 저장소가 S3 가 아니거나, 이 폴더를 이미 불러오는 중이면 오류(ApiException).
+        /// </summary>
+        public async Task<FolderImportResult> ImportFolderAsync(string folderPath)
+        {
+            var body = new FolderImportRequest();
+            body.FolderPath = folderPath;
+
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/folders/import");
+            request.Content = JsonContent.Create(body);
+            // 서버가 첫 조각(최대 2만 개)을 바로 하고 돌아와서 보통 요청보다 넉넉히 기다립니다.
+            HttpResponseMessage response = await SendAsync(request, FolderImportTimeout);
+            return await ReadBodyAsync<FolderImportResult>(response);
+        }
+
         // ═════════════════════════ 기록 ═════════════════════════
 
         /// <summary>
@@ -543,6 +565,22 @@ namespace FtpUpdater.Client.Services
         public string MoveId { get; set; } = "";    // 작업 번호 (이번에 옮긴 파일들의 기록이 같은 번호)
         public string NewPath { get; set; } = "";   // 옮긴 뒤의 경로
         public int FileCount { get; set; }          // 옮긴 파일 수
+    }
+
+    /// <summary>폴더 불러오기 요청 (보내는 것)</summary>
+    public class FolderImportRequest
+    {
+        public string FolderPath { get; set; } = "";
+    }
+
+    /// <summary>폴더 불러오기 결과 (받는 것)</summary>
+    public class FolderImportResult
+    {
+        public long Id { get; set; }                 // 작업 번호 (서버의 저장소 점검 작업)
+        public string Status { get; set; } = "";     // DONE: 끝남, RUNNING/WAITING: 파일이 많아 서버가 이어서 하는 중, FAILED: 실패
+        public long ImportedCount { get; set; }      // 새로 보이게 된 파일 수
+        public long MismatchCount { get; set; }      // 크기가 다르거나 이름을 쓸 수 없어 따로 알린 수 (관리자 페이지에서 봄)
+        public string? LastError { get; set; }       // 실패 이유
     }
 
     /// <summary>로그인 응답 (받는 것)</summary>
