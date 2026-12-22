@@ -750,7 +750,7 @@ namespace FtpUpdater.Client
             }
         }
 
-        /// <summary>[이 파일의 업로드 기록 보기]: 기록 창을 이 파일 조건으로 엽니다.</summary>
+        /// <summary>[이 파일의 업로드 기록 보기]: 기록 창을 열어 이 파일에 내가 한 일을 전체 기간에서 봅니다.</summary>
         private void menuRemoteHistory_Click(object? sender, EventArgs e)
         {
             FileItem? file = null;
@@ -766,7 +766,7 @@ namespace FtpUpdater.Client
 
             using (var historyForm = new UploadHistoryForm(_api))
             {
-                historyForm.SetSearchCondition(file.FolderPath, file.FileName);
+                historyForm.ShowFileHistory(file);
                 historyForm.ShowDialog(this);
             }
         }

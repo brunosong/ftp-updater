@@ -29,6 +29,19 @@ export function localDateToUtc(dateText, daysToAdd) {
   return startOfDayHere.toISOString();
 }
 
+/** 오늘부터 daysAgo 일 전 날짜를 검색 칸에 넣을 글자('2026-12-01')로. 오늘은 0 */
+export function localDateText(daysAgo) {
+  const now = new Date();
+  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo);
+  return date.getFullYear() + '-' + twoDigits(date.getMonth() + 1) + '-' + twoDigits(date.getDate());
+}
+
+/** 시작 날짜부터 끝 날짜까지 며칠인지 (끝 날짜 하루도 포함). 같은 날이면 1, 시작이 더 늦으면 0 이하 */
+export function countDays(fromText, toText) {
+  const millisecondsPerDay = 24 * 60 * 60 * 1000;
+  return (Date.parse(toText) - Date.parse(fromText)) / millisecondsPerDay + 1;
+}
+
 /** 바이트 수를 "1.2 MB" 처럼 */
 export function formatFileSize(bytes) {
   if (bytes >= 1024 * 1024 * 1024) {

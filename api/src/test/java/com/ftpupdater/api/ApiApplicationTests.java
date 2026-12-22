@@ -56,7 +56,7 @@ class ApiApplicationTests {
 		String body = login.getResponse().getContentAsString();
 		String token = body.replaceAll(".*\"accessToken\":\"([^\"]+)\".*", "$1");
 
-		mvc.perform(get("/api/admin/records").header("Authorization", "Bearer " + token))
+		mvc.perform(get("/api/admin/records").header("Authorization", "Bearer " + token).param("from", "2026-12-01T00:00:00Z").param("to", "2027-01-01T00:00:00Z"))
 				.andExpect(status().isOk());
 	}
 

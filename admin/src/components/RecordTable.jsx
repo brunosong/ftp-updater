@@ -1,8 +1,9 @@
 // 기록 표. 한 줄 = 기록 한 건 (누가 · 언제 · 무엇을 · 어디에 · 어떻게)
 // 옮김 기록은 폴더 칸에 "원래 폴더 → 옮겨 간 폴더" 로 보여줍니다.
+// 파일 이름을 누르면 onSelectFile(기록)을 부릅니다. (그 파일 하나의 이력 보기)
 import { actionLabel, formatDateTime, formatFileSize } from '../format.js';
 
-export default function RecordTable({ records }) {
+export default function RecordTable({ records, onSelectFile }) {
   if (records.length === 0) {
     return <p className="center-message">조건에 맞는 기록이 없습니다.</p>;
   }
@@ -29,7 +30,9 @@ export default function RecordTable({ records }) {
               <span className={'action action-' + record.action}>{actionLabel(record.action)}</span>
             </td>
             <td>{record.displayName} ({record.username})</td>
-            <td>{record.fileName}</td>
+            <td>
+              <button className="file-link" onClick={() => onSelectFile(record)}>{record.fileName}</button>
+            </td>
             <td>{folderText(record)}</td>
             <td className="number">{formatFileSize(record.fileSize)}</td>
             <td>{record.clientIp}</td>

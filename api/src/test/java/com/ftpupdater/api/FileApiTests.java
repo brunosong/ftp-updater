@@ -1,6 +1,7 @@
 package com.ftpupdater.api;
 
 import com.ftpupdater.api.upload.application.port.in.FinishPendingDeletesUseCase;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
@@ -23,6 +25,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -94,6 +98,15 @@ class FileApiTests {
     private static RequestPostProcessor loggedInAsAdmin(String username) {
         return jwt().jwt(token -> token.subject(username).claim("name", username + "님"))
                 .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+    }
+
+    /** 기록 검색에 꼭 있어야 하는 기간: 하루 전 ~ 한 시간 뒤 */
+    private static RequestPostProcessor recentPeriod() {
+        return request -> {
+            request.addParameter("from", Instant.now().minusSeconds(24 * 3600).toString());
+            request.addParameter("to", Instant.now().plusSeconds(3600).toString());
+            return request;
+        };
     }
 
     /** 가짜 SFTP 서버 안에서 이 테스트 폴더의 파일 위치 */
@@ -199,7 +212,7 @@ class FileApiTests {
                 .andExpect(content().contentType(MediaType.APPLICATION_OCTET_STREAM))
                 .andExpect(content().bytes(bytes("내려받을 내용")));
 
-        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).param("folderPath", folder))
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).with(recentPeriod()).param("folderPath", folder))
                 .andExpect(jsonPath("$", hasSize(2)))
                 .andExpect(jsonPath("$[0].action").value("DOWNLOAD"))   // 최근 것부터
                 .andExpect(jsonPath("$[0].username").value("hong"))
@@ -266,7 +279,7 @@ class FileApiTests {
         finishPendingDeletesUseCase.finishPending();
         finishPendingDeletesUseCase.finishPending();
 
-        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin"))
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).with(recentPeriod())
                         .param("folderPath", folder).param("action", "DELETE"))
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].username").value("park"))
@@ -319,12 +332,12 @@ class FileApiTests {
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("2")))
                 .andExpect(status().isOk());
 
-        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin"))
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).with(recentPeriod())
                         .param("folderPath", folder).param("username", "lee"))
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].fileName").value("lee_file.txt"));
 
-        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin"))
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).with(recentPeriod())
                         .param("folderPath", folder).param("fileName", "KIM_"))
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].username").value("kim"));
@@ -342,13 +355,13 @@ class FileApiTests {
                 .andExpect(status().isOk());
 
         // 조건 없이 찾아도 자기 것만
-        mvc.perform(get("/api/records").with(loggedInAs("lee")).param("folderPath", folder))
+        mvc.perform(get("/api/records").with(loggedInAs("lee")).with(recentPeriod()).param("folderPath", folder))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].username").value("lee"));
 
         // 주소에 다른 사람 아이디를 직접 적어 보내도 자기 것만
-        mvc.perform(get("/api/records").with(loggedInAs("lee"))
+        mvc.perform(get("/api/records").with(loggedInAs("lee")).with(recentPeriod())
                         .param("folderPath", folder).param("username", "kim"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
@@ -370,7 +383,7 @@ class FileApiTests {
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.code").value("STORAGE_ERROR"));
 
-        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).param("folderPath", folder))
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).with(recentPeriod()).param("folderPath", folder))
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].action").value("NEW"));
     }
@@ -387,7 +400,7 @@ class FileApiTests {
                         .param("folderPath", folder).param("fileName", "secret.txt"))
                 .andExpect(status().isOk());
 
-        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin"))
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).with(recentPeriod())
                         .param("folderPath", folder).param("action", "DOWNLOAD"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
@@ -399,11 +412,14 @@ class FileApiTests {
     void 관리자가_아니면_관리자_기록_검색은_403() throws Exception {
         mvc.perform(get("/api/admin/records").with(loggedInAs("kim")))
                 .andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/records/file").with(loggedInAs("kim"))
+                        .param("folderPath", folder).param("fileName", "a.txt"))
+                .andExpect(status().isForbidden());
     }
 
     @Test
     void 작업_종류가_틀리면_400() throws Exception {
-        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).param("action", "HACK"))
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).with(recentPeriod()).param("action", "HACK"))
                 .andExpect(status().isBadRequest());
     }
 
@@ -442,7 +458,7 @@ class FileApiTests {
                 .andExpect(jsonPath("$", hasSize(0)));
 
         // 원래 폴더(/a)로 찾아도 옮겨 나간 기록이 나옴
-        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).param("folderPath", folder + "/a"))
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).with(recentPeriod()).param("folderPath", folder + "/a"))
                 .andExpect(jsonPath("$[0].action").value("MOVE"))
                 .andExpect(jsonPath("$[0].username").value("lee"))
                 .andExpect(jsonPath("$[0].fromFolderPath").value(folder + "/a"))
@@ -475,7 +491,7 @@ class FileApiTests {
                 .andExpect(jsonPath("$[0].path").value(folder + "/보관"));
 
         // 파일마다 한 줄, 같은 작업 번호
-        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin"))
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).with(recentPeriod())
                         .param("folderPath", folder).param("action", "MOVE"))
                 .andExpect(jsonPath("$", hasSize(2)))
                 .andExpect(jsonPath("$[0].moveId").isNotEmpty())
@@ -540,12 +556,109 @@ class FileApiTests {
 
         // 끝(to)은 그 시각을 넣지 않음: 1시간 뒤부터 → 0건
         mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).param("folderPath", folder)
-                        .param("from", now.plusSeconds(3600).toString()))
+                        .param("from", now.plusSeconds(3600).toString())
+                        .param("to", now.plusSeconds(7200).toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(0)));
 
         // 응답의 시각도 UTC (끝이 Z)
-        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).param("folderPath", folder))
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).with(recentPeriod()).param("folderPath", folder))
                 .andExpect(jsonPath("$[0].recordedAt").value(org.hamcrest.Matchers.endsWith("Z")));
+    }
+
+    @Test
+    void 기간이_없거나_한_달보다_길면_검색하지_않는다() throws Exception {
+        // 기간 없음 → 모든 달을 뒤지게 되므로 거절 (일반 사용자, 관리자 모두)
+        mvc.perform(get("/api/records").with(loggedInAs("kim")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_RECORD_SEARCH"));
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin"))
+                        .param("from", "2026-12-01T00:00:00Z"))
+                .andExpect(status().isBadRequest());
+
+        // 31일은 되고 32일은 안 됨
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin"))
+                        .param("from", "2026-12-01T00:00:00Z").param("to", "2027-01-01T00:00:00Z"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin"))
+                        .param("from", "2026-12-01T00:00:00Z").param("to", "2027-01-02T00:00:00Z"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("검색 기간은 최대 한 달(31일)입니다."));
+    }
+
+    // ───────── 파일 하나의 이력 ─────────
+
+    /** 기록 한 줄을 정한 번호와 시각으로 직접 넣습니다. */
+    private void insertRecord(long id, String username, String action, String folderPath, String fromFolderPath, String recordedAt) {
+        jdbc.update("INSERT INTO file_record (id, username, display_name, action, folder_path, file_name, file_size, recorded_at, from_folder_path)"
+                        + " VALUES (?, ?, ?, ?, ?, '이력.txt', 1, ?::timestamptz, ?)",
+                id, username, username + "님", action, folderPath, recordedAt, fromFolderPath);
+    }
+
+    @Test
+    void 파일_이력은_기간_없이_옮겨_나간_것까지_보이고_일반_사용자는_자기_것만_본다() throws Exception {
+        uploadFile(folder + "/a", "이력.txt", "내용"); // kim
+        jdbc.update("UPDATE file_record SET recorded_at = recorded_at - interval '1 hour' WHERE folder_path = ?", folder + "/a");
+        uploadFile(folder + "/a", "이력.txt.bak", "이름이 비슷한 다른 파일");
+        mvc.perform(post("/api/files/move").with(loggedInAs("lee"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"folderPath\":\"" + folder + "/a\",\"fileName\":\"이력.txt\",\"targetFolderPath\":\"" + folder + "/b\"}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/admin/records/file").with(loggedInAsAdmin("admin"))
+                        .param("folderPath", folder + "/a").param("fileName", "이력.txt"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].action").value("MOVE"))
+                .andExpect(jsonPath("$[0].username").value("lee"))
+                .andExpect(jsonPath("$[1].action").value("NEW"));
+
+        // 일반 사용자는 다른 사람 아이디를 보내도 자기 것만
+        mvc.perform(get("/api/records/file").with(loggedInAs("kim")).param("username", "lee")
+                        .param("folderPath", folder + "/a").param("fileName", "이력.txt"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].username").value("kim"));
+    }
+
+    @Test
+    void 시각이_같거나_번호와_시각의_순서가_달라도_다음_페이지에서_빠지거나_겹치지_않는다() throws Exception {
+        // 번호는 뒤죽박죽(서버가 여러 대일 때), 시각이 같은 줄도 있음(폴더 옮기기), 옮겨 나간 줄도 섞임
+        long start = 900_000_000_000L + Math.abs(folder.hashCode()) * 10L;
+        insertRecord(start + 5, "kim", "NEW", folder, null, "2026-12-01T01:00:00Z");
+        insertRecord(start + 1, "kim", "DOWNLOAD", folder, null, "2026-12-01T02:00:00Z");
+        insertRecord(start + 2, "kim", "MOVE", folder + "/b", folder, "2026-12-01T02:00:00Z");
+        insertRecord(start + 3, "kim", "DOWNLOAD", folder, null, "2026-12-01T02:00:00Z");
+        insertRecord(start + 4, "kim", "DOWNLOAD", folder, null, "2026-12-01T03:00:00.123456Z");
+        long[] expected = {start + 4, start + 3, start + 2, start + 1, start + 5};
+
+        assertThat(readAllPages("/api/admin/records/file", "fileName", "이력.txt")).containsExactly(expected);
+        assertThat(readAllPages("/api/admin/records", "from", "2026-12-01T00:00:00Z", "to", "2026-12-02T00:00:00Z"))
+                .containsExactly(expected);
+    }
+
+    /** 한 번에 2개씩, 마지막 페이지까지 읽어서 번호만 모읍니다. */
+    private long[] readAllPages(String path, String... params) throws Exception {
+        List<Long> ids = new ArrayList<>();
+        String beforeTime = null;
+        for (int page = 0; page < 10; page++) {
+            MockHttpServletRequestBuilder request = get(path).with(loggedInAsAdmin("admin"))
+                    .param("folderPath", folder).param("size", "2");
+            for (int i = 0; i < params.length; i += 2) {
+                request.param(params[i], params[i + 1]);
+            }
+            if (beforeTime != null) {
+                request.param("beforeTime", beforeTime).param("beforeId", ids.getLast().toString());
+            }
+            String body = mvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            List<Number> pageIds = JsonPath.read(body, "$[*].id");
+            if (pageIds.isEmpty()) {
+                break;
+            }
+            for (Number id : pageIds) {
+                ids.add(id.longValue());
+            }
+            beforeTime = JsonPath.read(body, "$[" + (pageIds.size() - 1) + "].recordedAt");
+        }
+        return ids.stream().mapToLong(Long::longValue).toArray();
     }
 }

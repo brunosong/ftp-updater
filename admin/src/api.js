@@ -4,6 +4,7 @@
 //   getMe()                   저장된 로그인이 아직 쓸 만한지 확인
 //   logout()                  로그아웃
 //   searchRecords(조건)       기록 검색 (누가·언제·무엇을 올리고/내려받고/지웠는지)
+//   getFileHistory(…)         파일 하나의 이력 (전체 기간)
 //   startStorageScan(종류)    저장소 점검 시작 ('IMPORT' 초기 가져오기, 'RECONCILE' 대사)
 //   getStorageScans()         최근 저장소 점검 작업들 (진행 상황)
 //   getStorageMismatches(…)   점검에서 찾은 어긋난 곳
@@ -57,11 +58,12 @@ export async function getMe() {
  *
  * conditions 예:
  *   { username: 'kim', folderPath: '/images', fileName: 'banner', action: 'DOWNLOAD',
- *     from: '2026-11-30T15:00:00.000Z', to: '2026-12-17T15:00:00.000Z', beforeId: 1234, size: 100 }
- * 기간(from 이상, to 미만)은 UTC 시각입니다. (날짜 → UTC 바꾸기는 format.js 의 localDateToUtc)
- * 비어 있는 조건은 보내지 않습니다. (= 전체)
+ *     from: '2026-11-30T15:00:00.000Z', to: '2026-12-17T15:00:00.000Z', size: 100 }
+ * 기간(from 이상, to 미만)은 UTC 시각이고, 꼭 있어야 하며 최대 한 달입니다. (날짜 → UTC 바꾸기는 format.js 의 localDateToUtc)
+ * 비어 있는 다른 조건은 보내지 않습니다. (= 전체)
+ * lastRecord: 다음 페이지를 볼 때 지금 표의 마지막 기록. 첫 페이지면 null
  */
-export async function searchRecords(conditions) {
+export async function searchRecords(conditions, lastRecord) {
   const query = new URLSearchParams();
   for (const name in conditions) {
     const value = conditions[name];
@@ -69,7 +71,26 @@ export async function searchRecords(conditions) {
       query.append(name, value);
     }
   }
+  addNextPage(query, lastRecord);
   return await getWithToken('/api/admin/records?' + query.toString());
+}
+
+/** 파일 하나에 모두가 한 일. 기간 없이 최근 것부터. 이 폴더에서 옮겨 나간 기록도 나옵니다. */
+export async function getFileHistory(folderPath, fileName, lastRecord, size) {
+  const query = new URLSearchParams();
+  query.append('folderPath', folderPath);
+  query.append('fileName', fileName);
+  query.append('size', size);
+  addNextPage(query, lastRecord);
+  return await getWithToken('/api/admin/records/file?' + query.toString());
+}
+
+/** 이 기록 다음부터 달라고 붙입니다. 시각은 서버가 준 글자를 그대로 돌려보냅니다. */
+function addNextPage(query, lastRecord) {
+  if (lastRecord !== null) {
+    query.append('beforeTime', lastRecord.recordedAt);
+    query.append('beforeId', lastRecord.id);
+  }
 }
 
 // ═════════════════════ 저장소 점검 ═════════════════════

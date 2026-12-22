@@ -125,15 +125,13 @@ namespace FtpUpdater.Client
             lblFrom.Name = "lblFrom";
             lblFrom.Size = new Size(118, 15);
             lblFrom.TabIndex = 6;
-            lblFrom.Text = "시작 날짜 (체크 시 적용)";
+            lblFrom.Text = "시작 날짜";
             //
             // dtpFrom
             //
             dtpFrom.Format = DateTimePickerFormat.Short;
             dtpFrom.Location = new Point(376, 32);
             dtpFrom.Name = "dtpFrom";
-            dtpFrom.ShowCheckBox = true;
-            dtpFrom.Checked = false;
             dtpFrom.Size = new Size(140, 23);
             dtpFrom.TabIndex = 7;
             //
@@ -145,15 +143,13 @@ namespace FtpUpdater.Client
             lblTo.Name = "lblTo";
             lblTo.Size = new Size(107, 15);
             lblTo.TabIndex = 8;
-            lblTo.Text = "끝 날짜 (체크 시 적용)";
+            lblTo.Text = "끝 날짜 (최대 한 달)";
             //
             // dtpTo
             //
             dtpTo.Format = DateTimePickerFormat.Short;
             dtpTo.Location = new Point(528, 32);
             dtpTo.Name = "dtpTo";
-            dtpTo.ShowCheckBox = true;
-            dtpTo.Checked = false;
             dtpTo.Size = new Size(140, 23);
             dtpTo.TabIndex = 9;
             //

@@ -5,7 +5,7 @@ import com.ftpupdater.api.upload.domain.FileAction;
 import java.time.Instant;
 
 /**
- * 기록 검색 조건. 값이 null 인 조건은 쓰지 않습니다.
+ * 기록 검색 조건. 기간(from, to)은 꼭 있어야 하고 최대 한 달입니다. 다른 조건은 null 이면 쓰지 않습니다.
  *
  * @param username   이 사람이 한 것만 (정확히 일치)
  * @param folderPath 이 폴더와 그 하위 폴더의 것만 (예: /images 면 /images/banner 도 포함)
@@ -13,7 +13,7 @@ import java.time.Instant;
  * @param action     이 작업만 (예: DOWNLOAD 면 내려받기 기록만)
  * @param from       이 시각 이후 (포함)
  * @param to         이 시각 이전 (미포함)
- * @param beforeId   이 번호보다 작은 것만 (다음 페이지를 불러올 때: 지난 목록의 마지막 번호)
+ * @param before     이 기록 다음부터 (첫 페이지면 null)
  * @param size       한 번에 가져올 개수
  */
 public record FileRecordSearchCondition(
@@ -23,6 +23,6 @@ public record FileRecordSearchCondition(
         FileAction action,
         Instant from,
         Instant to,
-        Long beforeId,
+        FileRecordPosition before,
         int size) {
 }

@@ -113,6 +113,27 @@ select {
   color: #555;
 }
 
+/* 검색 기간이 잘못됐을 때 (components/SearchForm.jsx) */
+.period-problem {
+  color: #c0392b;
+  font-size: 13px;
+}
+
+/* 표의 파일 이름: 누르면 그 파일의 이력 (components/RecordTable.jsx) */
+.file-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #2f6fdb;
+  text-align: left;
+}
+
+/* 지금 보고 있는 파일 이력의 제목 (pages/RecordsPage.jsx) */
+.history-title {
+  margin: 14px 0 0;
+  font-weight: bold;
+}
+
 .record-table {
   width: 100%;
   margin-top: 14px;

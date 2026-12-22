@@ -3,6 +3,7 @@ package com.ftpupdater.api.upload.adapter.in.web;
 import com.ftpupdater.api.common.web.ApiError;
 import com.ftpupdater.api.upload.application.port.in.FileTooLargeException;
 import com.ftpupdater.api.upload.application.port.in.InvalidMoveException;
+import com.ftpupdater.api.upload.application.port.in.InvalidRecordSearchException;
 import com.ftpupdater.api.upload.application.port.in.MoveTargetExistsException;
 import com.ftpupdater.api.upload.application.port.in.StorageScanAlreadyRunningException;
 import com.ftpupdater.api.upload.application.port.in.StorageScanNotFoundException;
@@ -54,6 +55,13 @@ class UploadExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     ApiError handleInvalidMove(InvalidMoveException e) {
         return new ApiError("INVALID_MOVE", e.getMessage());
+    }
+
+    /** 기록 검색 조건이 잘못됨 (기간이 없거나 한 달보다 긺) → 400 */
+    @ExceptionHandler(InvalidRecordSearchException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    ApiError handleInvalidRecordSearch(InvalidRecordSearchException e) {
+        return new ApiError("INVALID_RECORD_SEARCH", e.getMessage());
     }
 
     /** 옮길 곳에 같은 이름이 있음 → 409 (덮어쓰지 않음) */

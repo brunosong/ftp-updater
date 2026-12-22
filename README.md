@@ -27,6 +27,7 @@
 | [docs/내려받기 방식.md](docs/내려받기%20방식.md) | **내려받기**: S3 면 서버가 기록 후 5분짜리 주소, 저장소에서 바로 받기. 기록 시점, 크기 확인, 진행 표시 |
 | [docs/FTP 올리기 방식.md](docs/FTP%20올리기%20방식.md) | **FTP 올리기**: 트랜스코딩이 되도록 서버가 업체 FTP 로 보내고, 내려받기는 S3 주소로. 끊김 대비, **완료 답을 못 받았을 때 S3 로 확인**, 설정, 로컬 시험, 업체에 확인할 것 |
 | [docs/삭제 방식.md](docs/삭제%20방식.md) | **삭제**: 지우기 전에 먼저 적어 두기, 중간에 끊겨도 빠진 기록을 채우기 |
+| [docs/기록 검색 방식.md](docs/기록%20검색%20방식.md) | **기록 검색**: 기간은 최대 한 달, 파일 하나의 이력은 전체 기간. 이유와 속도 측정 결과 |
 | [docs/설계-결정-기록.md](docs/설계-결정-기록.md) | **왜 이렇게 만들었나**: 결정과 버린 대안, 타임라인, 문제 해결 기록 |
 | [docs/파일-전송-구조.md](docs/파일-전송-구조.md) | 1단계 중계 방식에서 API 부하 줄이기, "NAS 계정을 건네주면?"·SFTP 프록시·NAS 감사 로그 비교, 발레 키(Valet Key) 패턴의 계보 → 2단계 S3 직접 업로드(Presigned URL) |
 | [docs/대용량-준비.md](docs/대용량-준비.md) | 표마다 1억 줄 대비 체크리스트와 설정값 |
@@ -122,14 +123,15 @@ sequenceDiagram
 
 ### 기록 검색
 
-`GET /api/records` 로 폴더·파일 이름·기간 조건을 섞어서 최근 것부터 찾습니다.
+`GET /api/records` 로 폴더·파일 이름·기간 조건을 섞어서 최근 것부터 찾습니다. **기간은 꼭 있어야 하고 최대 한 달(31일)** 입니다.
+파일 하나의 이력(`GET /api/records/file`)만 기간 없이 전체를 봅니다. 자세한 내용: [docs/기록 검색 방식.md](docs/기록%20검색%20방식.md)
 
 - **일반 사용자는 자기 기록만 봅니다.** 서버가 토큰의 아이디로만 찾으므로, 다른 사람 아이디를 보내도 무시됩니다.
 - 모든 사람의 기록은 관리자가 관리자 페이지(`GET /api/admin/records`)에서 봅니다. 사람과 작업 종류로도 거를 수 있습니다.
 
 - 폴더 조건은 하위 폴더까지 포함합니다. (`/images` → `/images/banner` 도 나옴)
 - **시각은 언제나 UTC** 로 저장하고 주고받습니다. 기간(`from` 이상, `to` 미만)도 UTC 시각(`2026-11-30T15:00:00Z`)으로 받고, 날짜를 시각으로 바꾸는 일은 화면(프로그램·관리자 페이지)이 자기 시간대로 합니다. 보여줄 때도 화면이 자기 시간대로 바꿉니다.
-- 기록이 쌓여도 느려지지 않게, 파일 목록과 같은 **키셋 페이징**(`beforeId`)을 씁니다. ([4장](#4-동작-원리--천만-건을-느리지-않게-보여주기))
+- 기록이 쌓여도 느려지지 않게, 파일 목록과 같은 **키셋 페이징**(`beforeTime` + `beforeId`)을 씁니다. ([4장](#4-동작-원리--천만-건을-느리지-않게-보여주기))
 - 자주 찾는 조건(폴더+파일 이름, 사람, 시각)에는 DB 인덱스를 걸었습니다.
 
 ---
@@ -503,7 +505,9 @@ curl "http://localhost:18090/api/files/content?folderPath=/test&fileName=a.txt" 
 | POST | `/api/downloads` (JSON `folderPath`, `fileName`) | 내려받기 시작. S3 이면 기록 후 `direct: true` + 허가증 주소(5분), SFTP 이면 `direct: false` + 크기. 목록에 없으면 404 | ✓ |
 | GET | `/api/files/content?folderPath=&fileName=` | 내려받기 (SFTP 중계, 예전 프로그램). 응답 본문 = 파일 내용 → 기록 | ✓ |
 | DELETE | `/api/files?folderPath=&fileName=` | 지우기 → 목록에서 빼고 기록 | ✓ |
-| GET | `/api/records?folderPath=&fileName=&from=&to=&beforeId=&size=` | **내 기록** 검색 (로그인한 사람 것만, 최근 것부터, 최대 100건씩). `from`·`to` 는 UTC 시각 (예: `2026-11-30T15:00:00Z`) | ✓ |
+| GET | `/api/records?from=&to=&folderPath=&fileName=&beforeTime=&beforeId=&size=` | **내 기록** 검색 (로그인한 사람 것만, 최근 것부터, 최대 100건씩). `from`·`to` 는 꼭 있어야 하고 최대 31일, UTC 시각 (예: `2026-11-30T15:00:00Z`) | ✓ |
+| GET | `/api/records/file?folderPath=&fileName=&beforeTime=&beforeId=&size=` | 파일 하나에 **내가** 한 일, 전체 기간. 옮겨 나간 것도 나옴 | ✓ |
+| GET | `/api/admin/records/file?...` | 파일 하나에 모두가 한 일, 전체 기간 | 관리자 |
 | POST | `/api/files/move` (JSON `folderPath`, `fileName`(없으면 폴더 통째), `targetFolderPath`) | 파일·폴더 옮기기. 옮긴 파일마다 기록(MOVE) 한 줄, 같은 작업 번호 | ✓ |
 | GET | `/api/admin/records?...&action=DOWNLOAD` | 관리자용 기록 검색. 작업 종류(NEW, OVERWRITE, DOWNLOAD, DELETE, MOVE)로도 거름 | 관리자 |
 | POST | `/api/folders/import` (JSON `folderPath`) | 폴더 갱신 (S3 만): 저장소의 그 폴더 바로 안에서 목록에 없는 파일·하위 폴더를 넣음. 대개 바로 끝남 | ✓ |

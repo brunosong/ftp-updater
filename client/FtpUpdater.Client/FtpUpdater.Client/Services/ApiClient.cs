@@ -16,7 +16,8 @@ namespace FtpUpdater.Client.Services
     ///   - 내려받기: GET    /api/files/content?...       응답 본문이 파일 내용
     ///   - 삭제    : DELETE /api/files?...
     ///   - 폴더 갱신: POST /api/folders/import  저장소에 직접 넣어서 목록에 안 보이는 파일을 보이게 (S3 만)
-    ///   - 기록    : GET    /api/records?...          (내 기록만)
+    ///   - 기록    : GET    /api/records?...          (내 기록만, 기간 최대 한 달)
+    ///   - 파일 이력: GET   /api/records/file?...     (파일 하나에 내가 한 일, 전체 기간)
     /// 올리기·내려받기·옮기기·삭제는 서버가 "누가·언제·무엇을" 했는지 기록합니다.
     ///
     /// 로그인에 성공하면 토큰을 들고 있다가, 이후 모든 요청에 자동으로 붙입니다.
@@ -561,10 +562,10 @@ namespace FtpUpdater.Client.Services
         /// <summary>
         /// 내 기록(올리기·내려받기·옮기기·삭제)을 검색합니다. 최근 것부터 돌려줍니다.
         /// 서버가 로그인한 사람의 기록만 돌려줍니다. (모든 사람의 기록은 관리자 페이지에서)
-        /// 빈 칸("")이나 null 인 조건은 쓰지 않습니다.
-        /// 다음 페이지를 볼 때는 지난 결과의 마지막 Id 를 beforeId 로 넘깁니다.
+        /// 기간은 꼭 있어야 하고 최대 한 달입니다. (서버가 확인) 빈 칸("")인 다른 조건은 쓰지 않습니다.
+        /// lastRecord: 다음 페이지를 볼 때 지금 목록의 마지막 기록. 첫 페이지면 null
         /// </summary>
-        public async Task<List<FileRecord>> SearchRecordsAsync(RecordSearchOptions options)
+        public async Task<List<FileRecord>> SearchRecordsAsync(RecordSearchOptions options, FileRecord? lastRecord, int size)
         {
             // 주소 뒤에 붙일 검색 조건 만들기: ?folderPath=/images&from=2026-11-30T15:00:00Z ...
             var query = new List<string>();
@@ -572,22 +573,40 @@ namespace FtpUpdater.Client.Services
             AddQuery(query, "fileName", options.FileName);
             // 기간: 서버는 UTC 시각만 받습니다. 내 PC 시간대의 날짜를 여기서 UTC 로 바꿉니다.
             //   시작 날짜 그날 0시 이상 ~ 끝 날짜 "다음날" 0시 미만 (끝 날짜 하루도 포함되게)
-            if (options.From != null)
-            {
-                AddQuery(query, "from", LocalDateToUtcText(options.From.Value));
-            }
-            if (options.To != null)
-            {
-                AddQuery(query, "to", LocalDateToUtcText(options.To.Value.AddDays(1)));
-            }
-            if (options.BeforeId != null)
-            {
-                AddQuery(query, "beforeId", options.BeforeId.Value.ToString());
-            }
-            AddQuery(query, "size", options.Size.ToString());
+            AddQuery(query, "from", LocalDateToUtcText(options.From));
+            AddQuery(query, "to", LocalDateToUtcText(options.To.AddDays(1)));
+            AddNextPageQuery(query, lastRecord, size);
 
             HttpResponseMessage response = await GetAsync("/api/records?" + string.Join("&", query));
             return await ReadBodyAsync<List<FileRecord>>(response);
+        }
+
+        /// <summary>
+        /// 파일 하나에 내가 한 일을 기간 없이 모두 봅니다. 최근 것부터 돌려줍니다.
+        /// 이 폴더에서 다른 폴더로 옮겨 나간 기록도 나옵니다.
+        /// </summary>
+        public async Task<List<FileRecord>> GetFileHistoryAsync(string folderPath, string fileName, FileRecord? lastRecord, int size)
+        {
+            var query = new List<string>();
+            query.Add("folderPath=" + Uri.EscapeDataString(folderPath));
+            query.Add("fileName=" + Uri.EscapeDataString(fileName)); // 이름이 정확히 같아야 하므로 앞뒤 빈칸도 그대로
+            AddNextPageQuery(query, lastRecord, size);
+
+            HttpResponseMessage response = await GetAsync("/api/records/file?" + string.Join("&", query));
+            return await ReadBodyAsync<List<FileRecord>>(response);
+        }
+
+        /// <summary>몇 개를 가져올지, 어느 기록 다음부터 가져올지를 붙입니다.</summary>
+        private static void AddNextPageQuery(List<string> query, FileRecord? lastRecord, int size)
+        {
+            if (lastRecord != null)
+            {
+                // 시각은 소수점 아래까지 그대로 보내야 같은 초의 기록을 빠뜨리지 않습니다.
+                string lastTime = lastRecord.RecordedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'");
+                AddQuery(query, "beforeTime", lastTime);
+                AddQuery(query, "beforeId", lastRecord.Id.ToString());
+            }
+            AddQuery(query, "size", size.ToString());
         }
 
         /// <summary>
@@ -818,15 +837,13 @@ namespace FtpUpdater.Client.Services
         public string DisplayName { get; set; } = "";
     }
 
-    /// <summary>기록 검색 조건. 비워 둔 조건은 쓰지 않습니다.</summary>
+    /// <summary>기록 검색 조건. 기간은 꼭 있어야 하고, 폴더와 파일 이름은 비워 두면 쓰지 않습니다.</summary>
     public class RecordSearchOptions
     {
         public string? FolderPath { get; set; }
         public string? FileName { get; set; }
-        public DateTime? From { get; set; }   // 내 PC 날짜. 서버에 보낼 때 UTC 로 바꿈
-        public DateTime? To { get; set; }     // 내 PC 날짜 (이 날 하루까지 포함)
-        public long? BeforeId { get; set; }
-        public int Size { get; set; } = 100;
+        public DateTime From { get; set; }    // 내 PC 날짜. 서버에 보낼 때 UTC 로 바꿈
+        public DateTime To { get; set; }      // 내 PC 날짜 (이 날 하루까지 포함)
     }
 
     /// <summary>기록 한 건 (받는 것). 올리기·내려받기·삭제가 성공할 때마다 서버가 한 줄씩 남깁니다.</summary>
