@@ -25,6 +25,9 @@ public interface FileStoragePort {
     /** 파일을 지웁니다. 이미 없으면 아무 일도 하지 않습니다. */
     void delete(String folderPath, String fileName);
 
+    /** 파일이 지금 저장소에 있는지 직접 물어봅니다. (끊긴 지우기를 마무리할 때) */
+    boolean exists(String folderPath, String fileName);
+
     /**
      * folderPath 안의 name(파일 또는 폴더)을 targetFolderPath 안으로 옮깁니다. 이름은 그대로입니다.
      * 내용을 다시 복사하지 않고 위치만 바꿔서, 큰 폴더도 금방 끝납니다.

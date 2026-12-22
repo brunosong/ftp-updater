@@ -12,8 +12,8 @@ public interface SaveStoredFilePort {
     /** 파일을 목록에 넣습니다. 이미 있으면 크기·시각·올린 사람을 바꿉니다. 폴더가 목록에 없으면 함께 넣습니다. */
     void saveFile(StoredFile file);
 
-    /** 파일을 목록에서 뺍니다. */
-    void deleteFile(String folderPath, String fileName);
+    /** 파일을 목록에서 뺍니다. 뺐으면 true, 이미 목록에 없었으면 false */
+    boolean deleteFile(String folderPath, String fileName);
 
     /** 파일 하나를 다른 폴더로 옮깁니다. 옮겨 갈 폴더가 목록에 없으면 함께 넣습니다. */
     void moveFile(String folderPath, String fileName, String targetFolderPath);

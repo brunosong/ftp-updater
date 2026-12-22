@@ -118,6 +118,8 @@
             menuRemoteHistory = new ToolStripMenuItem();
             menuRemoteSeparator3 = new ToolStripSeparator();
             menuRemoteRefresh = new ToolStripMenuItem();
+            menuRemoteSeparator4 = new ToolStripSeparator();
+            menuRemoteDelete = new ToolStripMenuItem();
             pnlRemoteAddress = new Panel();
             txtRemotePath = new TextBox();
             btnRemoteUp = new Button();
@@ -894,7 +896,7 @@
             //
             // remoteMenu (서버 목록 오른쪽 클릭 메뉴)
             //
-            remoteMenu.Items.AddRange(new ToolStripItem[] { menuRemoteDownload, menuRemoteSeparator1, menuRemoteHistory, menuRemoteSeparator3, menuRemoteRefresh });
+            remoteMenu.Items.AddRange(new ToolStripItem[] { menuRemoteDownload, menuRemoteSeparator1, menuRemoteHistory, menuRemoteSeparator3, menuRemoteRefresh, menuRemoteSeparator4, menuRemoteDelete });
             remoteMenu.Name = "remoteMenu";
             //
             // menuRemoteDownload
@@ -923,6 +925,18 @@
             menuRemoteRefresh.Name = "menuRemoteRefresh";
             menuRemoteRefresh.Text = "새로고침";
             menuRemoteRefresh.Click += Refresh_Click;
+            // 
+            // menuRemoteSeparator4
+            // 
+            menuRemoteSeparator4.Name = "menuRemoteSeparator4";
+            menuRemoteSeparator4.Size = new Size(219, 6);
+            // 
+            // menuRemoteDelete
+            // 
+            menuRemoteDelete.Name = "menuRemoteDelete";
+            menuRemoteDelete.Size = new Size(222, 22);
+            menuRemoteDelete.Text = "삭제...";
+            menuRemoteDelete.Click += Delete_Click;
             //
             // pnlRemoteAddress (서버 주소 줄: 제목, 위로, 지금 폴더 경로)
             //
@@ -1426,6 +1440,8 @@
         private ToolStripMenuItem menuRemoteHistory;
         private ToolStripSeparator menuRemoteSeparator3;
         private ToolStripMenuItem menuRemoteRefresh;
+        private ToolStripSeparator menuRemoteSeparator4;
+        private ToolStripMenuItem menuRemoteDelete;
         private Panel pnlRemoteAddress;
         private TextBox txtRemotePath;
         private Button btnRemoteUp;

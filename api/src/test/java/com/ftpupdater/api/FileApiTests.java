@@ -1,11 +1,13 @@
 package com.ftpupdater.api;
 
+import com.ftpupdater.api.upload.application.port.in.FinishPendingDeletesUseCase;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -24,6 +26,7 @@ import java.time.ZoneOffset;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -49,6 +52,12 @@ class FileApiTests {
 
     @Autowired
     private WebApplicationContext context;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private FinishPendingDeletesUseCase finishPendingDeletesUseCase;
 
     private MockMvc mvc;
     private String folder; // 테스트마다 다른 폴더 (예: /t-1a2b3c4d), 테스트끼리 섞이지 않게
@@ -229,6 +238,72 @@ class FileApiTests {
         mvc.perform(delete("/api/files").with(loggedInAs("park"))
                         .param("folderPath", folder).param("fileName", "old.txt"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void 지운_뒤_기록을_못_남기고_끊겨도_나중에_누가_지웠는지_채운다() throws Exception {
+        String fileName = "끊김-" + folder.substring(1) + ".txt";
+        uploadFile(folder, fileName, "지울 파일");
+
+        // 이 파일의 기록만 저장이 안 되게 막아서 "저장소에서는 지웠는데 기록을 못 남김"을 만듭니다.
+        jdbc.execute("ALTER TABLE file_record ADD CONSTRAINT ck_test_block CHECK (file_name <> '" + fileName + "') NOT VALID");
+        try {
+            Throwable failure = catchThrowable(() -> mvc.perform(delete("/api/files").with(loggedInAs("park"))
+                    .param("folderPath", folder).param("fileName", fileName)).andExpect(status().isOk()));
+            assertThat(failure).isNotNull();
+        } finally {
+            jdbc.execute("ALTER TABLE file_record DROP CONSTRAINT ck_test_block");
+        }
+        assertThat(fileInStorage(fileName)).doesNotExist();
+        assertThat(deleteRecordCount(fileName)).isZero();
+
+        // 방금 요청한 것은 아직 지우는 중일 수 있어서 건드리지 않음
+        finishPendingDeletesUseCase.finishPending();
+        assertThat(deleteRecordCount(fileName)).isZero();
+
+        // 시간이 지난 뒤에는 채움. 여러 번 돌아도 한 줄만
+        makePendingDeleteOld(fileName);
+        finishPendingDeletesUseCase.finishPending();
+        finishPendingDeletesUseCase.finishPending();
+
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin"))
+                        .param("folderPath", folder).param("action", "DELETE"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].username").value("park"))
+                .andExpect(jsonPath("$[0].fileName").value(fileName));
+        mvc.perform(get("/api/files").with(loggedInAs("hong")).param("folderPath", folder))
+                .andExpect(jsonPath("$", hasSize(0)));
+        assertThat(pendingDeleteCount(fileName)).isZero();
+    }
+
+    @Test
+    void 지워지지_않은_요청은_기록하지_않고_파일도_그대로_둔다() throws Exception {
+        String fileName = "그대로-" + folder.substring(1) + ".txt";
+        uploadFile(folder, fileName, "남아 있어야 함");
+        jdbc.update("INSERT INTO pending_delete (delete_id, username, display_name, folder_path, file_name, file_size, requested_at)"
+                + " VALUES (?, 'park', 'park님', ?, ?, 1, now())", UUID.randomUUID().toString(), folder, fileName);
+        makePendingDeleteOld(fileName);
+
+        finishPendingDeletesUseCase.finishPending();
+
+        assertThat(fileInStorage(fileName)).exists();
+        assertThat(deleteRecordCount(fileName)).isZero();
+        assertThat(pendingDeleteCount(fileName)).isZero();
+    }
+
+    private int deleteRecordCount(String fileName) {
+        return jdbc.queryForObject("SELECT count(*) FROM file_record WHERE file_name = ? AND action = 'DELETE'",
+                Integer.class, fileName);
+    }
+
+    private int pendingDeleteCount(String fileName) {
+        return jdbc.queryForObject("SELECT count(*) FROM pending_delete WHERE file_name = ?", Integer.class, fileName);
+    }
+
+    /** 10분 전에 요청한 것처럼 바꿉니다. (파일도 그보다 먼저 올린 것으로) */
+    private void makePendingDeleteOld(String fileName) {
+        jdbc.update("UPDATE pending_delete SET requested_at = now() - interval '10 minutes' WHERE file_name = ?", fileName);
+        jdbc.update("UPDATE stored_file SET modified_at = now() - interval '20 minutes' WHERE file_name = ?", fileName);
     }
 
     // ───────── 기록 검색 ─────────

@@ -14,9 +14,10 @@ namespace FtpUpdater.Client.Services
     ///               · S3  : 받은 허가증 주소로 저장소에 직접 PUT → POST /api/uploads/{번호}/complete
     ///               · SFTP: PUT /api/files?folderPath=&amp;fileName=  요청 본문이 파일 내용 (서버가 중계)
     ///   - 내려받기: GET    /api/files/content?...       응답 본문이 파일 내용
+    ///   - 삭제    : DELETE /api/files?...
     ///   - 폴더 갱신: POST /api/folders/import  저장소에 직접 넣어서 목록에 안 보이는 파일을 보이게 (S3 만)
     ///   - 기록    : GET    /api/records?...          (내 기록만)
-    /// 올리기·내려받기·옮기기는 서버가 "누가·언제·무엇을" 했는지 기록합니다.
+    /// 올리기·내려받기·옮기기·삭제는 서버가 "누가·언제·무엇을" 했는지 기록합니다.
     ///
     /// 로그인에 성공하면 토큰을 들고 있다가, 이후 모든 요청에 자동으로 붙입니다.
     /// (토큰은 메모리에만 있어서 프로그램을 끄면 사라집니다)
@@ -496,6 +497,23 @@ namespace FtpUpdater.Client.Services
             {
                 // 임시 파일을 못 지워도 원래 오류를 가리지 않도록 넘어갑니다.
             }
+        }
+
+        // ═════════════════════════ 삭제 ═════════════════════════
+
+        /// <summary>
+        /// 서버의 파일을 지웁니다. 서버가 "누가·언제 지웠는지" 기록을 남기고, 그 기록을 돌려줍니다.
+        /// 서버에 파일이 없거나 저장소가 거부하면 ApiException.
+        /// </summary>
+        public async Task<FileRecord> DeleteFileAsync(string folderPath, string fileName)
+        {
+            var query = new List<string>();
+            AddQuery(query, "folderPath", folderPath);
+            AddQuery(query, "fileName", fileName);
+
+            var request = new HttpRequestMessage(HttpMethod.Delete, "/api/files?" + string.Join("&", query));
+            HttpResponseMessage response = await SendAsync(request, NormalTimeout);
+            return await ReadBodyAsync<FileRecord>(response);
         }
 
         // ═════════════════════════ 옮기기 ═════════════════════════

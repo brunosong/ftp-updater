@@ -134,8 +134,8 @@ class StoredFilePersistenceAdapter implements LoadStoredFilePort, SaveStoredFile
 
     @Override
     @Transactional
-    public void deleteFile(String folderPath, String fileName) {
-        fileRepository.deleteFile(folderPath, fileName);
+    public boolean deleteFile(String folderPath, String fileName) {
+        return fileRepository.deleteFile(folderPath, fileName) == 1;
     }
 
     @Override

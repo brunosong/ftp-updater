@@ -181,6 +181,11 @@ class S3FileStorage implements FileStoragePort, DirectUploadPort, DirectDownload
         deleteObject(fileKey(folderPath, fileName));
     }
 
+    @Override
+    public boolean exists(String folderPath, String fileName) {
+        return objectExists(fileKey(folderPath, fileName));
+    }
+
     /**
      * folderPath 안의 name(파일 또는 폴더)을 targetFolderPath 안으로 옮깁니다.
      *

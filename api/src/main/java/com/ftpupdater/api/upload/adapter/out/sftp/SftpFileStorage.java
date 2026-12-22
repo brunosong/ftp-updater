@@ -148,6 +148,24 @@ class SftpFileStorage implements FileStoragePort, DisposableBean {
         }
     }
 
+    /** 파일이 저장소에 있는지 봅니다. */
+    @Override
+    public boolean exists(String folderPath, String fileName) {
+        String path = joinPath(remoteDirectory(folderPath), fileName);
+
+        SftpConnection connection = borrowConnection();
+        boolean succeeded = false;
+        try {
+            boolean found = exists(connection.sftp(), path);
+            succeeded = true;
+            return found;
+        } catch (IOException e) {
+            throw new FileStorageException("파일 저장소(SFTP)에 파일이 있는지 확인하지 못했습니다: " + e.getMessage(), e);
+        } finally {
+            returnConnection(connection, succeeded);
+        }
+    }
+
     // ═════════════════════════ 옮기기 ═════════════════════════
 
     /**
