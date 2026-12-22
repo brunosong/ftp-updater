@@ -17,6 +17,8 @@ import java.time.Duration;
  * @param timeout        접속하거나 서버의 답을 기다리는 최대 시간
  * @param maxConnections 동시에 FTP 로 보내는 파일 수
  * @param waitTimeout    모두 보내는 중일 때 차례를 기다리는 최대 시간
+ * @param resultCheckCount    FTP 가 실패로 끝났을 때, 그래도 들어갔는지 S3 에서 확인하는 횟수
+ * @param resultCheckInterval 그 확인 사이에 쉬는 시간 (조금 늦게 들어오는 경우를 기다림)
  * @param tempFolder     사용자에게서 받은 파일을 잠깐 두는 이 서버의 폴더
  */
 @ConfigurationProperties("app.ftp")
@@ -29,5 +31,7 @@ public record FtpProperties(
         Duration timeout,
         int maxConnections,
         Duration waitTimeout,
+        int resultCheckCount,
+        Duration resultCheckInterval,
         String tempFolder) {
 }

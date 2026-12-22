@@ -4,6 +4,7 @@ import com.ftpupdater.api.upload.application.port.in.Requester;
 import com.ftpupdater.api.upload.application.port.in.UploadFileUseCase;
 import com.ftpupdater.api.upload.application.port.out.FileStorageException;
 import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
@@ -45,15 +46,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * "올리기는 FTP 로, 내려받기는 S3 허가증 주소로"를 실제 FTP 서버와 저장소로 확인합니다.
  * 확인하는 것: 기록이 맞게 남는지, FTP 로 올린 파일이 S3 주소로 그대로 받아지는지, 끊긴 올리기가 원래 파일을 망치지 않는지.
  *
+ * FTP 접속은 TestFtpProxy 를 거칩니다. 평소에는 그대로 전달하고, "완료 답이 사라짐" 같은 사고를 흉내 낼 수 있습니다.
+ *
  * 필요한 것: 도커 ftpupdater-ftp (dev/ftp/docker-compose.yml) 와 brunosong-seaweedfs, application-local.yaml 의 S3 키.
  * 없으면 이 테스트는 건너뜁니다.
  */
-@SpringBootTest(properties = {"app.storage.type=s3", "app.storage.upload-via=ftp"})
+@SpringBootTest(properties = {"app.storage.type=s3", "app.storage.upload-via=ftp",
+        "app.ftp.result-check-interval=100ms"})
 @ActiveProfiles("test")
 @EnabledIf("canRun")
 class FtpUploadApiTests {
 
     private static final int FTP_PORT = 2121;
+
+    private static TestFtpProxy ftpProxy;
 
     private final HttpClient storageHttp = HttpClient.newHttpClient(); // 앱처럼 저장소에서 바로 받는 용도
 
@@ -83,16 +89,23 @@ class FtpUploadApiTests {
     }
 
     @DynamicPropertySource
-    static void settings(DynamicPropertyRegistry registry) {
+    static void settings(DynamicPropertyRegistry registry) throws IOException {
+        ftpProxy = TestFtpProxy.start(FTP_PORT);
         S3DirectUploadApiTests.s3Settings(registry);
         registry.add("app.ftp.host", () -> "127.0.0.1");
-        registry.add("app.ftp.port", () -> FTP_PORT);
+        registry.add("app.ftp.port", () -> ftpProxy.port());
         registry.add("app.ftp.username", () -> "ftpupdater_test");
         registry.add("app.ftp.password", () -> "test-ftp-password"); // 내 PC 전용 시험 계정의 가짜 비밀번호
     }
 
+    @AfterAll
+    static void stopProxy() throws IOException {
+        ftpProxy.stop();
+    }
+
     @BeforeEach
     void setUp() {
+        ftpProxy.behave(TestFtpProxy.Behavior.NORMAL);
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         folder = "/ftp-" + UUID.randomUUID().toString().substring(0, 8) + "/하위 폴더";
     }
@@ -177,6 +190,32 @@ class FtpUploadApiTests {
         Requester lee = new Requester("lee", "lee님", "127.0.0.1", "test");
         assertThatThrownBy(() -> uploadFileUseCase.upload(lee, folder, "a.txt", brokenAfter("잘린")))
                 .isInstanceOf(FileStorageException.class);
+
+        assertThat(downloadDirect("a.txt")).isEqualTo(bytes("원래 내용"));
+        assertThat(uploadRecordCount()).isEqualTo(1);
+    }
+
+    @Test
+    void 완료_답을_못_받아도_저장소에_들어갔으면_기록한다() throws Exception {
+        uploadAndExpect("kim", "a.txt", bytes("원래 내용"), "NEW");
+        ftpProxy.behave(TestFtpProxy.Behavior.LOSE_DONE_REPLY);
+
+        uploadAndExpect("lee", "a.txt", bytes("바꾼 내용"), "OVERWRITE");
+
+        assertThat(downloadDirect("a.txt")).isEqualTo(bytes("바꾼 내용"));
+        assertThat(uploadRecordCount()).isEqualTo(2);
+    }
+
+    @Test
+    void 들어가지_않았으면_원래_파일의_크기가_같아도_기록하지_않는다() throws Exception {
+        uploadAndExpect("kim", "a.txt", bytes("원래 내용"), "NEW");
+        ftpProxy.behave(TestFtpProxy.Behavior.REFUSE_UPLOAD);
+
+        // "원래 내용"과 "바꾼 내용"은 크기가 같음
+        mvc.perform(put("/api/files").with(loggedInAs("lee"))
+                        .param("folderPath", folder).param("fileName", "a.txt")
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("바꾼 내용")))
+                .andExpect(status().isBadGateway());
 
         assertThat(downloadDirect("a.txt")).isEqualTo(bytes("원래 내용"));
         assertThat(uploadRecordCount()).isEqualTo(1);

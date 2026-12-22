@@ -15,6 +15,7 @@ public interface RelayUploadPort {
     /**
      * content 를 끝까지 받은 뒤 보냅니다. 폴더가 없으면 만들고, 같은 이름 파일이 있으면 바꿔 씁니다.
      * 사용자에게서 다 받기 전에 끊기면 아무것도 보내지 않습니다. (원래 있던 파일은 그대로)
+     * 보내는 도중 실패해도 저장소에 정말 들어갔으면 성공으로 봅니다. (기록이 빠지지 않게 저장소에 확인)
      * 실패하면 FileStorageException, 바빠서 차례가 안 오면 StorageBusyException 을 던집니다.
      *
      * @return 보낸 크기 (바이트)

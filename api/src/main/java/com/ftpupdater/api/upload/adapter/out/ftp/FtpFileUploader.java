@@ -3,6 +3,8 @@ package com.ftpupdater.api.upload.adapter.out.ftp;
 import com.ftpupdater.api.upload.application.port.out.FileStorageException;
 import com.ftpupdater.api.upload.application.port.out.RelayUploadPort;
 import com.ftpupdater.api.upload.application.port.out.StorageBusyException;
+import com.ftpupdater.api.upload.application.port.out.StorageFileState;
+import com.ftpupdater.api.upload.application.port.out.StorageFileStatePort;
 import org.apache.commons.net.ftp.FTP;
 import org.apache.commons.net.ftp.FTPClient;
 import org.apache.commons.net.ftp.FTPReply;
@@ -21,6 +23,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
@@ -33,7 +36,8 @@ import java.util.concurrent.TimeUnit;
  *   2) 차례를 기다립니다. (동시에 보내는 수를 app.ftp.max-connections 로 제한)
  *   3) FTP 로 접속해서 폴더를 만들고 파일을 보냅니다.
  *   4) FTP 서버에 크기를 물어서 끝까지 갔는지 확인합니다.
- *   5) 디스크에 받아 둔 파일을 지웁니다.
+ *   5) 3~4 가 실패로 끝나도 파일은 들어갔을 수 있어서, S3 에 직접 물어 확인합니다. (hasArrived)
+ *   6) 디스크에 받아 둔 파일을 지웁니다.
  *
  * 왜 먼저 디스크에 받아 두나:
  *   - FTP 는 "접속이 끊김 = 파일 끝" 입니다. 사용자에게서 받는 대로 보내다가 사용자가 끊기면,
@@ -52,12 +56,15 @@ class FtpFileUploader implements RelayUploadPort {
     private static final Duration KEEP_LEFTOVER_FILES = Duration.ofDays(1);
 
     private final FtpProperties properties;
+    private final StorageFileStatePort storageFileStatePort;
     private final Path tempFolder;
     private final Semaphore turns; // 동시에 보낼 수 있는 수만큼의 차례표
 
-    FtpFileUploader(FtpProperties properties, @Value("${app.storage.type}") String storageType) throws IOException {
+    FtpFileUploader(FtpProperties properties, StorageFileStatePort storageFileStatePort,
+                    @Value("${app.storage.type}") String storageType) throws IOException {
         checkConfigured(properties, storageType);
         this.properties = properties;
+        this.storageFileStatePort = storageFileStatePort;
         this.tempFolder = Files.createDirectories(Path.of(properties.tempFolder()));
         this.turns = new Semaphore(properties.maxConnections(), true); // true: 먼저 기다린 순서대로
         deleteLeftoverFiles();
@@ -85,7 +92,7 @@ class FtpFileUploader implements RelayUploadPort {
         try {
             tempFile = Files.createTempFile(tempFolder, "", TEMP_FILE_SUFFIX);
             Files.copy(content, tempFile, StandardCopyOption.REPLACE_EXISTING);
-            sendWhenMyTurn(tempFile, directory, fileName);
+            sendAndConfirm(tempFile, folderPath, fileName);
             return Files.size(tempFile);
         } catch (IOException e) {
             log.warn("FTP 올리기 실패: {}/{} - {}", directory, fileName, e.getMessage());
@@ -95,13 +102,26 @@ class FtpFileUploader implements RelayUploadPort {
         }
     }
 
+    /** 보냅니다. 보내다 실패했으면 저장소에 정말 들어갔는지 확인하고, 안 들어갔을 때만 실패로 봅니다. */
+    private void sendAndConfirm(Path file, String folderPath, String fileName) throws IOException {
+        try {
+            sendWhenMyTurn(file, folderPath, fileName);
+        } catch (ResultUnknownException e) {
+            if (!hasArrived(folderPath, fileName, e.stateBefore, Files.size(file))) {
+                throw e;
+            }
+            log.warn("FTP 는 실패로 끝났지만 저장소에 들어간 것을 확인해서 성공으로 봅니다: {}/{} - {}",
+                    folderPath, fileName, e.getMessage());
+        }
+    }
+
     /** 차례를 기다렸다가 보냅니다. 기다려도 차례가 안 오면 StorageBusyException (→ 503) */
-    private void sendWhenMyTurn(Path file, String directory, String fileName) throws IOException {
+    private void sendWhenMyTurn(Path file, String folderPath, String fileName) throws IOException {
         if (!waitForTurn()) {
             throw new StorageBusyException("다른 파일을 보내는 중이라 FTP 서버를 쓸 수 없습니다. 잠시 후 다시 올려 주세요.");
         }
         try {
-            send(file, directory, fileName);
+            send(file, folderPath, fileName);
         } finally {
             turns.release();
         }
@@ -122,23 +142,74 @@ class FtpFileUploader implements RelayUploadPort {
      * 임시 이름으로 보낸 뒤 이름을 바꾸는 방법은 쓰지 않습니다.
      * 업체가 "이름 바꾸기"를 보고도 트랜스코딩을 시작하는지 모르기 때문입니다. (docs/FTP 올리기 방식.md 의 알려진 한계)
      */
-    private void send(Path file, String directory, String fileName) throws IOException {
+    private void send(Path file, String folderPath, String fileName) throws IOException {
+        String directory = remoteDirectory(folderPath);
         FTPClient ftp = new FTPClient();
         try {
             connect(ftp);
             goToDirectory(ftp, directory);
 
-            try (InputStream in = Files.newInputStream(file)) {
-                if (!ftp.storeFile(fileName, in)) {
-                    throw refused("파일 보내기", ftp);
-                }
+            // 여기까지의 실패는 "아무것도 바뀌지 않음"이 확실합니다. 아래부터는 실패해도 파일이 들어갔을 수 있습니다.
+            Optional<StorageFileState> stateBefore = storageFileStatePort.findState(folderPath, fileName);
+            try {
+                sendContent(ftp, file, fileName);
+            } catch (IOException e) {
+                throw new ResultUnknownException(e, stateBefore);
             }
-            checkSentSize(ftp, fileName, Files.size(file));
             log.info("FTP 올리기 완료: {}/{} ({}바이트)", directory, fileName, Files.size(file));
         } finally {
             disconnectQuietly(ftp);
         }
     }
+
+    /** 파일 내용을 보내고, 끝까지 갔는지 크기로 확인합니다. */
+    private static void sendContent(FTPClient ftp, Path file, String fileName) throws IOException {
+        try (InputStream in = Files.newInputStream(file)) {
+            if (!ftp.storeFile(fileName, in)) {
+                throw refused("파일 보내기", ftp);
+            }
+        }
+        checkSentSize(ftp, fileName, Files.size(file));
+    }
+
+    // ═════════════════════════ 실패했을 때: 정말 안 들어갔나 ═════════════════════════
+
+    /** 파일을 보내기 시작한 뒤에 난 실패. 들어갔는지 아닌지 FTP 의 답만으로는 모릅니다. */
+    private static class ResultUnknownException extends IOException {
+
+        private final transient Optional<StorageFileState> stateBefore; // 보내기 직전 저장소의 상태 (없었으면 비어 있음)
+
+        ResultUnknownException(IOException cause, Optional<StorageFileState> stateBefore) {
+            super(cause.getMessage(), cause);
+            this.stateBefore = stateBefore;
+        }
+    }
+
+    /**
+     * 저장소에 몇 번 물어서, 보내기 전과 달라졌고 크기가 맞으면 들어간 것으로 봅니다.
+     *
+     * "크기가 맞나"만 보면 안 됩니다. 원래 있던 파일의 크기가 우연히 같으면 들어가지 않았는데 들어갔다고 잘못 기록합니다.
+     * 끝까지 확인되지 않거나 저장소에 물어보지 못하면 들어가지 않은 것으로 봅니다. (사용자에게 실패로 알림)
+     */
+    private boolean hasArrived(String folderPath, String fileName, Optional<StorageFileState> stateBefore, long expectedSize) {
+        try {
+            for (int i = 0; i < properties.resultCheckCount(); i++) {
+                Optional<StorageFileState> now = storageFileStatePort.findState(folderPath, fileName);
+                boolean changed = !now.equals(stateBefore);
+                if (changed && now.isPresent() && now.get().fileSize() == expectedSize) {
+                    return true;
+                }
+                Thread.sleep(properties.resultCheckInterval());
+            }
+        } catch (FileStorageException e) {
+            log.warn("FTP 결과를 저장소에서 확인하지 못했습니다: {}/{} - {}", folderPath, fileName, e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return false;
+    }
+
+    // ═════════════════════════ FTP 접속 ═════════════════════════
 
     private void connect(FTPClient ftp) throws IOException {
         int timeoutMillis = (int) properties.timeout().toMillis();

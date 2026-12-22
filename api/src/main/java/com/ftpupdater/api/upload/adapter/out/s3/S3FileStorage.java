@@ -6,6 +6,8 @@ import com.ftpupdater.api.upload.application.port.out.DirectUploadPort;
 import com.ftpupdater.api.upload.application.port.out.DirectUploadTarget;
 import com.ftpupdater.api.upload.application.port.out.FileStorageException;
 import com.ftpupdater.api.upload.application.port.out.FileStoragePort;
+import com.ftpupdater.api.upload.application.port.out.StorageFileState;
+import com.ftpupdater.api.upload.application.port.out.StorageFileStatePort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -24,15 +26,17 @@ import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequ
 
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.Optional;
 import java.util.OptionalLong;
 
 /**
  * [출력 어댑터] 파일 저장소를 S3(오브젝트 스토리지)로 구현합니다. (AWS SDK for Java v2)
  * app.storage.type 이 s3 일 때만 만들어집니다. (sftp 이면 SftpFileStorage)
  *
- * 세 가지 일을 합니다.
+ * 네 가지 일을 합니다.
  *   - DirectUploadPort   : 앱이 저장소에 직접 올리는 일. 허가증 주소 만들기, 올라온 파일 확인, 진짜 자리로 옮기기
  *   - DirectDownloadPort : 앱이 저장소에서 직접 내려받는 일. 진짜 자리의 파일 하나를 GET 할 허가증 주소 만들기
+ *   - StorageFileStatePort : 진짜 자리의 파일이 지금 어떤 상태인지 알려 주기 (FTP 로 보낸 결과 확인용)
  *   - FileStoragePort    : 서버가 대신 하는 일. 읽기(예전 앱의 중계 내려받기), 지우기, 옮기기
  *
  * 저장소 안의 이름(키) 규칙. 두 곳을 앞머리로 나눠서 사용자의 폴더 이름과 절대 겹치지 않게 합니다.
@@ -43,7 +47,7 @@ import java.util.OptionalLong;
  */
 @Component
 @ConditionalOnProperty(name = "app.storage.type", havingValue = "s3")
-class S3FileStorage implements FileStoragePort, DirectUploadPort, DirectDownloadPort {
+class S3FileStorage implements FileStoragePort, DirectUploadPort, DirectDownloadPort, StorageFileStatePort {
 
     private static final Logger log = LoggerFactory.getLogger(S3FileStorage.class);
 
@@ -131,6 +135,25 @@ class S3FileStorage implements FileStoragePort, DirectUploadPort, DirectDownload
                 .signatureDuration(properties.downloadUrlExpiry())
                 .getObjectRequest(get -> get.bucket(properties.bucket()).key(key)));
         return new DirectDownloadTarget(presigned.url().toString(), presigned.expiration());
+    }
+
+    // ═════════════════════════ 파일 상태 (StorageFileStatePort) ═════════════════════════
+
+    /** 진짜 자리의 파일 상태를 저장소에 직접 물어봅니다. (HEAD 요청, 내용은 받지 않음) */
+    @Override
+    public Optional<StorageFileState> findState(String folderPath, String fileName) {
+        String key = fileKey(folderPath, fileName);
+        try {
+            HeadObjectResponse head = s3Client.headObject(builder -> builder.bucket(properties.bucket()).key(key));
+            return Optional.of(new StorageFileState(head.contentLength(), head.eTag(), head.lastModified()));
+        } catch (S3Exception e) {
+            if (e.statusCode() == 404) {
+                return Optional.empty();
+            }
+            throw storageError("파일 상태를 확인하지 못했습니다: " + key, e);
+        } catch (SdkException e) {
+            throw storageError("파일 상태를 확인하지 못했습니다: " + key, e);
+        }
     }
 
     // ═════════════════════════ 서버가 대신 하는 일 (FileStoragePort) ═════════════════════════
