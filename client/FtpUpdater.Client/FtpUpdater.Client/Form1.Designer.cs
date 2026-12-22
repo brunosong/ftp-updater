@@ -101,7 +101,9 @@
             menuLocalSeparator2 = new ToolStripSeparator();
             menuLocalRefresh = new ToolStripMenuItem();
             pnlLocalAddress = new Panel();
+            pnlLocalPathBox = new Panel();
             txtLocalPath = new TextBox();
+            pnlLocalPathGap = new Panel();
             btnLocalUp = new Button();
             lblLocalTitle = new Label();
             splitRemote = new SplitContainer();
@@ -121,7 +123,9 @@
             menuRemoteSeparator4 = new ToolStripSeparator();
             menuRemoteDelete = new ToolStripMenuItem();
             pnlRemoteAddress = new Panel();
+            pnlRemotePathBox = new Panel();
             txtRemotePath = new TextBox();
+            pnlRemotePathGap = new Panel();
             btnRemoteUp = new Button();
             lblRemoteTitle = new Label();
             tabTransfer = new TabControl();
@@ -172,6 +176,7 @@
             ((System.ComponentModel.ISupportInitialize)gridLocal).BeginInit();
             localMenu.SuspendLayout();
             pnlLocalAddress.SuspendLayout();
+            pnlLocalPathBox.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)splitRemote).BeginInit();
             splitRemote.Panel1.SuspendLayout();
             splitRemote.Panel2.SuspendLayout();
@@ -179,6 +184,7 @@
             ((System.ComponentModel.ISupportInitialize)gridRemote).BeginInit();
             remoteMenu.SuspendLayout();
             pnlRemoteAddress.SuspendLayout();
+            pnlRemotePathBox.SuspendLayout();
             tabTransfer.SuspendLayout();
             tabQueue.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)gridQueue).BeginInit();
@@ -740,26 +746,47 @@
             // pnlLocalAddress (내 PC 주소 줄: 제목, 위로, 경로 입력 칸)
             //
             pnlLocalAddress.BackColor = Color.FromArgb(31, 34, 40);
-            pnlLocalAddress.Controls.Add(txtLocalPath);
+            pnlLocalAddress.Controls.Add(pnlLocalPathBox);
+            pnlLocalAddress.Controls.Add(pnlLocalPathGap);
             pnlLocalAddress.Controls.Add(btnLocalUp);
             pnlLocalAddress.Controls.Add(lblLocalTitle);
             pnlLocalAddress.Dock = DockStyle.Top;
             pnlLocalAddress.Location = new Point(0, 0);
             pnlLocalAddress.Name = "pnlLocalAddress";
             pnlLocalAddress.Padding = new Padding(4, 9, 12, 9);
-            pnlLocalAddress.Size = new Size(620, 32);
+            pnlLocalAddress.Size = new Size(620, 52);
             pnlLocalAddress.TabIndex = 0;
-            //
+            // 
+            // pnlLocalPathBox
+            // 
+            pnlLocalPathBox.BackColor = Color.FromArgb(43, 48, 57);
+            pnlLocalPathBox.Controls.Add(txtLocalPath);
+            pnlLocalPathBox.Dock = DockStyle.Fill;
+            pnlLocalPathBox.Location = new Point(164, 9);
+            pnlLocalPathBox.Name = "pnlLocalPathBox";
+            pnlLocalPathBox.Padding = new Padding(12, 7, 12, 0);
+            pnlLocalPathBox.Size = new Size(444, 34);
+            pnlLocalPathBox.TabIndex = 2;
+            // 
+            // pnlLocalPathGap
+            // 
+            pnlLocalPathGap.Dock = DockStyle.Left;
+            pnlLocalPathGap.Location = new Point(156, 9);
+            pnlLocalPathGap.Name = "pnlLocalPathGap";
+            pnlLocalPathGap.Size = new Size(8, 34);
+            pnlLocalPathGap.TabIndex = 3;
+            // 
             // txtLocalPath
-            //
+            // 
             txtLocalPath.Dock = DockStyle.Fill;
-            txtLocalPath.Location = new Point(132, 4);
+            txtLocalPath.Location = new Point(12, 7);
             txtLocalPath.BackColor = Color.FromArgb(43, 48, 57);
-            txtLocalPath.BorderStyle = BorderStyle.FixedSingle;
+            txtLocalPath.BorderStyle = BorderStyle.None;
             txtLocalPath.ForeColor = Color.FromArgb(218, 222, 230);
             txtLocalPath.Name = "txtLocalPath";
-            txtLocalPath.Size = new Size(482, 25);
-            txtLocalPath.TabIndex = 2;
+            txtLocalPath.Font = new Font("맑은 고딕", 10.5F);
+            txtLocalPath.Size = new Size(420, 19);
+            txtLocalPath.TabIndex = 0;
             toolTip.SetToolTip(txtLocalPath, "폴더 경로를 입력하고 Enter 를 누르면 그 폴더로 갑니다.");
             txtLocalPath.KeyDown += txtLocalPath_KeyDown;
             //
@@ -775,7 +802,7 @@
             btnLocalUp.ForeColor = Color.FromArgb(218, 222, 230);
             btnLocalUp.UseVisualStyleBackColor = false;
             btnLocalUp.Name = "btnLocalUp";
-            btnLocalUp.Size = new Size(64, 26);
+            btnLocalUp.Size = new Size(72, 34);
             btnLocalUp.TabIndex = 1;
             btnLocalUp.Text = "↑ 위로";
             toolTip.SetToolTip(btnLocalUp, "상위 폴더로 (Backspace)");
@@ -976,27 +1003,48 @@
             // pnlRemoteAddress (서버 주소 줄: 제목, 위로, 지금 폴더 경로)
             //
             pnlRemoteAddress.BackColor = Color.FromArgb(31, 34, 40);
-            pnlRemoteAddress.Controls.Add(txtRemotePath);
+            pnlRemoteAddress.Controls.Add(pnlRemotePathBox);
+            pnlRemoteAddress.Controls.Add(pnlRemotePathGap);
             pnlRemoteAddress.Controls.Add(btnRemoteUp);
             pnlRemoteAddress.Controls.Add(lblRemoteTitle);
             pnlRemoteAddress.Dock = DockStyle.Top;
             pnlRemoteAddress.Location = new Point(0, 0);
             pnlRemoteAddress.Name = "pnlRemoteAddress";
             pnlRemoteAddress.Padding = new Padding(4, 9, 12, 9);
-            pnlRemoteAddress.Size = new Size(655, 32);
+            pnlRemoteAddress.Size = new Size(655, 52);
             pnlRemoteAddress.TabIndex = 0;
-            //
+            // 
+            // pnlRemotePathBox
+            // 
+            pnlRemotePathBox.BackColor = Color.FromArgb(43, 48, 57);
+            pnlRemotePathBox.Controls.Add(txtRemotePath);
+            pnlRemotePathBox.Dock = DockStyle.Fill;
+            pnlRemotePathBox.Location = new Point(164, 9);
+            pnlRemotePathBox.Name = "pnlRemotePathBox";
+            pnlRemotePathBox.Padding = new Padding(12, 7, 12, 0);
+            pnlRemotePathBox.Size = new Size(479, 34);
+            pnlRemotePathBox.TabIndex = 2;
+            // 
+            // pnlRemotePathGap
+            // 
+            pnlRemotePathGap.Dock = DockStyle.Left;
+            pnlRemotePathGap.Location = new Point(156, 9);
+            pnlRemotePathGap.Name = "pnlRemotePathGap";
+            pnlRemotePathGap.Size = new Size(8, 34);
+            pnlRemotePathGap.TabIndex = 3;
+            // 
             // txtRemotePath
-            //
+            // 
             txtRemotePath.Dock = DockStyle.Fill;
-            txtRemotePath.Location = new Point(132, 4);
+            txtRemotePath.Location = new Point(12, 7);
             txtRemotePath.BackColor = Color.FromArgb(43, 48, 57);
-            txtRemotePath.BorderStyle = BorderStyle.FixedSingle;
+            txtRemotePath.BorderStyle = BorderStyle.None;
             txtRemotePath.ForeColor = Color.FromArgb(218, 222, 230);
             txtRemotePath.Name = "txtRemotePath";
             txtRemotePath.ReadOnly = true;
-            txtRemotePath.Size = new Size(517, 25);
-            txtRemotePath.TabIndex = 2;
+            txtRemotePath.Font = new Font("맑은 고딕", 10.5F);
+            txtRemotePath.Size = new Size(455, 19);
+            txtRemotePath.TabIndex = 0;
             txtRemotePath.Text = "/";
             //
             // btnRemoteUp
@@ -1011,7 +1059,7 @@
             btnRemoteUp.ForeColor = Color.FromArgb(218, 222, 230);
             btnRemoteUp.UseVisualStyleBackColor = false;
             btnRemoteUp.Name = "btnRemoteUp";
-            btnRemoteUp.Size = new Size(64, 26);
+            btnRemoteUp.Size = new Size(72, 34);
             btnRemoteUp.TabIndex = 1;
             btnRemoteUp.Text = "↑ 위로";
             toolTip.SetToolTip(btnRemoteUp, "상위 폴더로 (Backspace)");
@@ -1382,7 +1430,8 @@
             ((System.ComponentModel.ISupportInitialize)gridLocal).EndInit();
             localMenu.ResumeLayout(false);
             pnlLocalAddress.ResumeLayout(false);
-            pnlLocalAddress.PerformLayout();
+            pnlLocalPathBox.ResumeLayout(false);
+            pnlLocalPathBox.PerformLayout();
             splitRemote.Panel1.ResumeLayout(false);
             splitRemote.Panel2.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)splitRemote).EndInit();
@@ -1390,7 +1439,8 @@
             ((System.ComponentModel.ISupportInitialize)gridRemote).EndInit();
             remoteMenu.ResumeLayout(false);
             pnlRemoteAddress.ResumeLayout(false);
-            pnlRemoteAddress.PerformLayout();
+            pnlRemotePathBox.ResumeLayout(false);
+            pnlRemotePathBox.PerformLayout();
             tabTransfer.ResumeLayout(false);
             tabQueue.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)gridQueue).EndInit();
@@ -1472,6 +1522,8 @@
         private ToolStripSeparator menuLocalSeparator2;
         private ToolStripMenuItem menuLocalRefresh;
         private Panel pnlLocalAddress;
+        private Panel pnlLocalPathBox;
+        private Panel pnlLocalPathGap;
         private TextBox txtLocalPath;
         private Button btnLocalUp;
         private Label lblLocalTitle;
@@ -1492,6 +1544,8 @@
         private ToolStripSeparator menuRemoteSeparator4;
         private ToolStripMenuItem menuRemoteDelete;
         private Panel pnlRemoteAddress;
+        private Panel pnlRemotePathBox;
+        private Panel pnlRemotePathGap;
         private TextBox txtRemotePath;
         private Button btnRemoteUp;
         private Label lblRemoteTitle;
