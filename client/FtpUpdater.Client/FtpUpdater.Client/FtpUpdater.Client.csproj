@@ -18,4 +18,17 @@
     </None>
   </ItemGroup>
 
+  <!-- 버튼 그림: Resources 폴더의 PNG 를 Properties/Resources.resx 로 묶어 디자이너에서 고를 수 있게 합니다 -->
+  <ItemGroup>
+    <EmbeddedResource Update="Properties\Resources.resx">
+      <Generator>ResXFileCodeGenerator</Generator>
+      <LastGenOutput>Resources.Designer.cs</LastGenOutput>
+    </EmbeddedResource>
+    <Compile Update="Properties\Resources.Designer.cs">
+      <DesignTime>True</DesignTime>
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Resources.resx</DependentUpon>
+    </Compile>
+  </ItemGroup>
+
 </Project>

@@ -8,7 +8,7 @@ namespace FtpUpdater.Client
     /// 메인 화면. 파일질라 같은 파일 전송 프로그램에서 가장 흔한 배치입니다.
     ///
     ///   맨 위    : 메뉴 (파일 / 서버 / 전송 / 보기 / 도움말)
-    ///   그 아래  : 툴바 (올리기, 내려받기, 전송 시작/멈춤, 새로고침, 새 폴더, 이름 바꾸기, 삭제, 이 폴더 불러오기, 업로드 기록, 계정)
+    ///   그 아래  : 툴바 (올리기, 내려받기, 전송 시작/멈춤, 새로고침, 폴더 갱신, 업로드 기록, 계정)
     ///   왼쪽     : 내 PC   (위: 폴더 트리 / 아래: 파일 목록)
     ///   오른쪽   : 서버    (위: 폴더 트리 / 아래: 파일 목록)
     ///   아래     : 전송 창 (전송 대기열 / 끝난 전송 / 작업 메시지)
@@ -23,9 +23,7 @@ namespace FtpUpdater.Client
     ///   - 서버 목록에서 파일을 내 PC 목록으로 끌어다 놓기 (내 PC 의 폴더 줄 위에 놓으면 그 폴더로)
     ///   - 서버 목록에서 파일을 두 번 누르기, 또는 오른쪽 클릭 → [내 PC로 내려받기], 툴바 [내려받기]
     ///
-    /// 삭제: 서버 목록에서 파일을 고르고 [삭제] 또는 Del 키. 서버가 누가·언제 지웠는지 기록합니다.
-    ///
-    /// 새 폴더·이름 바꾸기는 화면에는 있지만, 서버 기능(API)을 만든 뒤에 연결합니다.
+    /// 삭제·이름 바꾸기·새 폴더는 일부러 넣지 않았습니다. 실수로 서버 파일을 잃는 일을 막기 위해서입니다. (설계 결정 기록 D31)
     ///
     /// 화면 모양(위치, 색, 글꼴)은 Form1.Designer.cs 에 있습니다. (Visual Studio 디자이너에서 수정)
     /// 이 파일에는 "누르면 무엇을 하는지"만 있습니다.
@@ -477,7 +475,7 @@ namespace FtpUpdater.Client
 
             if (rootNode.Nodes.Count == 0)
             {
-                AddLog("서버에 폴더가 없습니다. 저장소에 직접 넣은 파일이 있으면 툴바의 [이 폴더 불러오기]로 목록에 넣으세요.");
+                AddLog("서버에 폴더가 없습니다. 저장소에 직접 넣은 파일이 있으면 툴바의 [폴더 갱신]로 목록에 넣으세요.");
             }
         }
 
@@ -742,21 +740,11 @@ namespace FtpUpdater.Client
             }
         }
 
-        private async void gridRemote_KeyDown(object? sender, KeyEventArgs e)
+        private void gridRemote_KeyDown(object? sender, KeyEventArgs e)
         {
             if (e.KeyCode == Keys.Back)
             {
                 GoUpRemoteFolder();
-                e.Handled = true;
-            }
-            else if (e.KeyCode == Keys.Delete)
-            {
-                e.Handled = true;
-                await DeleteSelectedRemoteFilesAsync();
-            }
-            else if (e.KeyCode == Keys.F2)
-            {
-                ShowNotReadyYet("이름 바꾸기");
                 e.Handled = true;
             }
         }
@@ -1165,7 +1153,7 @@ namespace FtpUpdater.Client
         }
 
         /// <summary>
-        /// 서버 목록에서 고른 파일들. 폴더 줄은 뺍니다. (폴더 통째로 내려받기·지우기는 아직 안 됨)
+        /// 서버 목록에서 고른 파일들. 폴더 줄은 뺍니다. (폴더 통째로 내려받기는 아직 안 됨)
         /// </summary>
         private List<FileItem> GetSelectedRemoteFiles()
         {
@@ -1185,7 +1173,7 @@ namespace FtpUpdater.Client
 
             if (folderSelected)
             {
-                AddLog("폴더는 건너뜁니다. 폴더 통째로 내려받기·지우기는 아직 지원하지 않습니다.");
+                AddLog("폴더는 건너뜁니다. 폴더 통째로 내려받기는 아직 지원하지 않습니다.");
             }
             files.Reverse(); // SelectedRows 는 나중에 고른 줄이 앞에 와서, 고른 순서대로 되돌립니다.
             return files;
@@ -1721,7 +1709,7 @@ namespace FtpUpdater.Client
             lblStatus.Text = message;
         }
 
-        // ═════════════════════════ 서버 작업 (새로고침, 이 폴더 불러오기, 기록) ═════════════════════════
+        // ═════════════════════════ 서버 작업 (새로고침, 폴더 갱신, 기록) ═════════════════════════
 
         /// <summary>새로고침(F5): 내 PC 목록과, 서버의 지금 폴더(하위 폴더 포함)를 다시 불러옵니다.</summary>
         private async void Refresh_Click(object? sender, EventArgs e)
@@ -1746,7 +1734,7 @@ namespace FtpUpdater.Client
         }
 
         /// <summary>
-        /// [이 폴더 불러오기] (예전 [동기화] 자리): 서버가 저장소의 지금 폴더 바로 안을 보고,
+        /// [폴더 갱신] (예전 [동기화] 자리): 서버가 저장소의 지금 폴더 바로 안을 보고,
         /// 목록에 없는 파일과 하위 폴더를 목록에 넣습니다. 사이버덕 등으로 저장소에 직접 넣어서 안 보이는 파일을 보이게 합니다.
         /// 하위 폴더 안의 파일은 그 폴더에 들어가서 다시 누르면 됩니다.
         /// 이미 보이는 파일은 건드리지 않고, 새로 보이는 파일의 올린 사람은 "기록 없음"으로 나옵니다.
@@ -1755,7 +1743,7 @@ namespace FtpUpdater.Client
         {
             if (_currentRemoteFolder == null)
             {
-                MessageBox.Show(this, "먼저 서버 쪽에서 폴더를 고르세요.", "이 폴더 불러오기",
+                MessageBox.Show(this, "먼저 서버 쪽에서 폴더를 고르세요.", "폴더 갱신",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -1772,7 +1760,7 @@ namespace FtpUpdater.Client
             {
                 lblStatus.Text = "";
                 AddLog("폴더를 불러오지 못했습니다: " + ex.Message);
-                MessageBox.Show(this, ex.Message, "이 폴더 불러오기", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, ex.Message, "폴더 갱신", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -1780,15 +1768,15 @@ namespace FtpUpdater.Client
             await RefreshCurrentRemoteFolderAsync();
         }
 
-        /// <summary>폴더 불러오기 결과를 로그에 남길 글로</summary>
+        /// <summary>폴더 갱신 결과를 로그에 남길 글로</summary>
         private static string FolderImportMessage(string folderPath, FolderImportResult result)
         {
             if (result.Status == "FAILED")
             {
-                return "폴더 불러오기 실패 (" + folderPath + "): " + result.LastError;
+                return "폴더 갱신 실패 (" + folderPath + "): " + result.LastError;
             }
 
-            string message = "폴더 불러오기 (" + folderPath + "): 새로 보이게 된 파일 " + result.ImportedCount.ToString("N0") + "개";
+            string message = "폴더 갱신 (" + folderPath + "): 새로 보이게 된 파일 " + result.ImportedCount.ToString("N0") + "개";
             if (result.MismatchCount > 0)
             {
                 message += ", 크기가 다르거나 이름을 쓸 수 없는 파일 " + result.MismatchCount.ToString("N0") + "개는 관리자 페이지에 알림";
@@ -1807,95 +1795,6 @@ namespace FtpUpdater.Client
             {
                 historyForm.ShowDialog(this);
             }
-        }
-
-        // ═════════════════════════ 삭제 (기록 남기기) ═════════════════════════
-
-        private async void Delete_Click(object? sender, EventArgs e)
-        {
-            await DeleteSelectedRemoteFilesAsync();
-        }
-
-        /// <summary>
-        /// 서버 목록에서 고른 파일을 지웁니다. 한 번 묻고, 파일마다 서버에 삭제를 요청합니다.
-        /// 서버가 "누가·언제·무엇을 지웠는지" 기록합니다. (업로드 기록 창에서 "삭제"로 보임)
-        /// </summary>
-        private async Task DeleteSelectedRemoteFilesAsync()
-        {
-            List<FileItem> files = GetSelectedRemoteFiles();
-            if (files.Count == 0)
-            {
-                lblStatus.Text = "지울 파일을 서버 목록에서 먼저 고르세요.";
-                return;
-            }
-            if (!AskDeleteRemoteFiles(files))
-            {
-                return;
-            }
-
-            tbDelete.Enabled = false;
-            menuServerDelete.Enabled = false;
-            menuRemoteDelete.Enabled = false;
-
-            int successCount = 0;
-            int failCount = 0;
-            foreach (FileItem file in files)
-            {
-                bool deleted = await DeleteOneRemoteFileAsync(file);
-                if (deleted)
-                {
-                    successCount++;
-                }
-                else
-                {
-                    failCount++;
-                }
-            }
-
-            tbDelete.Enabled = true;
-            menuServerDelete.Enabled = true;
-            menuRemoteDelete.Enabled = true;
-
-            AddLog("삭제 끝: 성공 " + successCount + "개, 실패 " + failCount + "개");
-            if (failCount > 0)
-            {
-                tabTransfer.SelectedTab = tabLog; // 실패 이유를 바로 볼 수 있게
-            }
-            await RefreshCurrentRemoteFolderAsync();
-        }
-
-        private bool AskDeleteRemoteFiles(List<FileItem> files)
-        {
-            var names = new List<string>();
-            foreach (FileItem file in files)
-            {
-                names.Add(file.FileName);
-            }
-
-            DialogResult answer = MessageBox.Show(this,
-                "서버에서 파일 " + files.Count + "개를 지웁니다. 되돌릴 수 없습니다.\n\n"
-                + MakeNameListText(names) + "\n\n"
-                + "누가·언제 지웠는지 기록이 남습니다. 지울까요?",
-                "삭제 확인", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
-            return answer == DialogResult.Yes;
-        }
-
-        /// <summary>파일 하나를 지웁니다. 성공하면 true. 결과는 [작업 메시지]에 남깁니다.</summary>
-        private async Task<bool> DeleteOneRemoteFileAsync(FileItem file)
-        {
-            lblStatus.Text = "지우는 중: " + file.FileName;
-            try
-            {
-                await _api.DeleteFileAsync(file.FolderPath, file.FileName);
-            }
-            catch (ApiException ex)
-            {
-                AddLog("삭제 실패: " + file.FileName + " - " + ex.Message);
-                return false;
-            }
-
-            AddLog("삭제: " + file.FileName + "  (서버 " + file.FolderPath + ")");
-            return true;
         }
 
         // ═════════════════════════ 옮기기 (기록 남기기) ═════════════════════════
@@ -2017,29 +1916,6 @@ namespace FtpUpdater.Client
             return ((FileItem)item).FileName;
         }
 
-        // ═════════════════════════ 아직 서버 기능이 없는 것 ═════════════════════════
-        //
-        // 아래 작업들은 서버에도 "누가·언제 했는지" 기록이 남아야 해서, 서버 API 를 먼저 만들어야 합니다.
-        // 서버 API 가 생기면 ShowNotReadyYet 대신 ApiClient 를 부르도록 바꿉니다.
-
-        private void NewFolder_Click(object? sender, EventArgs e)
-        {
-            ShowNotReadyYet("새 폴더");
-        }
-
-        private void Rename_Click(object? sender, EventArgs e)
-        {
-            ShowNotReadyYet("이름 바꾸기");
-        }
-
-        private void ShowNotReadyYet(string featureName)
-        {
-            MessageBox.Show(this,
-                "[" + featureName + "] 기능은 서버 기능(API)을 만든 뒤에 연결합니다.\n"
-                + "(이 작업도 누가·언제 했는지 서버가 기록해야 하기 때문입니다)",
-                "준비 중", MessageBoxButtons.OK, MessageBoxIcon.Information);
-        }
-
         // ═════════════════════════ 보기 / 도움말 ═════════════════════════
 
         private void menuViewLocal_CheckedChanged(object? sender, EventArgs e)
@@ -2063,16 +1939,14 @@ namespace FtpUpdater.Client
                 + "■ 파일 내려받기\n"
                 + "  · 오른쪽(서버) 목록의 파일을 왼쪽(내 PC) 목록으로 끌어다 놓으세요.\n"
                 + "  · 서버 목록에서 파일을 두 번 누르거나 [내려받기] 하면 왼쪽에 열린 내 PC 폴더로 받습니다.\n\n"
-                + "■ 파일 지우기\n"
-                + "  · 서버 목록에서 파일을 고르고 [삭제] 또는 Del 키. 누가·언제 지웠는지 기록이 남습니다.\n\n"
                 + "■ 전송 창 (아래)\n"
                 + "  · [전송 대기열]: 보낼 파일. [전송] 메뉴에서 \"목록에 넣으면 바로 전송\"을 끄면 [전송 시작]을 눌러야 보냅니다.\n"
                 + "  · [끝난 전송]: 성공/실패와 실패 이유. 오른쪽 클릭 → [실패한 전송 다시 시도]\n"
                 + "  · [작업 메시지]: 프로그램이 한 일\n\n"
                 + "■ 기록\n"
-                + "  · 서버가 누가·언제·무엇을·어디에 올렸는지(내려받았는지, 지웠는지) 기록합니다. [업로드 기록] (Ctrl+H)\n\n"
+                + "  · 서버가 누가·언제·무엇을·어디에 올렸는지(내려받았는지, 옮겼는지) 기록합니다. [업로드 기록] (Ctrl+H)\n\n"
                 + "■ 단축키\n"
-                + "  · F5 새로고침, Ctrl+U 파일 올리기, Backspace 상위 폴더, Del 서버 파일 지우기";
+                + "  · F5 새로고침, Ctrl+U 파일 올리기, Backspace 상위 폴더";
             MessageBox.Show(this, usage, "사용법", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
@@ -2080,7 +1954,7 @@ namespace FtpUpdater.Client
         {
             MessageBox.Show(this,
                 "FTP Updater  버전 " + Application.ProductVersion + "\n\n"
-                + "누가·언제·무엇을·어디에·어떻게 파일을 올리고 내려받고 지웠는지 기록하고 관리하는 프로그램입니다.\n\n"
+                + "누가·언제·무엇을·어디에·어떻게 파일을 올리고 내려받고 옮겼는지 기록하고 관리하는 프로그램입니다.\n\n"
                 + "서버: " + _api.BaseUrl,
                 "프로그램 정보", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }

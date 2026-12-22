@@ -14,10 +14,9 @@ namespace FtpUpdater.Client.Services
     ///               · S3  : 받은 허가증 주소로 저장소에 직접 PUT → POST /api/uploads/{번호}/complete
     ///               · SFTP: PUT /api/files?folderPath=&amp;fileName=  요청 본문이 파일 내용 (서버가 중계)
     ///   - 내려받기: GET    /api/files/content?...       응답 본문이 파일 내용
-    ///   - 삭제    : DELETE /api/files?...
-    ///   - 폴더 불러오기: POST /api/folders/import  저장소에 직접 넣어서 목록에 안 보이는 파일을 보이게 (S3 만)
+    ///   - 폴더 갱신: POST /api/folders/import  저장소에 직접 넣어서 목록에 안 보이는 파일을 보이게 (S3 만)
     ///   - 기록    : GET    /api/records?...          (내 기록만)
-    /// 올리기·내려받기·삭제는 서버가 "누가·언제·무엇을" 했는지 기록합니다.
+    /// 올리기·내려받기·옮기기는 서버가 "누가·언제·무엇을" 했는지 기록합니다.
     ///
     /// 로그인에 성공하면 토큰을 들고 있다가, 이후 모든 요청에 자동으로 붙입니다.
     /// (토큰은 메모리에만 있어서 프로그램을 끄면 사라집니다)
@@ -29,7 +28,7 @@ namespace FtpUpdater.Client.Services
         // 서버 응답을 기다리는 최대 시간
         private static readonly TimeSpan NormalTimeout = TimeSpan.FromSeconds(15);  // 보통 요청
         private static readonly TimeSpan FileTransferTimeout = TimeSpan.FromHours(1); // 파일 올리기·내려받기 (큰 동영상도 끝나게)
-        private static readonly TimeSpan FolderImportTimeout = TimeSpan.FromMinutes(2); // 폴더 불러오기 (서버가 저장소를 훑고 돌아옴)
+        private static readonly TimeSpan FolderImportTimeout = TimeSpan.FromMinutes(2); // 폴더 갱신 (서버가 저장소를 훑고 돌아옴)
 
         private readonly HttpClient _http;          // 우리 API 서버용 (로그인 토큰이 붙음)
         private readonly HttpClient _storageHttp;   // 파일 저장소(S3)에 직접 올릴 때용 (토큰을 붙이지 않음)
@@ -499,22 +498,7 @@ namespace FtpUpdater.Client.Services
             }
         }
 
-        // ═════════════════════════ 삭제 ═════════════════════════
-
-        /// <summary>
-        /// 서버의 파일을 지웁니다. 서버가 "누가·언제 지웠는지" 기록을 남기고, 그 기록을 돌려줍니다.
-        /// 서버에 파일이 없거나 저장소가 거부하면 ApiException.
-        /// </summary>
-        public async Task<FileRecord> DeleteFileAsync(string folderPath, string fileName)
-        {
-            var query = new List<string>();
-            AddQuery(query, "folderPath", folderPath);
-            AddQuery(query, "fileName", fileName);
-
-            var request = new HttpRequestMessage(HttpMethod.Delete, "/api/files?" + string.Join("&", query));
-            HttpResponseMessage response = await SendAsync(request, NormalTimeout);
-            return await ReadBodyAsync<FileRecord>(response);
-        }
+        // ═════════════════════════ 옮기기 ═════════════════════════
 
         /// <summary>
         /// 서버 안에서 옮깁니다. fileName 이 있으면 그 파일 하나, null 이면 folderPath 폴더를 통째로(하위 폴더까지).
@@ -534,7 +518,7 @@ namespace FtpUpdater.Client.Services
             return await ReadBodyAsync<MoveResult>(response);
         }
 
-        // ═════════════════════════ 폴더 불러오기 ═════════════════════════
+        // ═════════════════════════ 폴더 갱신 ═════════════════════════
 
         /// <summary>
         /// 서버가 저장소의 이 폴더 바로 안을 보고, 목록에 없는 파일과 하위 폴더를 목록에 넣습니다.
@@ -790,13 +774,13 @@ namespace FtpUpdater.Client.Services
         public int FileCount { get; set; }          // 옮긴 파일 수
     }
 
-    /// <summary>폴더 불러오기 요청 (보내는 것)</summary>
+    /// <summary>폴더 갱신 요청 (보내는 것)</summary>
     public class FolderImportRequest
     {
         public string FolderPath { get; set; } = "";
     }
 
-    /// <summary>폴더 불러오기 결과 (받는 것)</summary>
+    /// <summary>폴더 갱신 결과 (받는 것)</summary>
     public class FolderImportResult
     {
         public long Id { get; set; }                 // 작업 번호 (서버의 저장소 점검 작업)

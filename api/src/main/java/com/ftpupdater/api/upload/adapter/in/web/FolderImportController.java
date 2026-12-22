@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * [입력 어댑터] 데스크톱 프로그램의 [이 폴더 불러오기]. 로그인한 사람 누구나 부를 수 있습니다.
+ * [입력 어댑터] 데스크톱 프로그램의 [폴더 갱신]. 로그인한 사람 누구나 부를 수 있습니다.
  *
  *   POST /api/folders/import  { "folderPath": "/배포" }
  *     → 저장소의 그 폴더 바로 안을 보고, 목록에 없는 파일과 하위 폴더를 목록에 넣습니다. (초기 가져오기를 폴더 하나만)

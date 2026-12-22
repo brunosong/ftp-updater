@@ -52,9 +52,6 @@
             menuServerRefresh = new ToolStripMenuItem();
             menuServerSeparator1 = new ToolStripSeparator();
             menuServerDownload = new ToolStripMenuItem();
-            menuServerNewFolder = new ToolStripMenuItem();
-            menuServerRename = new ToolStripMenuItem();
-            menuServerDelete = new ToolStripMenuItem();
             menuServerSeparator2 = new ToolStripSeparator();
             menuServerSync = new ToolStripMenuItem();
             menuServerHistory = new ToolStripMenuItem();
@@ -81,10 +78,6 @@
             tbStopTransfer = new ToolStripButton();
             tbSeparator2 = new ToolStripSeparator();
             tbRefresh = new ToolStripButton();
-            tbNewFolder = new ToolStripButton();
-            tbRename = new ToolStripButton();
-            tbDelete = new ToolStripButton();
-            tbSeparator3 = new ToolStripSeparator();
             tbSync = new ToolStripButton();
             tbHistory = new ToolStripButton();
             tbAccount = new ToolStripDropDownButton();
@@ -122,10 +115,6 @@
             remoteMenu = new ContextMenuStrip(components);
             menuRemoteDownload = new ToolStripMenuItem();
             menuRemoteSeparator1 = new ToolStripSeparator();
-            menuRemoteNewFolder = new ToolStripMenuItem();
-            menuRemoteRename = new ToolStripMenuItem();
-            menuRemoteDelete = new ToolStripMenuItem();
-            menuRemoteSeparator2 = new ToolStripSeparator();
             menuRemoteHistory = new ToolStripMenuItem();
             menuRemoteSeparator3 = new ToolStripSeparator();
             menuRemoteRefresh = new ToolStripMenuItem();
@@ -244,7 +233,7 @@
             //
             // menuServer
             //
-            menuServer.DropDownItems.AddRange(new ToolStripItem[] { menuServerRefresh, menuServerSeparator1, menuServerDownload, menuServerNewFolder, menuServerRename, menuServerDelete, menuServerSeparator2, menuServerSync, menuServerHistory });
+            menuServer.DropDownItems.AddRange(new ToolStripItem[] { menuServerRefresh, menuServerSeparator1, menuServerDownload, menuServerSeparator2, menuServerSync, menuServerHistory });
             menuServer.Name = "menuServer";
             menuServer.Text = "서버(&S)";
             //
@@ -265,26 +254,6 @@
             menuServerDownload.Text = "내려받기";
             menuServerDownload.Click += Download_Click;
             //
-            // menuServerNewFolder
-            //
-            menuServerNewFolder.Name = "menuServerNewFolder";
-            menuServerNewFolder.Text = "새 폴더";
-            menuServerNewFolder.Click += NewFolder_Click;
-            //
-            // menuServerRename
-            //
-            menuServerRename.Name = "menuServerRename";
-            menuServerRename.ShortcutKeyDisplayString = "F2";
-            menuServerRename.Text = "이름 바꾸기";
-            menuServerRename.Click += Rename_Click;
-            //
-            // menuServerDelete
-            //
-            menuServerDelete.Name = "menuServerDelete";
-            menuServerDelete.ShortcutKeyDisplayString = "Del";
-            menuServerDelete.Text = "삭제";
-            menuServerDelete.Click += Delete_Click;
-            //
             // menuServerSeparator2
             //
             menuServerSeparator2.Name = "menuServerSeparator2";
@@ -292,7 +261,7 @@
             // menuServerSync
             //
             menuServerSync.Name = "menuServerSync";
-            menuServerSync.Text = "이 폴더 불러오기 (저장소에 직접 넣은 파일)";
+            menuServerSync.Text = "폴더 갱신 (저장소에 직접 넣은 파일)";
             menuServerSync.Click += Sync_Click;
             //
             // menuServerHistory
@@ -395,7 +364,7 @@
             // toolMain (메뉴 아래 버튼 줄)
             //
             toolMain.GripStyle = ToolStripGripStyle.Hidden;
-            toolMain.Items.AddRange(new ToolStripItem[] { tbUploadFiles, tbUploadFolder, tbDownload, tbSeparator1, tbStartTransfer, tbStopTransfer, tbSeparator2, tbRefresh, tbNewFolder, tbRename, tbDelete, tbSeparator3, tbSync, tbHistory, tbAccount });
+            toolMain.Items.AddRange(new ToolStripItem[] { tbUploadFiles, tbUploadFolder, tbDownload, tbSeparator1, tbStartTransfer, tbStopTransfer, tbSeparator2, tbRefresh, tbSync, tbHistory, tbAccount });
             toolMain.Location = new Point(0, 24);
             toolMain.Name = "toolMain";
             toolMain.Padding = new Padding(6, 2, 6, 2);
@@ -404,40 +373,49 @@
             //
             // tbUploadFiles
             //
-            tbUploadFiles.DisplayStyle = ToolStripItemDisplayStyle.Text;
-            tbUploadFiles.BackColor = Color.FromArgb(14, 99, 156);
-            tbUploadFiles.Font = new Font("맑은 고딕", 12F, FontStyle.Bold);
+            tbUploadFiles.AutoSize = false;
+            tbUploadFiles.Font = new Font("맑은 고딕", 10F, FontStyle.Bold);
             tbUploadFiles.ForeColor = Color.White;
-            tbUploadFiles.Margin = new Padding(0, 2, 6, 2);
-            tbUploadFiles.Padding = new Padding(8, 6, 8, 6);
+            tbUploadFiles.Image = Properties.Resources.ButtonUploadFile;
+            tbUploadFiles.ImageScaling = ToolStripItemImageScaling.None;
+            tbUploadFiles.Margin = new Padding(0, 2, 4, 2);
             tbUploadFiles.Name = "tbUploadFiles";
-            tbUploadFiles.Text = "↑ 파일 올리기";
+            tbUploadFiles.Size = new Size(96, 96);
+            tbUploadFiles.Text = "\n파일 올리기";
+            tbUploadFiles.TextAlign = ContentAlignment.MiddleCenter;
+            tbUploadFiles.TextImageRelation = TextImageRelation.Overlay;
             tbUploadFiles.ToolTipText = "내 PC의 파일을 골라서 지금 보고 있는 서버 폴더에 올립니다. (Ctrl+U)";
             tbUploadFiles.Click += UploadFiles_Click;
             //
             // tbUploadFolder
             //
-            tbUploadFolder.DisplayStyle = ToolStripItemDisplayStyle.Text;
-            tbUploadFolder.BackColor = Color.FromArgb(14, 99, 156);
-            tbUploadFolder.Font = new Font("맑은 고딕", 12F, FontStyle.Bold);
+            tbUploadFolder.AutoSize = false;
+            tbUploadFolder.Font = new Font("맑은 고딕", 10F, FontStyle.Bold);
             tbUploadFolder.ForeColor = Color.White;
-            tbUploadFolder.Margin = new Padding(0, 2, 6, 2);
-            tbUploadFolder.Padding = new Padding(8, 6, 8, 6);
+            tbUploadFolder.Image = Properties.Resources.ButtonUploadFolder;
+            tbUploadFolder.ImageScaling = ToolStripItemImageScaling.None;
+            tbUploadFolder.Margin = new Padding(0, 2, 4, 2);
             tbUploadFolder.Name = "tbUploadFolder";
-            tbUploadFolder.Text = "↑ 폴더 올리기";
+            tbUploadFolder.Size = new Size(96, 96);
+            tbUploadFolder.Text = "\n폴더 올리기";
+            tbUploadFolder.TextAlign = ContentAlignment.MiddleCenter;
+            tbUploadFolder.TextImageRelation = TextImageRelation.Overlay;
             tbUploadFolder.ToolTipText = "내 PC의 폴더를 안의 파일까지 통째로 올립니다.";
             tbUploadFolder.Click += UploadFolder_Click;
             //
             // tbDownload
             //
-            tbDownload.DisplayStyle = ToolStripItemDisplayStyle.Text;
-            tbDownload.BackColor = Color.FromArgb(70, 74, 79);
-            tbDownload.Font = new Font("맑은 고딕", 12F, FontStyle.Bold);
+            tbDownload.AutoSize = false;
+            tbDownload.Font = new Font("맑은 고딕", 10F, FontStyle.Bold);
             tbDownload.ForeColor = Color.White;
-            tbDownload.Margin = new Padding(0, 2, 6, 2);
-            tbDownload.Padding = new Padding(8, 6, 8, 6);
+            tbDownload.Image = Properties.Resources.ButtonDownload;
+            tbDownload.ImageScaling = ToolStripItemImageScaling.None;
+            tbDownload.Margin = new Padding(0, 2, 4, 2);
             tbDownload.Name = "tbDownload";
-            tbDownload.Text = "↓ 내려받기";
+            tbDownload.Size = new Size(96, 96);
+            tbDownload.Text = "\n내려받기";
+            tbDownload.TextAlign = ContentAlignment.MiddleCenter;
+            tbDownload.TextImageRelation = TextImageRelation.Overlay;
             tbDownload.ToolTipText = "서버에서 고른 파일을 내 PC 폴더로 내려받습니다.";
             tbDownload.Click += Download_Click;
             //
@@ -447,28 +425,34 @@
             //
             // tbStartTransfer
             //
-            tbStartTransfer.DisplayStyle = ToolStripItemDisplayStyle.Text;
-            tbStartTransfer.BackColor = Color.FromArgb(22, 120, 60);
-            tbStartTransfer.Font = new Font("맑은 고딕", 12F, FontStyle.Bold);
+            tbStartTransfer.AutoSize = false;
+            tbStartTransfer.Font = new Font("맑은 고딕", 10F, FontStyle.Bold);
             tbStartTransfer.ForeColor = Color.White;
-            tbStartTransfer.Margin = new Padding(0, 2, 6, 2);
-            tbStartTransfer.Padding = new Padding(8, 6, 8, 6);
+            tbStartTransfer.Image = Properties.Resources.ButtonStart;
+            tbStartTransfer.ImageScaling = ToolStripItemImageScaling.None;
+            tbStartTransfer.Margin = new Padding(0, 2, 4, 2);
             tbStartTransfer.Name = "tbStartTransfer";
-            tbStartTransfer.Text = "▶ 전송 시작";
+            tbStartTransfer.Size = new Size(96, 96);
+            tbStartTransfer.Text = "\n전송 시작";
+            tbStartTransfer.TextAlign = ContentAlignment.MiddleCenter;
+            tbStartTransfer.TextImageRelation = TextImageRelation.Overlay;
             tbStartTransfer.ToolTipText = "전송 대기열에 있는 파일을 차례로 보냅니다.";
             tbStartTransfer.Click += StartTransfer_Click;
             //
             // tbStopTransfer
             //
-            tbStopTransfer.DisplayStyle = ToolStripItemDisplayStyle.Text;
-            tbStopTransfer.BackColor = Color.FromArgb(70, 74, 79);
-            tbStopTransfer.Font = new Font("맑은 고딕", 12F, FontStyle.Bold);
+            tbStopTransfer.AutoSize = false;
+            tbStopTransfer.Font = new Font("맑은 고딕", 10F, FontStyle.Bold);
             tbStopTransfer.ForeColor = Color.White;
-            tbStopTransfer.Margin = new Padding(0, 2, 6, 2);
-            tbStopTransfer.Padding = new Padding(8, 6, 8, 6);
+            tbStopTransfer.Image = Properties.Resources.ButtonStop;
+            tbStopTransfer.ImageScaling = ToolStripItemImageScaling.None;
+            tbStopTransfer.Margin = new Padding(0, 2, 4, 2);
             tbStopTransfer.Enabled = false;
             tbStopTransfer.Name = "tbStopTransfer";
-            tbStopTransfer.Text = "■ 멈춤";
+            tbStopTransfer.Size = new Size(96, 96);
+            tbStopTransfer.Text = "\n멈춤";
+            tbStopTransfer.TextAlign = ContentAlignment.MiddleCenter;
+            tbStopTransfer.TextImageRelation = TextImageRelation.Overlay;
             tbStopTransfer.ToolTipText = "지금 보내는 파일까지만 보내고 멈춥니다.";
             tbStopTransfer.Click += StopTransfer_Click;
             //
@@ -484,39 +468,11 @@
             tbRefresh.ToolTipText = "내 PC 목록과 서버 목록을 다시 불러옵니다. (F5)";
             tbRefresh.Click += Refresh_Click;
             //
-            // tbNewFolder
-            //
-            tbNewFolder.DisplayStyle = ToolStripItemDisplayStyle.Text;
-            tbNewFolder.Name = "tbNewFolder";
-            tbNewFolder.Text = "새 폴더";
-            tbNewFolder.ToolTipText = "서버의 지금 폴더 안에 새 폴더를 만듭니다.";
-            tbNewFolder.Click += NewFolder_Click;
-            //
-            // tbRename
-            //
-            tbRename.DisplayStyle = ToolStripItemDisplayStyle.Text;
-            tbRename.Name = "tbRename";
-            tbRename.Text = "이름 바꾸기";
-            tbRename.ToolTipText = "서버에서 고른 파일의 이름을 바꿉니다. (F2)";
-            tbRename.Click += Rename_Click;
-            //
-            // tbDelete
-            //
-            tbDelete.DisplayStyle = ToolStripItemDisplayStyle.Text;
-            tbDelete.Name = "tbDelete";
-            tbDelete.Text = "삭제";
-            tbDelete.ToolTipText = "서버에서 고른 파일을 지웁니다. (Del)";
-            tbDelete.Click += Delete_Click;
-            //
-            // tbSeparator3
-            //
-            tbSeparator3.Name = "tbSeparator3";
-            //
             // tbSync
             //
             tbSync.DisplayStyle = ToolStripItemDisplayStyle.Text;
             tbSync.Name = "tbSync";
-            tbSync.Text = "이 폴더 불러오기";
+            tbSync.Text = "폴더 갱신";
             tbSync.ToolTipText = "저장소의 지금 폴더를 보고, 목록에 안 보이는 파일과 하위 폴더를 보이게 합니다.";
             tbSync.Click += Sync_Click;
             //
@@ -938,7 +894,7 @@
             //
             // remoteMenu (서버 목록 오른쪽 클릭 메뉴)
             //
-            remoteMenu.Items.AddRange(new ToolStripItem[] { menuRemoteDownload, menuRemoteSeparator1, menuRemoteNewFolder, menuRemoteRename, menuRemoteDelete, menuRemoteSeparator2, menuRemoteHistory, menuRemoteSeparator3, menuRemoteRefresh });
+            remoteMenu.Items.AddRange(new ToolStripItem[] { menuRemoteDownload, menuRemoteSeparator1, menuRemoteHistory, menuRemoteSeparator3, menuRemoteRefresh });
             remoteMenu.Name = "remoteMenu";
             //
             // menuRemoteDownload
@@ -951,30 +907,6 @@
             // menuRemoteSeparator1
             //
             menuRemoteSeparator1.Name = "menuRemoteSeparator1";
-            //
-            // menuRemoteNewFolder
-            //
-            menuRemoteNewFolder.Name = "menuRemoteNewFolder";
-            menuRemoteNewFolder.Text = "새 폴더";
-            menuRemoteNewFolder.Click += NewFolder_Click;
-            //
-            // menuRemoteRename
-            //
-            menuRemoteRename.Name = "menuRemoteRename";
-            menuRemoteRename.ShortcutKeyDisplayString = "F2";
-            menuRemoteRename.Text = "이름 바꾸기";
-            menuRemoteRename.Click += Rename_Click;
-            //
-            // menuRemoteDelete
-            //
-            menuRemoteDelete.Name = "menuRemoteDelete";
-            menuRemoteDelete.ShortcutKeyDisplayString = "Del";
-            menuRemoteDelete.Text = "삭제";
-            menuRemoteDelete.Click += Delete_Click;
-            //
-            // menuRemoteSeparator2
-            //
-            menuRemoteSeparator2.Name = "menuRemoteSeparator2";
             //
             // menuRemoteHistory
             //
@@ -1424,9 +1356,6 @@
         private ToolStripMenuItem menuServerRefresh;
         private ToolStripSeparator menuServerSeparator1;
         private ToolStripMenuItem menuServerDownload;
-        private ToolStripMenuItem menuServerNewFolder;
-        private ToolStripMenuItem menuServerRename;
-        private ToolStripMenuItem menuServerDelete;
         private ToolStripSeparator menuServerSeparator2;
         private ToolStripMenuItem menuServerSync;
         private ToolStripMenuItem menuServerHistory;
@@ -1455,10 +1384,6 @@
         private ToolStripButton tbStopTransfer;
         private ToolStripSeparator tbSeparator2;
         private ToolStripButton tbRefresh;
-        private ToolStripButton tbNewFolder;
-        private ToolStripButton tbRename;
-        private ToolStripButton tbDelete;
-        private ToolStripSeparator tbSeparator3;
         private ToolStripButton tbSync;
         private ToolStripButton tbHistory;
         private ToolStripDropDownButton tbAccount;
@@ -1498,10 +1423,6 @@
         private ContextMenuStrip remoteMenu;
         private ToolStripMenuItem menuRemoteDownload;
         private ToolStripSeparator menuRemoteSeparator1;
-        private ToolStripMenuItem menuRemoteNewFolder;
-        private ToolStripMenuItem menuRemoteRename;
-        private ToolStripMenuItem menuRemoteDelete;
-        private ToolStripSeparator menuRemoteSeparator2;
         private ToolStripMenuItem menuRemoteHistory;
         private ToolStripSeparator menuRemoteSeparator3;
         private ToolStripMenuItem menuRemoteRefresh;

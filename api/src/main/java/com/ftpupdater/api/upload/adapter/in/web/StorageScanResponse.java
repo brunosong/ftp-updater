@@ -5,7 +5,7 @@ import com.ftpupdater.api.upload.domain.StorageScan;
 import java.time.Instant;
 
 /**
- * 저장소 점검 작업 응답 (관리자 페이지, 데스크톱 프로그램의 [이 폴더 불러오기]).
+ * 저장소 점검 작업 응답 (관리자 페이지, 데스크톱 프로그램의 [폴더 갱신]).
  * 진행 위치(어디까지 봤나)도 함께 보여줍니다. folderPath 가 null 이면 저장소 전체.
  */
 record StorageScanResponse(long id, String kind, String folderPath, String startedBy, Instant startedAt, String status,
