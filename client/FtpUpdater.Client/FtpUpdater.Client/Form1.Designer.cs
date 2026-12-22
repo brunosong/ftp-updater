@@ -405,6 +405,11 @@
             // tbUploadFiles
             //
             tbUploadFiles.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            tbUploadFiles.BackColor = Color.FromArgb(14, 99, 156);
+            tbUploadFiles.Font = new Font("맑은 고딕", 12F, FontStyle.Bold);
+            tbUploadFiles.ForeColor = Color.White;
+            tbUploadFiles.Margin = new Padding(0, 2, 6, 2);
+            tbUploadFiles.Padding = new Padding(8, 6, 8, 6);
             tbUploadFiles.Name = "tbUploadFiles";
             tbUploadFiles.Text = "↑ 파일 올리기";
             tbUploadFiles.ToolTipText = "내 PC의 파일을 골라서 지금 보고 있는 서버 폴더에 올립니다. (Ctrl+U)";
@@ -413,6 +418,11 @@
             // tbUploadFolder
             //
             tbUploadFolder.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            tbUploadFolder.BackColor = Color.FromArgb(14, 99, 156);
+            tbUploadFolder.Font = new Font("맑은 고딕", 12F, FontStyle.Bold);
+            tbUploadFolder.ForeColor = Color.White;
+            tbUploadFolder.Margin = new Padding(0, 2, 6, 2);
+            tbUploadFolder.Padding = new Padding(8, 6, 8, 6);
             tbUploadFolder.Name = "tbUploadFolder";
             tbUploadFolder.Text = "↑ 폴더 올리기";
             tbUploadFolder.ToolTipText = "내 PC의 폴더를 안의 파일까지 통째로 올립니다.";
@@ -421,6 +431,11 @@
             // tbDownload
             //
             tbDownload.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            tbDownload.BackColor = Color.FromArgb(70, 74, 79);
+            tbDownload.Font = new Font("맑은 고딕", 12F, FontStyle.Bold);
+            tbDownload.ForeColor = Color.White;
+            tbDownload.Margin = new Padding(0, 2, 6, 2);
+            tbDownload.Padding = new Padding(8, 6, 8, 6);
             tbDownload.Name = "tbDownload";
             tbDownload.Text = "↓ 내려받기";
             tbDownload.ToolTipText = "서버에서 고른 파일을 내 PC 폴더로 내려받습니다.";
@@ -433,6 +448,11 @@
             // tbStartTransfer
             //
             tbStartTransfer.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            tbStartTransfer.BackColor = Color.FromArgb(22, 120, 60);
+            tbStartTransfer.Font = new Font("맑은 고딕", 12F, FontStyle.Bold);
+            tbStartTransfer.ForeColor = Color.White;
+            tbStartTransfer.Margin = new Padding(0, 2, 6, 2);
+            tbStartTransfer.Padding = new Padding(8, 6, 8, 6);
             tbStartTransfer.Name = "tbStartTransfer";
             tbStartTransfer.Text = "▶ 전송 시작";
             tbStartTransfer.ToolTipText = "전송 대기열에 있는 파일을 차례로 보냅니다.";
@@ -441,6 +461,11 @@
             // tbStopTransfer
             //
             tbStopTransfer.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            tbStopTransfer.BackColor = Color.FromArgb(70, 74, 79);
+            tbStopTransfer.Font = new Font("맑은 고딕", 12F, FontStyle.Bold);
+            tbStopTransfer.ForeColor = Color.White;
+            tbStopTransfer.Margin = new Padding(0, 2, 6, 2);
+            tbStopTransfer.Padding = new Padding(8, 6, 8, 6);
             tbStopTransfer.Enabled = false;
             tbStopTransfer.Name = "tbStopTransfer";
             tbStopTransfer.Text = "■ 멈춤";
@@ -509,6 +534,7 @@
             tbAccount.DisplayStyle = ToolStripItemDisplayStyle.Text;
             tbAccount.DropDownItems.AddRange(new ToolStripItem[] { menuUserName, menuAccountSeparator, menuLogout });
             tbAccount.Name = "tbAccount";
+            tbAccount.Overflow = ToolStripItemOverflow.Never;
             tbAccount.Text = "사용자";
             //
             // menuUserName
