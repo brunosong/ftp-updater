@@ -16,7 +16,7 @@ namespace FtpUpdater.Client.Services
     ///   - 내려받기: GET    /api/files/content?...       응답 본문이 파일 내용
     ///   - 삭제    : DELETE /api/files?...
     ///   - 폴더 불러오기: POST /api/folders/import  저장소에 직접 넣어서 목록에 안 보이는 파일을 보이게 (S3 만)
-    ///   - 기록    : GET    /api/records?...
+    ///   - 기록    : GET    /api/records?...          (내 기록만)
     /// 올리기·내려받기·삭제는 서버가 "누가·언제·무엇을" 했는지 기록합니다.
     ///
     /// 로그인에 성공하면 토큰을 들고 있다가, 이후 모든 요청에 자동으로 붙입니다.
@@ -557,15 +557,15 @@ namespace FtpUpdater.Client.Services
         // ═════════════════════════ 기록 ═════════════════════════
 
         /// <summary>
-        /// 기록(올리기·내려받기·삭제)을 검색합니다. 최근 것부터 돌려줍니다.
+        /// 내 기록(올리기·내려받기·옮기기·삭제)을 검색합니다. 최근 것부터 돌려줍니다.
+        /// 서버가 로그인한 사람의 기록만 돌려줍니다. (모든 사람의 기록은 관리자 페이지에서)
         /// 빈 칸("")이나 null 인 조건은 쓰지 않습니다.
         /// 다음 페이지를 볼 때는 지난 결과의 마지막 Id 를 beforeId 로 넘깁니다.
         /// </summary>
         public async Task<List<FileRecord>> SearchRecordsAsync(RecordSearchOptions options)
         {
-            // 주소 뒤에 붙일 검색 조건 만들기: ?username=hong&from=2026-11-30T15:00:00Z ...
+            // 주소 뒤에 붙일 검색 조건 만들기: ?folderPath=/images&from=2026-11-30T15:00:00Z ...
             var query = new List<string>();
-            AddQuery(query, "username", options.Username);
             AddQuery(query, "folderPath", options.FolderPath);
             AddQuery(query, "fileName", options.FileName);
             // 기간: 서버는 UTC 시각만 받습니다. 내 PC 시간대의 날짜를 여기서 UTC 로 바꿉니다.
@@ -819,7 +819,6 @@ namespace FtpUpdater.Client.Services
     /// <summary>기록 검색 조건. 비워 둔 조건은 쓰지 않습니다.</summary>
     public class RecordSearchOptions
     {
-        public string? Username { get; set; }
         public string? FolderPath { get; set; }
         public string? FileName { get; set; }
         public DateTime? From { get; set; }   // 내 PC 날짜. 서버에 보낼 때 UTC 로 바꿈

@@ -3,9 +3,10 @@
 namespace FtpUpdater.Client
 {
     /// <summary>
-    /// 기록 창: 누가 · 언제 · 무엇을 · 어디에 · 어떻게 올렸는지(내려받았는지, 지웠는지) 검색해서 봅니다.
+    /// 내 기록 창: 내가 언제 · 무엇을 · 어디에 · 어떻게 올렸는지(내려받았는지, 옮겼는지, 지웠는지) 검색해서 봅니다.
+    /// 서버가 로그인한 사람의 기록만 돌려줍니다. 다른 사람의 기록은 관리자 페이지에서 관리자만 봅니다.
     ///
-    ///   위    : 검색 조건 (한 사람, 폴더, 파일 이름, 기간)
+    ///   위    : 검색 조건 (폴더, 파일 이름, 기간)
     ///   가운데: 기록 목록 (최근 것부터). 줄을 두 번 누르면 자세한 내용
     ///   아래  : 몇 건인지, [더 보기] 버튼
     ///
@@ -72,7 +73,6 @@ namespace FtpUpdater.Client
         private RecordSearchOptions ReadSearchOptions()
         {
             var options = new RecordSearchOptions();
-            options.Username = txtUsername.Text;
             options.FolderPath = txtFolder.Text;
             options.FileName = txtFileName.Text;
             options.Size = PageSize;
@@ -126,11 +126,8 @@ namespace FtpUpdater.Client
 
         private void AddRecordRow(FileRecord record)
         {
-            string who = record.DisplayName + " (" + record.Username + ")";
-
             int rowIndex = gridRecords.Rows.Add(
                 DisplayText.DateTime(record.RecordedAt),
-                who,
                 DisplayText.FileAction(record.Action),
                 record.FileName,
                 DisplayText.FileSize(record.FileSize),
@@ -155,7 +152,7 @@ namespace FtpUpdater.Client
         {
             if (gridRecords.RowCount == 0)
             {
-                lblCount.Text = "조건에 맞는 기록이 없습니다.";
+                lblCount.Text = "조건에 맞는 내 기록이 없습니다.";
                 return;
             }
 

@@ -4,6 +4,8 @@ import com.ftpupdater.api.upload.application.port.in.FileRecordSearchCondition;
 import com.ftpupdater.api.upload.application.port.in.SearchFileRecordsUseCase;
 import com.ftpupdater.api.upload.domain.FileAction;
 import com.ftpupdater.api.upload.domain.FileRecord;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -15,12 +17,13 @@ import java.util.List;
 /**
  * [입력 어댑터] 기록 검색 HTTP API. 로그인(토큰)이 필요합니다.
  *
- *   GET /api/records?username=hong&folderPath=/images&fileName=banner&from=2026-11-30T15:00:00Z&to=2026-12-15T15:00:00Z
- *       데스크톱 프로그램의 기록 창이 씁니다. (로그인한 사람 누구나)
+ *   GET /api/records?folderPath=/images&fileName=banner&from=2026-11-30T15:00:00Z&to=2026-12-15T15:00:00Z
+ *       데스크톱 프로그램의 기록 창이 씁니다. **로그인한 사람 자신의 기록만** 돌려줍니다.
+ *       "누구의 기록인가"는 요청으로 받지 않고 토큰에서 꺼냅니다. (다른 사람 아이디를 보내도 무시)
  *
- *   GET /api/admin/records?...&action=DOWNLOAD
+ *   GET /api/admin/records?...&username=hong&action=DOWNLOAD
  *       관리자 페이지가 씁니다. 관리자만 부를 수 있습니다. (SecurityConfig 가 /api/admin/** 을 막음)
- *       조건은 위와 같고, 작업 종류(action: NEW, OVERWRITE, DOWNLOAD, DELETE, MOVE)로도 거를 수 있습니다.
+ *       모든 사람의 기록을 봅니다. 위 조건에 더해 사람(username)과 작업 종류(action: NEW, OVERWRITE, DOWNLOAD, DELETE, MOVE)로도 거를 수 있습니다.
  *
  * 기간(from 이상, to 미만)은 UTC 시각(ISO-8601)으로 받습니다. 서버는 시간대를 가정하지 않습니다.
  *   "한국 날짜 2026-12-01 하루" 는 화면(사용자 쪽)이 자기 시간대로 바꿔서 보냅니다:
@@ -38,16 +41,17 @@ class FileRecordController {
         this.searchUseCase = searchUseCase;
     }
 
+    /** 내 기록 검색. 언제나 로그인한 사람 자신의 기록만 돌려줍니다. */
     @GetMapping("/api/records")
-    List<FileRecordResponse> search(@RequestParam(required = false) String username,
-                                    @RequestParam(required = false) String folderPath,
-                                    @RequestParam(required = false) String fileName,
-                                    @RequestParam(required = false) Instant from,
-                                    @RequestParam(required = false) Instant to,
-                                    @RequestParam(required = false) Long beforeId,
-                                    @RequestParam(defaultValue = "50") int size) {
+    List<FileRecordResponse> searchMine(@AuthenticationPrincipal Jwt jwt,
+                                        @RequestParam(required = false) String folderPath,
+                                        @RequestParam(required = false) String fileName,
+                                        @RequestParam(required = false) Instant from,
+                                        @RequestParam(required = false) Instant to,
+                                        @RequestParam(required = false) Long beforeId,
+                                        @RequestParam(defaultValue = "50") int size) {
         FileRecordSearchCondition condition = new FileRecordSearchCondition(
-                emptyToNull(username),
+                jwt.getSubject(), // 누구의 기록: 토큰의 아이디 (null 이면 전체가 나오므로 요청 값을 쓰지 않음)
                 emptyToNull(folderPath),
                 emptyToNull(fileName),
                 null, // 작업 종류: 전체

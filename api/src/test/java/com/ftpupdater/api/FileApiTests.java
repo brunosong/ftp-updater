@@ -190,7 +190,7 @@ class FileApiTests {
                 .andExpect(content().contentType(MediaType.APPLICATION_OCTET_STREAM))
                 .andExpect(content().bytes(bytes("내려받을 내용")));
 
-        mvc.perform(get("/api/records").with(loggedInAs("hong")).param("folderPath", folder))
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).param("folderPath", folder))
                 .andExpect(jsonPath("$", hasSize(2)))
                 .andExpect(jsonPath("$[0].action").value("DOWNLOAD"))   // 최근 것부터
                 .andExpect(jsonPath("$[0].username").value("hong"))
@@ -244,15 +244,40 @@ class FileApiTests {
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("2")))
                 .andExpect(status().isOk());
 
-        mvc.perform(get("/api/records").with(loggedInAs("hong"))
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin"))
                         .param("folderPath", folder).param("username", "lee"))
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].fileName").value("lee_file.txt"));
 
-        mvc.perform(get("/api/records").with(loggedInAs("hong"))
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin"))
                         .param("folderPath", folder).param("fileName", "KIM_"))
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].username").value("kim"));
+    }
+
+    @Test
+    void 일반_사용자는_다른_사람_아이디를_보내도_자기_기록만_본다() throws Exception {
+        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+                        .param("folderPath", folder).param("fileName", "kim_file.txt")
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("1")))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/files").with(loggedInAs("lee"))
+                        .param("folderPath", folder).param("fileName", "lee_file.txt")
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("2")))
+                .andExpect(status().isOk());
+
+        // 조건 없이 찾아도 자기 것만
+        mvc.perform(get("/api/records").with(loggedInAs("lee")).param("folderPath", folder))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].username").value("lee"));
+
+        // 주소에 다른 사람 아이디를 직접 적어 보내도 자기 것만
+        mvc.perform(get("/api/records").with(loggedInAs("lee"))
+                        .param("folderPath", folder).param("username", "kim"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].username").value("lee"));
     }
 
     // ───────── 저장소 실패 ─────────
@@ -270,7 +295,7 @@ class FileApiTests {
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.code").value("STORAGE_ERROR"));
 
-        mvc.perform(get("/api/records").with(loggedInAs("hong")).param("folderPath", folder))
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).param("folderPath", folder))
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].action").value("NEW"));
     }
@@ -342,7 +367,7 @@ class FileApiTests {
                 .andExpect(jsonPath("$", hasSize(0)));
 
         // 원래 폴더(/a)로 찾아도 옮겨 나간 기록이 나옴
-        mvc.perform(get("/api/records").with(loggedInAs("hong")).param("folderPath", folder + "/a"))
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).param("folderPath", folder + "/a"))
                 .andExpect(jsonPath("$[0].action").value("MOVE"))
                 .andExpect(jsonPath("$[0].username").value("lee"))
                 .andExpect(jsonPath("$[0].fromFolderPath").value(folder + "/a"))
@@ -424,7 +449,7 @@ class FileApiTests {
         Instant now = Instant.now();
 
         // UTC(Z)로: 지금을 포함하는 기간 → 1건
-        mvc.perform(get("/api/records").with(loggedInAs("hong")).param("folderPath", folder)
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).param("folderPath", folder)
                         .param("from", now.minusSeconds(3600).toString())
                         .param("to", now.plusSeconds(3600).toString()))
                 .andExpect(status().isOk())
@@ -433,19 +458,19 @@ class FileApiTests {
         // 한국 시간(+09:00)으로 적은 같은 기간도 같은 순간이라 → 1건
         String fromKorea = now.minusSeconds(3600).atOffset(ZoneOffset.ofHours(9)).toString();
         String toKorea = now.plusSeconds(3600).atOffset(ZoneOffset.ofHours(9)).toString();
-        mvc.perform(get("/api/records").with(loggedInAs("hong")).param("folderPath", folder)
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).param("folderPath", folder)
                         .param("from", fromKorea).param("to", toKorea))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)));
 
         // 끝(to)은 그 시각을 넣지 않음: 1시간 뒤부터 → 0건
-        mvc.perform(get("/api/records").with(loggedInAs("hong")).param("folderPath", folder)
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).param("folderPath", folder)
                         .param("from", now.plusSeconds(3600).toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(0)));
 
         // 응답의 시각도 UTC (끝이 Z)
-        mvc.perform(get("/api/records").with(loggedInAs("hong")).param("folderPath", folder))
+        mvc.perform(get("/api/admin/records").with(loggedInAsAdmin("admin")).param("folderPath", folder))
                 .andExpect(jsonPath("$[0].recordedAt").value(org.hamcrest.Matchers.endsWith("Z")));
     }
 }

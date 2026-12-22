@@ -121,7 +121,10 @@ sequenceDiagram
 
 ### 기록 검색
 
-`GET /api/records` 로 사람·폴더·파일 이름·기간 조건을 섞어서 최근 것부터 찾습니다.
+`GET /api/records` 로 폴더·파일 이름·기간 조건을 섞어서 최근 것부터 찾습니다.
+
+- **일반 사용자는 자기 기록만 봅니다.** 서버가 토큰의 아이디로만 찾으므로, 다른 사람 아이디를 보내도 무시됩니다.
+- 모든 사람의 기록은 관리자가 관리자 페이지(`GET /api/admin/records`)에서 봅니다. 사람과 작업 종류로도 거를 수 있습니다.
 
 - 폴더 조건은 하위 폴더까지 포함합니다. (`/images` → `/images/banner` 도 나옴)
 - **시각은 언제나 UTC** 로 저장하고 주고받습니다. 기간(`from` 이상, `to` 미만)도 UTC 시각(`2026-11-30T15:00:00Z`)으로 받고, 날짜를 시각으로 바꾸는 일은 화면(프로그램·관리자 페이지)이 자기 시간대로 합니다. 보여줄 때도 화면이 자기 시간대로 바꿉니다.
@@ -499,7 +502,7 @@ curl "http://localhost:18090/api/files/content?folderPath=/test&fileName=a.txt" 
 | POST | `/api/downloads` (JSON `folderPath`, `fileName`) | 내려받기 시작. S3 이면 기록 후 `direct: true` + 허가증 주소(5분), SFTP 이면 `direct: false` + 크기. 목록에 없으면 404 | ✓ |
 | GET | `/api/files/content?folderPath=&fileName=` | 내려받기 (SFTP 중계, 예전 프로그램). 응답 본문 = 파일 내용 → 기록 | ✓ |
 | DELETE | `/api/files?folderPath=&fileName=` | 지우기 → 목록에서 빼고 기록 | ✓ |
-| GET | `/api/records?username=&folderPath=&fileName=&from=&to=&beforeId=&size=` | 기록 검색 (최근 것부터, 최대 100건씩). `from`·`to` 는 UTC 시각 (예: `2026-11-30T15:00:00Z`) | ✓ |
+| GET | `/api/records?folderPath=&fileName=&from=&to=&beforeId=&size=` | **내 기록** 검색 (로그인한 사람 것만, 최근 것부터, 최대 100건씩). `from`·`to` 는 UTC 시각 (예: `2026-11-30T15:00:00Z`) | ✓ |
 | POST | `/api/files/move` (JSON `folderPath`, `fileName`(없으면 폴더 통째), `targetFolderPath`) | 파일·폴더 옮기기. 옮긴 파일마다 기록(MOVE) 한 줄, 같은 작업 번호 | ✓ |
 | GET | `/api/admin/records?...&action=DOWNLOAD` | 관리자용 기록 검색. 작업 종류(NEW, OVERWRITE, DOWNLOAD, DELETE, MOVE)로도 거름 | 관리자 |
 | POST | `/api/folders/import` (JSON `folderPath`) | 이 폴더 불러오기 (S3 만): 저장소의 그 폴더 바로 안에서 목록에 없는 파일·하위 폴더를 넣음. 대개 바로 끝남 | ✓ |

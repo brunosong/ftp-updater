@@ -32,8 +32,6 @@ namespace FtpUpdater.Client
             DataGridViewCellStyle dataGridViewCellStyle2 = new DataGridViewCellStyle();
             DataGridViewCellStyle dataGridViewCellStyle3 = new DataGridViewCellStyle();
             pnlFilter = new Panel();
-            lblUsername = new Label();
-            txtUsername = new TextBox();
             lblFolder = new Label();
             txtFolder = new TextBox();
             lblFileName = new Label();
@@ -45,7 +43,6 @@ namespace FtpUpdater.Client
             btnSearch = new Button();
             gridRecords = new DataGridView();
             colStartedAt = new DataGridViewTextBoxColumn();
-            colUser = new DataGridViewTextBoxColumn();
             colAction = new DataGridViewTextBoxColumn();
             colFileName = new DataGridViewTextBoxColumn();
             colFileSize = new DataGridViewTextBoxColumn();
@@ -63,8 +60,6 @@ namespace FtpUpdater.Client
             // pnlFilter
             //
             pnlFilter.BackColor = Color.FromArgb(37, 37, 38);
-            pnlFilter.Controls.Add(lblUsername);
-            pnlFilter.Controls.Add(txtUsername);
             pnlFilter.Controls.Add(lblFolder);
             pnlFilter.Controls.Add(txtFolder);
             pnlFilter.Controls.Add(lblFileName);
@@ -80,32 +75,11 @@ namespace FtpUpdater.Client
             pnlFilter.Size = new Size(1100, 72);
             pnlFilter.TabIndex = 0;
             //
-            // lblUsername
-            //
-            lblUsername.AutoSize = true;
-            lblUsername.ForeColor = Color.FromArgb(157, 157, 157);
-            lblUsername.Location = new Point(12, 10);
-            lblUsername.Name = "lblUsername";
-            lblUsername.Size = new Size(87, 15);
-            lblUsername.TabIndex = 0;
-            lblUsername.Text = "한 사람 (아이디)";
-            //
-            // txtUsername
-            //
-            txtUsername.BackColor = Color.FromArgb(60, 60, 60);
-            txtUsername.BorderStyle = BorderStyle.FixedSingle;
-            txtUsername.ForeColor = Color.FromArgb(204, 204, 204);
-            txtUsername.Location = new Point(12, 32);
-            txtUsername.Name = "txtUsername";
-            txtUsername.PlaceholderText = "전체";
-            txtUsername.Size = new Size(130, 23);
-            txtUsername.TabIndex = 1;
-            //
             // lblFolder
             //
             lblFolder.AutoSize = true;
             lblFolder.ForeColor = Color.FromArgb(157, 157, 157);
-            lblFolder.Location = new Point(154, 10);
+            lblFolder.Location = new Point(12, 10);
             lblFolder.Name = "lblFolder";
             lblFolder.Size = new Size(115, 15);
             lblFolder.TabIndex = 2;
@@ -116,7 +90,7 @@ namespace FtpUpdater.Client
             txtFolder.BackColor = Color.FromArgb(60, 60, 60);
             txtFolder.BorderStyle = BorderStyle.FixedSingle;
             txtFolder.ForeColor = Color.FromArgb(204, 204, 204);
-            txtFolder.Location = new Point(154, 32);
+            txtFolder.Location = new Point(12, 32);
             txtFolder.Name = "txtFolder";
             txtFolder.PlaceholderText = "예: /images";
             txtFolder.Size = new Size(180, 23);
@@ -126,7 +100,7 @@ namespace FtpUpdater.Client
             //
             lblFileName.AutoSize = true;
             lblFileName.ForeColor = Color.FromArgb(157, 157, 157);
-            lblFileName.Location = new Point(346, 10);
+            lblFileName.Location = new Point(204, 10);
             lblFileName.Name = "lblFileName";
             lblFileName.Size = new Size(91, 15);
             lblFileName.TabIndex = 4;
@@ -137,7 +111,7 @@ namespace FtpUpdater.Client
             txtFileName.BackColor = Color.FromArgb(60, 60, 60);
             txtFileName.BorderStyle = BorderStyle.FixedSingle;
             txtFileName.ForeColor = Color.FromArgb(204, 204, 204);
-            txtFileName.Location = new Point(346, 32);
+            txtFileName.Location = new Point(204, 32);
             txtFileName.Name = "txtFileName";
             txtFileName.PlaceholderText = "예: banner";
             txtFileName.Size = new Size(160, 23);
@@ -147,7 +121,7 @@ namespace FtpUpdater.Client
             //
             lblFrom.AutoSize = true;
             lblFrom.ForeColor = Color.FromArgb(157, 157, 157);
-            lblFrom.Location = new Point(518, 10);
+            lblFrom.Location = new Point(376, 10);
             lblFrom.Name = "lblFrom";
             lblFrom.Size = new Size(118, 15);
             lblFrom.TabIndex = 6;
@@ -156,7 +130,7 @@ namespace FtpUpdater.Client
             // dtpFrom
             //
             dtpFrom.Format = DateTimePickerFormat.Short;
-            dtpFrom.Location = new Point(518, 32);
+            dtpFrom.Location = new Point(376, 32);
             dtpFrom.Name = "dtpFrom";
             dtpFrom.ShowCheckBox = true;
             dtpFrom.Checked = false;
@@ -167,7 +141,7 @@ namespace FtpUpdater.Client
             //
             lblTo.AutoSize = true;
             lblTo.ForeColor = Color.FromArgb(157, 157, 157);
-            lblTo.Location = new Point(670, 10);
+            lblTo.Location = new Point(528, 10);
             lblTo.Name = "lblTo";
             lblTo.Size = new Size(107, 15);
             lblTo.TabIndex = 8;
@@ -176,7 +150,7 @@ namespace FtpUpdater.Client
             // dtpTo
             //
             dtpTo.Format = DateTimePickerFormat.Short;
-            dtpTo.Location = new Point(670, 32);
+            dtpTo.Location = new Point(528, 32);
             dtpTo.Name = "dtpTo";
             dtpTo.ShowCheckBox = true;
             dtpTo.Checked = false;
@@ -193,7 +167,7 @@ namespace FtpUpdater.Client
             btnSearch.FlatAppearance.MouseOverBackColor = Color.FromArgb(17, 119, 187);
             btnSearch.FlatStyle = FlatStyle.Flat;
             btnSearch.ForeColor = Color.White;
-            btnSearch.Location = new Point(824, 30);
+            btnSearch.Location = new Point(682, 30);
             btnSearch.Name = "btnSearch";
             btnSearch.Size = new Size(90, 27);
             btnSearch.TabIndex = 10;
@@ -220,7 +194,7 @@ namespace FtpUpdater.Client
             gridRecords.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle1;
             gridRecords.ColumnHeadersHeight = 28;
             gridRecords.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            gridRecords.Columns.AddRange(new DataGridViewColumn[] { colStartedAt, colUser, colAction, colFileName, colFileSize, colFolder, colStatus, colClientIp });
+            gridRecords.Columns.AddRange(new DataGridViewColumn[] { colStartedAt, colAction, colFileName, colFileSize, colFolder, colStatus, colClientIp });
             dataGridViewCellStyle2.Alignment = DataGridViewContentAlignment.MiddleLeft;
             dataGridViewCellStyle2.BackColor = Color.FromArgb(30, 30, 30);
             dataGridViewCellStyle2.ForeColor = Color.FromArgb(204, 204, 204);
@@ -249,13 +223,6 @@ namespace FtpUpdater.Client
             colStartedAt.Name = "colStartedAt";
             colStartedAt.ReadOnly = true;
             colStartedAt.Width = 150;
-            //
-            // colUser
-            //
-            colUser.HeaderText = "한 사람";
-            colUser.Name = "colUser";
-            colUser.ReadOnly = true;
-            colUser.Width = 130;
             //
             // colAction
             //
@@ -359,7 +326,7 @@ namespace FtpUpdater.Client
             Name = "UploadHistoryForm";
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
-            Text = "기록 (올리기·내려받기·삭제) - FTP Updater";
+            Text = "내 기록 (올리기·내려받기·옮기기·삭제) - FTP Updater";
             Load += UploadHistoryForm_Load;
             pnlFilter.ResumeLayout(false);
             pnlFilter.PerformLayout();
@@ -371,8 +338,6 @@ namespace FtpUpdater.Client
         #endregion
 
         private Panel pnlFilter;
-        private Label lblUsername;
-        private TextBox txtUsername;
         private Label lblFolder;
         private TextBox txtFolder;
         private Label lblFileName;
@@ -384,7 +349,6 @@ namespace FtpUpdater.Client
         private Button btnSearch;
         private DataGridView gridRecords;
         private DataGridViewTextBoxColumn colStartedAt;
-        private DataGridViewTextBoxColumn colUser;
         private DataGridViewTextBoxColumn colAction;
         private DataGridViewTextBoxColumn colFileName;
         private DataGridViewTextBoxColumn colFileSize;
