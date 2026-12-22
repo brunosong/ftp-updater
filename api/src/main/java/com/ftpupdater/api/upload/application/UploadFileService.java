@@ -4,6 +4,7 @@ import com.ftpupdater.api.upload.application.port.in.Requester;
 import com.ftpupdater.api.upload.application.port.in.UploadFileUseCase;
 import com.ftpupdater.api.upload.application.port.out.FileStoragePort;
 import com.ftpupdater.api.upload.application.port.out.LoadStoredFilePort;
+import com.ftpupdater.api.upload.application.port.out.RelayUploadPort;
 import com.ftpupdater.api.upload.application.port.out.SaveFileRecordPort;
 import com.ftpupdater.api.upload.application.port.out.SaveStoredFilePort;
 import com.ftpupdater.api.upload.domain.FileAction;
@@ -15,13 +16,14 @@ import org.springframework.stereotype.Service;
 
 import java.io.InputStream;
 import java.time.Instant;
+import java.util.Optional;
 
 /**
  * [유스케이스 구현] 파일 올리기.
  *
  * 순서:
  *   1) 목록(DB)에 같은 파일이 있는지 봅니다. → 있으면 "덮어씀", 없으면 "새로 올림"
- *   2) 받은 내용을 저장소(SFTP)에 저장합니다.
+ *   2) 받은 내용을 저장합니다. 올리기를 FTP 로 하는 설정이면 FTP 서버로, 아니면 저장소(SFTP)로.
  *   3) 목록(DB)에 파일을 넣거나 고칩니다.
  *   4) 기록을 남깁니다.
  *
@@ -34,13 +36,16 @@ class UploadFileService implements UploadFileUseCase {
     private static final Logger log = LoggerFactory.getLogger(UploadFileService.class);
 
     private final FileStoragePort fileStorage;
+    private final Optional<RelayUploadPort> relayUploadPort; // app.storage.upload-via 가 ftp 일 때만 있음
     private final LoadStoredFilePort loadStoredFilePort;
     private final SaveStoredFilePort saveStoredFilePort;
     private final SaveFileRecordPort saveRecordPort;
 
-    UploadFileService(FileStoragePort fileStorage, LoadStoredFilePort loadStoredFilePort,
-                      SaveStoredFilePort saveStoredFilePort, SaveFileRecordPort saveRecordPort) {
+    UploadFileService(FileStoragePort fileStorage, Optional<RelayUploadPort> relayUploadPort,
+                      LoadStoredFilePort loadStoredFilePort, SaveStoredFilePort saveStoredFilePort,
+                      SaveFileRecordPort saveRecordPort) {
         this.fileStorage = fileStorage;
+        this.relayUploadPort = relayUploadPort;
         this.loadStoredFilePort = loadStoredFilePort;
         this.saveStoredFilePort = saveStoredFilePort;
         this.saveRecordPort = saveRecordPort;
@@ -54,8 +59,8 @@ class UploadFileService implements UploadFileUseCase {
             action = FileAction.OVERWRITE;
         }
 
-        // 2) 저장소에 저장
-        long fileSize = fileStorage.save(folderPath, fileName, content);
+        // 2) 저장
+        long fileSize = save(folderPath, fileName, content);
         Instant now = Instant.now();
 
         // 3) 목록 고치기
@@ -69,5 +74,12 @@ class UploadFileService implements UploadFileUseCase {
         log.info("올리기 #{} ({}): {} → {}/{} ({}바이트)", saved.id(), action, requester.username(),
                 folderPath, fileName, fileSize);
         return saved;
+    }
+
+    private long save(String folderPath, String fileName, InputStream content) {
+        if (relayUploadPort.isPresent()) {
+            return relayUploadPort.get().save(folderPath, fileName, content);
+        }
+        return fileStorage.save(folderPath, fileName, content);
     }
 }

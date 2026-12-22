@@ -1,0 +1,32 @@
+# 로컬 시험용 FTP 서버 (SFTPGo)
+#   운영의 "업체 FTP 업로드 서버" 흉내: FTP 로 받은 파일을 도커 SeaweedFS(S3) 버킷에 넣어 줍니다.
+#   → API 가 FTP 로 올린 파일을, 앱이 S3 허가증 주소로 받는 흐름을 내 PC 에서 확인할 수 있습니다.
+#   트랜스코딩은 흉내 내지 못합니다.
+#
+# 처음 한 번: ftp-users.json.example 을 ftp-users.json 으로 복사하고 <...> 를 채웁니다. (Git 제외)
+# 사용:       docker compose -f dev/ftp/docker-compose.yml up -d
+# 계정을 바꿨으면: docker compose -f dev/ftp/docker-compose.yml up -d --force-recreate
+#
+# 비밀번호가 암호화 없이 오가는 FTP 라서 내 PC(127.0.0.1)에서만 접속되게 합니다.
+name: ftpupdater-ftp
+
+services:
+  ftp:
+    image: drakkan/sftpgo:v2.8.0
+    container_name: ftpupdater-ftp
+    ports:
+      - "127.0.0.1:2121:2121"                 # 명령을 주고받는 접속
+      - "127.0.0.1:50000-50020:50000-50020"   # 파일 내용이 가는 접속 (FTP 는 파일마다 따로 엶)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # 내 PC 의 SeaweedFS(8333)에 가려고
+    environment:
+      SFTPGO_FTPD__BINDINGS__0__PORT: 2121
+      SFTPGO_FTPD__BINDINGS__0__FORCE_PASSIVE_IP: 127.0.0.1
+      SFTPGO_FTPD__PASSIVE_PORT_RANGE__START: 50000
+      SFTPGO_FTPD__PASSIVE_PORT_RANGE__END: 50020
+      SFTPGO_SFTPD__BINDINGS__0__PORT: 0      # FTP 만 씀
+      SFTPGO_DATA_PROVIDER__DRIVER: memory    # 계정은 켤 때마다 아래 파일에서 읽음
+      SFTPGO_LOADDATA_FROM: /ftp-users.json
+      SFTPGO_LOADDATA_FAIL_ON_ERROR: "true"
+    volumes:
+      - ./ftp-users.json:/ftp-users.json:ro

@@ -118,7 +118,8 @@ namespace FtpUpdater.Client.Services
         ///   1) 서버에 "올릴래요"(이름·크기)를 알립니다.
         ///   2) 서버가 직접 올리라고 하면(저장소가 S3) 받은 주소로 저장소에 바로 보내고, 서버에 "다 올렸어요"를 알립니다.
         ///      파일 내용이 서버를 지나가지 않습니다.
-        ///   3) 아니면(저장소가 SFTP) 예전처럼 서버로 보냅니다. 서버가 저장소에 넣어 줍니다.
+        ///   3) 아니면 서버로 보냅니다. 서버가 저장소(SFTP)나 업체 FTP 서버에 넣어 줍니다.
+        ///      (트랜스코딩은 FTP 로 올려야 되므로, 저장소가 S3 여도 서버 설정에 따라 이 길로 올 수 있음)
         ///
         /// 진행 상황은 progress 로 알립니다: "준비 중" → "보내는 중"(보낸 바이트) → "마무리 중".
         /// 단계마다 걸린 시간도 재서 돌려줍니다. 느릴 때 파일 보내기가 느린지, 앞뒤 준비가 느린지 보려고.
@@ -139,10 +140,10 @@ namespace FtpUpdater.Client.Services
             result.PrepareTime = stopwatch.Elapsed;
 
             // 보낸 바이트 수를 받으면 "보내는 중" 진행 상황으로 바꿔서 알림
-            var sentBytes = new Progress<long>(sent => ReportStage(progress, TransferProgress.StageSending, sent, fileSize));
+            var sentBytes = new Progress<long>(sent => ReportSentBytes(progress, started.Direct, sent, fileSize));
             ReportStage(progress, TransferProgress.StageSending, 0, fileSize);
 
-            // 3) 저장소가 SFTP: 서버로 보냄 (서버가 저장소에 넣을 때까지가 "보내기"에 들어감)
+            // 3) 서버로 보냄 (서버가 저장소나 FTP 서버에 넣을 때까지가 "보내기"에 들어감)
             if (!started.Direct)
             {
                 stopwatch.Restart();
@@ -161,6 +162,20 @@ namespace FtpUpdater.Client.Services
             result.Record = await CompleteUploadAsync(started.UploadId!);
             result.FinishTime = stopwatch.Elapsed;
             return result;
+        }
+
+        /// <summary>
+        /// 보낸 바이트 수를 진행 상황으로 알립니다.
+        /// 서버로 보낼 때는 다 보낸 뒤에도 서버가 저장소에 넣는 시간이 남아서, 100% 에서 멈춘 것처럼 보이지 않게 "마무리 중"으로 바꿉니다.
+        /// </summary>
+        private static void ReportSentBytes(IProgress<TransferProgress>? progress, bool direct, long sentBytes, long fileSize)
+        {
+            if (!direct && sentBytes >= fileSize)
+            {
+                ReportStage(progress, TransferProgress.StageFinishing, sentBytes, fileSize);
+                return;
+            }
+            ReportStage(progress, TransferProgress.StageSending, sentBytes, fileSize);
         }
 
         private static void ReportStage(IProgress<TransferProgress>? progress, string stage, long sentBytes, long totalBytes)
@@ -243,7 +258,7 @@ namespace FtpUpdater.Client.Services
             return await ReadBodyAsync<FileRecord>(response);
         }
 
-        /// <summary>파일을 서버로 보냅니다. 서버가 받아서 저장소(SFTP)에 넣습니다. (중계)</summary>
+        /// <summary>파일을 서버로 보냅니다. 서버가 받아서 저장소(SFTP)나 업체 FTP 서버에 넣습니다. (중계)</summary>
         private async Task<FileRecord> UploadThroughServerAsync(string localPath, string folderPath, string fileName, IProgress<long> sentBytes)
         {
             var query = new List<string>();
@@ -761,7 +776,7 @@ namespace FtpUpdater.Client.Services
 
     public class StartUploadResponse
     {
-        public bool Direct { get; set; }               // true: 저장소에 직접 올림 (S3), false: 서버로 보냄 (SFTP)
+        public bool Direct { get; set; }               // true: 저장소에 직접 올림 (S3), false: 서버로 보냄 (SFTP, FTP)
         public string? UploadId { get; set; }          // 다 올렸다고 알릴 때 쓰는 번호
         public string? UploadUrl { get; set; }         // 허가증 주소. 주소 자체가 열쇠라서 화면·로그에 보여주지 않음
         public DateTimeOffset? ExpiresAt { get; set; } // 주소를 쓸 수 있는 마지막 시각

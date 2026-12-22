@@ -1,0 +1,42 @@
+{
+  "users": [
+    {
+      "username": "ftpupdater",
+      "password": "<내가 정하는 FTP 비밀번호. application-local.yaml 의 app.ftp.password 와 같게>",
+      "status": 1,
+      "home_dir": "/srv/sftpgo/data/ftpupdater",
+      "permissions": { "/": ["*"] },
+      "filesystem": {
+        "provider": 1,
+        "s3config": {
+          "bucket": "ftpupdater",
+          "region": "us-east-1",
+          "endpoint": "http://host.docker.internal:8333",
+          "key_prefix": "files/",
+          "force_path_style": true,
+          "access_key": "<저장소 액세스 키>",
+          "access_secret": { "status": "Plain", "payload": "<저장소 시크릿 키>" }
+        }
+      }
+    },
+    {
+      "username": "ftpupdater_test",
+      "password": "test-ftp-password",
+      "status": 1,
+      "home_dir": "/srv/sftpgo/data/ftpupdater_test",
+      "permissions": { "/": ["*"] },
+      "filesystem": {
+        "provider": 1,
+        "s3config": {
+          "bucket": "ftpupdater-test",
+          "region": "us-east-1",
+          "endpoint": "http://host.docker.internal:8333",
+          "key_prefix": "files/",
+          "force_path_style": true,
+          "access_key": "<저장소 액세스 키>",
+          "access_secret": { "status": "Plain", "payload": "<저장소 시크릿 키>" }
+        }
+      }
+    }
+  ]
+}

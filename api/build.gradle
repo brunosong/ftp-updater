@@ -42,6 +42,10 @@ dependencies {
 	// 테스트에서는 같은 라이브러리로 가짜 SFTP 서버를 띄워 진짜 전송까지 확인합니다.
 	implementation 'org.apache.sshd:sshd-sftp:2.20.1'
 
+	// FTP: 받은 파일을 업체 FTP 업로드 서버로 보냅니다. (FTP 로 올려야 트랜스코딩이 됨. app.storage.upload-via: ftp)
+	// 자바에는 공개된 FTP 기능이 없고, 위의 SFTP 는 이름만 비슷한 다른 프로토콜이라 쓸 수 없습니다.
+	implementation 'commons-net:commons-net:3.13.0'
+
 	// S3 (오브젝트 스토리지: AWS S3, SeaweedFS, MinIO 등 S3 와 같은 방식으로 말하는 저장소)
 	// 허가증 주소(Presigned URL) 만들기, 올라온 파일 확인(HEAD), 복사·삭제에 씁니다.
 	// bom: AWS SDK 의 여러 조각 버전을 한곳에서 맞춥니다.

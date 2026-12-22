@@ -40,7 +40,6 @@ class S3StorageListing implements StorageListingPort {
 
     private static final Logger log = LoggerFactory.getLogger(S3StorageListing.class);
 
-    private static final String FILES_PREFIX = "files/";   // S3FileStorage 와 같은 자리
 
     /**
      * 하위 폴더 이름(예: files/배포/2026/) 다음부터 보려고 뒤에 붙이는 가장 큰 글자 (U+10FFFF).
@@ -70,7 +69,7 @@ class S3StorageListing implements StorageListingPort {
 
     /** 저장소 전체: 하위 폴더 안까지 모든 키를 한 줄로 */
     private StorageListingPage listWholeStorage(String afterPosition, int size) {
-        ListObjectsV2Response response = list(request(FILES_PREFIX, null, afterPosition, size));
+        ListObjectsV2Response response = list(request(properties.filesPrefix(), null, afterPosition, size));
 
         List<StorageEntry> entries = new ArrayList<>();
         String lastPosition = null;
@@ -108,8 +107,8 @@ class S3StorageListing implements StorageListingPort {
     }
 
     /** 키 → 폴더 + 파일 이름.  files/배포/2026/a.zip → ("/배포/2026", "a.zip"),  files/a.zip → ("/", "a.zip") */
-    private static StorageEntry toEntry(S3Object object) {
-        String relativeKey = object.key().substring(FILES_PREFIX.length());
+    private StorageEntry toEntry(S3Object object) {
+        String relativeKey = object.key().substring(properties.filesPrefix().length());
         int lastSlash = relativeKey.lastIndexOf('/');
 
         String folderPath;
@@ -126,8 +125,8 @@ class S3StorageListing implements StorageListingPort {
     }
 
     /** 하위 폴더 이름 → 폴더 경로.  files/배포/2026/ → /배포/2026 */
-    private static String toFolderPath(String childPrefix) {
-        String relative = childPrefix.substring(FILES_PREFIX.length(), childPrefix.length() - 1);
+    private String toFolderPath(String childPrefix) {
+        String relative = childPrefix.substring(properties.filesPrefix().length(), childPrefix.length() - 1);
         return "/" + relative;
     }
 
@@ -186,11 +185,11 @@ class S3StorageListing implements StorageListingPort {
     }
 
     /** 폴더 → 키 앞머리.  "/" → files/,  "/배포" → files/배포/ */
-    private static String folderPrefix(String folderPath) {
+    private String folderPrefix(String folderPath) {
         if (FolderPaths.ROOT.equals(folderPath)) {
-            return FILES_PREFIX;
+            return properties.filesPrefix();
         }
-        return FILES_PREFIX + folderPath.substring(1) + "/";
+        return properties.filesPrefix() + folderPath.substring(1) + "/";
     }
 
     /** 둘 중 S3 순서로 더 뒤인 것 (처음이면 null 이 옴) */

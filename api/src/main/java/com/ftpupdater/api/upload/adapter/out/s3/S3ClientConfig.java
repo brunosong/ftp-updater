@@ -70,6 +70,10 @@ class S3ClientConfig {
         if (isBlank(properties.endpoint()) || isBlank(properties.bucket())) {
             throw new IllegalStateException("S3 저장소 주소 또는 버킷 설정이 없습니다. (app.s3.endpoint, app.s3.bucket)");
         }
+        String filesPrefix = properties.filesPrefix();
+        if (!filesPrefix.isEmpty() && (filesPrefix.startsWith("/") || !filesPrefix.endsWith("/"))) {
+            throw new IllegalStateException("app.s3.files-prefix 는 비우거나, files/ 처럼 / 로 시작하지 않고 / 로 끝나야 합니다: " + filesPrefix);
+        }
         if (isBlank(properties.accessKey()) || isBlank(properties.secretKey())) {
             throw new IllegalStateException("S3 저장소 키 설정이 없습니다. (app.s3.access-key, app.s3.secret-key)");
         }

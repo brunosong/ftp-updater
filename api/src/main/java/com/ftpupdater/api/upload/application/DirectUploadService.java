@@ -12,6 +12,7 @@ import com.ftpupdater.api.upload.application.port.out.DirectUploadTarget;
 import com.ftpupdater.api.upload.application.port.out.FileStorageException;
 import com.ftpupdater.api.upload.application.port.out.LoadStoredFilePort;
 import com.ftpupdater.api.upload.application.port.out.PendingUploadPort;
+import com.ftpupdater.api.upload.application.port.out.RelayUploadPort;
 import com.ftpupdater.api.upload.application.port.out.SaveFileRecordPort;
 import com.ftpupdater.api.upload.application.port.out.SaveStoredFilePort;
 import com.ftpupdater.api.upload.domain.FileAction;
@@ -39,6 +40,8 @@ import java.util.UUID;
  *   - "누가"는 토큰에서, "언제"는 서버 시각입니다. 완료는 시작한 사람만 할 수 있습니다.
  *
  * 저장소가 SFTP 이면 DirectUploadPort 가 없습니다(Optional 이 비어 있음). 그때 start 는 "중계로 올리세요" 를 돌려줍니다.
+ * 저장소가 S3 여도 올리기를 FTP 로 하는 설정(app.storage.upload-via: ftp)이면 마찬가지입니다. (RelayUploadPort 가 있음)
+ * 트랜스코딩은 FTP 로 올린 파일만 되기 때문입니다.
  */
 @Service
 class DirectUploadService implements DirectUploadUseCase {
@@ -60,15 +63,17 @@ class DirectUploadService implements DirectUploadUseCase {
     static final Duration WAIT_FOR_COMPLETE = Duration.ofDays(1);
 
     private final Optional<DirectUploadPort> directUploadPort;
+    private final Optional<RelayUploadPort> relayUploadPort;
     private final PendingUploadPort pendingUploadPort;
     private final LoadStoredFilePort loadStoredFilePort;
     private final SaveStoredFilePort saveStoredFilePort;
     private final SaveFileRecordPort saveRecordPort;
 
-    DirectUploadService(Optional<DirectUploadPort> directUploadPort, PendingUploadPort pendingUploadPort,
-                        LoadStoredFilePort loadStoredFilePort, SaveStoredFilePort saveStoredFilePort,
-                        SaveFileRecordPort saveRecordPort) {
+    DirectUploadService(Optional<DirectUploadPort> directUploadPort, Optional<RelayUploadPort> relayUploadPort,
+                        PendingUploadPort pendingUploadPort, LoadStoredFilePort loadStoredFilePort,
+                        SaveStoredFilePort saveStoredFilePort, SaveFileRecordPort saveRecordPort) {
         this.directUploadPort = directUploadPort;
+        this.relayUploadPort = relayUploadPort;
         this.pendingUploadPort = pendingUploadPort;
         this.loadStoredFilePort = loadStoredFilePort;
         this.saveStoredFilePort = saveStoredFilePort;
@@ -79,7 +84,7 @@ class DirectUploadService implements DirectUploadUseCase {
 
     @Override
     public StartedUpload start(Requester requester, String folderPath, String fileName, long fileSize) {
-        if (directUploadPort.isEmpty()) {
+        if (directUploadPort.isEmpty() || relayUploadPort.isPresent()) {
             return StartedUpload.relayOnly();
         }
         if (fileSize > MAX_FILE_SIZE) {

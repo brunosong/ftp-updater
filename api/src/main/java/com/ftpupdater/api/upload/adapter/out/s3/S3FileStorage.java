@@ -36,7 +36,7 @@ import java.util.OptionalLong;
  *   - FileStoragePort    : 서버가 대신 하는 일. 읽기(예전 앱의 중계 내려받기), 지우기, 옮기기
  *
  * 저장소 안의 이름(키) 규칙. 두 곳을 앞머리로 나눠서 사용자의 폴더 이름과 절대 겹치지 않게 합니다.
- *   files/배포/a.zip        진짜 파일. 폴더 /배포 의 a.zip  (맨 위 폴더 / 의 a.zip 은 files/a.zip)
+ *   files/배포/a.zip        진짜 파일. (앞머리 files/ 는 설정 app.s3.files-prefix) 폴더 /배포 의 a.zip  (맨 위 폴더 / 의 a.zip 은 files/a.zip)
  *   incoming/{업로드번호}    받는 자리. 앱이 직접 올리는 곳. 서버가 확인한 뒤 진짜 자리로 옮기고 지움
  *
  * 허가증 주소의 원리와 실험: 위키 "Presigned URL (허가증 주소)", docs/파일-전송-구조.md 3장
@@ -47,7 +47,6 @@ class S3FileStorage implements FileStoragePort, DirectUploadPort, DirectDownload
 
     private static final Logger log = LoggerFactory.getLogger(S3FileStorage.class);
 
-    private static final String FILES_PREFIX = "files/";
     private static final String INCOMING_PREFIX = "incoming/";
 
     private final S3Properties properties;
@@ -139,7 +138,7 @@ class S3FileStorage implements FileStoragePort, DirectUploadPort, DirectDownload
     /** S3 저장소는 서버로 받아서 저장하는 중계 올리기를 하지 않습니다. 앱은 직접 올리기를 씁니다. */
     @Override
     public long save(String folderPath, String fileName, InputStream content) {
-        throw new FileStorageException("S3 저장소는 직접 올리기(POST /api/uploads)로만 올릴 수 있습니다.");
+        throw new FileStorageException("S3 저장소는 직접 올리기(POST /api/uploads) 또는 FTP 올리기(app.storage.upload-via: ftp)로만 올릴 수 있습니다.");
     }
 
     /** 파일 내용을 저장소에서 읽는 대로 out 으로 흘려보냅니다. (메모리에 다 올리지 않음) */
@@ -213,11 +212,11 @@ class S3FileStorage implements FileStoragePort, DirectUploadPort, DirectDownload
     // ═════════════════════════ 도우미 ═════════════════════════
 
     /** 폴더 경로 + 파일 이름 → 저장소 키.  ("/", "a.zip") → files/a.zip,  ("/배포", "a.zip") → files/배포/a.zip */
-    private static String fileKey(String folderPath, String fileName) {
+    private String fileKey(String folderPath, String fileName) {
         if ("/".equals(folderPath)) {
-            return FILES_PREFIX + fileName;
+            return properties.filesPrefix() + fileName;
         }
-        return FILES_PREFIX + folderPath.substring(1) + "/" + fileName;
+        return properties.filesPrefix() + folderPath.substring(1) + "/" + fileName;
     }
 
     private static String incomingKey(String uploadId) {
