@@ -194,6 +194,7 @@
             //
             menuMain.Items.AddRange(new ToolStripItem[] { menuFile, menuServer, menuTransfer, menuView, menuHelp });
             menuMain.Location = new Point(0, 0);
+            menuMain.BackColor = Color.FromArgb(22, 24, 29);
             menuMain.Name = "menuMain";
             menuMain.Size = new Size(1280, 24);
             menuMain.TabIndex = 0;
@@ -368,8 +369,9 @@
             toolMain.GripStyle = ToolStripGripStyle.Hidden;
             toolMain.Items.AddRange(new ToolStripItem[] { tbUploadFiles, tbUploadFolder, tbDownload, tbSeparator1, tbStartTransfer, tbStopTransfer, tbSeparator2, tbRefresh, tbSync, tbHistory, tbAccount });
             toolMain.Location = new Point(0, 24);
+            toolMain.BackColor = Color.FromArgb(22, 24, 29);
             toolMain.Name = "toolMain";
-            toolMain.Padding = new Padding(6, 2, 6, 2);
+            toolMain.Padding = new Padding(10, 4, 10, 4);
             toolMain.Size = new Size(1280, 29);
             toolMain.TabIndex = 1;
             //
@@ -423,6 +425,7 @@
             //
             // tbSeparator1
             //
+            tbSeparator1.Margin = new Padding(4, 0, 8, 0);
             tbSeparator1.Name = "tbSeparator1";
             //
             // tbStartTransfer
@@ -460,11 +463,17 @@
             //
             // tbSeparator2
             //
+            tbSeparator2.Margin = new Padding(4, 0, 8, 0);
             tbSeparator2.Name = "tbSeparator2";
             //
             // tbRefresh
             //
-            tbRefresh.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            tbRefresh.AutoSize = false;
+            tbRefresh.ForeColor = Color.FromArgb(218, 222, 230);
+            tbRefresh.Image = Properties.Resources.IconRefresh;
+            tbRefresh.ImageScaling = ToolStripItemImageScaling.None;
+            tbRefresh.Size = new Size(72, 96);
+            tbRefresh.TextImageRelation = TextImageRelation.ImageAboveText;
             tbRefresh.Name = "tbRefresh";
             tbRefresh.Text = "새로고침";
             tbRefresh.ToolTipText = "내 PC 목록과 서버 목록을 다시 불러옵니다. (F5)";
@@ -472,7 +481,12 @@
             //
             // tbSync
             //
-            tbSync.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            tbSync.AutoSize = false;
+            tbSync.ForeColor = Color.FromArgb(218, 222, 230);
+            tbSync.Image = Properties.Resources.IconFolderSync;
+            tbSync.ImageScaling = ToolStripItemImageScaling.None;
+            tbSync.Size = new Size(72, 96);
+            tbSync.TextImageRelation = TextImageRelation.ImageAboveText;
             tbSync.Name = "tbSync";
             tbSync.Text = "폴더 갱신";
             tbSync.ToolTipText = "저장소의 지금 폴더를 보고, 목록에 안 보이는 파일과 하위 폴더를 보이게 합니다.";
@@ -480,7 +494,12 @@
             //
             // tbHistory
             //
-            tbHistory.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            tbHistory.AutoSize = false;
+            tbHistory.ForeColor = Color.FromArgb(218, 222, 230);
+            tbHistory.Image = Properties.Resources.IconHistory;
+            tbHistory.ImageScaling = ToolStripItemImageScaling.None;
+            tbHistory.Size = new Size(80, 96);
+            tbHistory.TextImageRelation = TextImageRelation.ImageAboveText;
             tbHistory.Name = "tbHistory";
             tbHistory.Text = "업로드 기록";
             tbHistory.ToolTipText = "누가·언제·무엇을·어디에 올렸는지 봅니다. (Ctrl+H)";
@@ -516,6 +535,9 @@
             splitMain.Dock = DockStyle.Fill;
             splitMain.FixedPanel = FixedPanel.Panel2;
             splitMain.Location = new Point(0, 53);
+            splitMain.BackColor = Color.FromArgb(22, 24, 29);
+            splitMain.Panel1.Padding = new Padding(12, 6, 12, 0);
+            splitMain.Panel2.Padding = new Padding(12, 0, 12, 4);
             splitMain.Name = "splitMain";
             splitMain.Orientation = Orientation.Horizontal;
             //
@@ -528,7 +550,7 @@
             splitMain.Panel2.Controls.Add(tabTransfer);
             splitMain.Size = new Size(1280, 725);
             splitMain.SplitterDistance = 545;
-            splitMain.SplitterWidth = 5;
+            splitMain.SplitterWidth = 10;
             splitMain.TabIndex = 2;
             splitMain.TabStop = false;
             //
@@ -536,6 +558,7 @@
             //
             splitPanes.Dock = DockStyle.Fill;
             splitPanes.Location = new Point(0, 0);
+            splitPanes.BackColor = Color.FromArgb(22, 24, 29);
             splitPanes.Name = "splitPanes";
             //
             // splitPanes.Panel1
@@ -549,7 +572,7 @@
             splitPanes.Panel2.Controls.Add(pnlRemoteAddress);
             splitPanes.Size = new Size(1280, 545);
             splitPanes.SplitterDistance = 620;
-            splitPanes.SplitterWidth = 5;
+            splitPanes.SplitterWidth = 10;
             splitPanes.TabIndex = 0;
             splitPanes.TabStop = false;
             //
@@ -557,6 +580,7 @@
             //
             splitLocal.Dock = DockStyle.Fill;
             splitLocal.Location = new Point(0, 32);
+            splitLocal.BackColor = Color.FromArgb(22, 24, 29);
             splitLocal.Name = "splitLocal";
             splitLocal.Orientation = Orientation.Horizontal;
             //
@@ -569,20 +593,20 @@
             splitLocal.Panel2.Controls.Add(gridLocal);
             splitLocal.Size = new Size(620, 468);
             splitLocal.SplitterDistance = 160;
-            splitLocal.SplitterWidth = 4;
+            splitLocal.SplitterWidth = 6;
             splitLocal.TabIndex = 1;
             splitLocal.TabStop = false;
             //
             // treeLocal
             //
-            treeLocal.BackColor = Color.FromArgb(37, 37, 38);
+            treeLocal.BackColor = Color.FromArgb(31, 34, 40);
             treeLocal.BorderStyle = BorderStyle.None;
             treeLocal.Dock = DockStyle.Fill;
-            treeLocal.ForeColor = Color.FromArgb(204, 204, 204);
+            treeLocal.ForeColor = Color.FromArgb(218, 222, 230);
             treeLocal.FullRowSelect = true;
             treeLocal.HideSelection = false;
             treeLocal.Indent = 14;
-            treeLocal.ItemHeight = 22;
+            treeLocal.ItemHeight = 26;
             treeLocal.Location = new Point(0, 0);
             treeLocal.Name = "treeLocal";
             treeLocal.ShowLines = false;
@@ -597,38 +621,38 @@
             gridLocal.AllowUserToAddRows = false;
             gridLocal.AllowUserToDeleteRows = false;
             gridLocal.AllowUserToResizeRows = false;
-            gridLocal.BackgroundColor = Color.FromArgb(30, 30, 30);
+            gridLocal.BackgroundColor = Color.FromArgb(31, 34, 40);
             gridLocal.BorderStyle = BorderStyle.None;
-            gridLocal.CellBorderStyle = DataGridViewCellBorderStyle.None;
+            gridLocal.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
             gridLocal.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             dataGridViewCellStyle1.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle1.BackColor = Color.FromArgb(37, 37, 38);
-            dataGridViewCellStyle1.ForeColor = Color.FromArgb(157, 157, 157);
+            dataGridViewCellStyle1.BackColor = Color.FromArgb(31, 34, 40);
+            dataGridViewCellStyle1.ForeColor = Color.FromArgb(139, 147, 161);
             dataGridViewCellStyle1.Padding = new Padding(8, 0, 0, 0);
-            dataGridViewCellStyle1.SelectionBackColor = Color.FromArgb(37, 37, 38);
-            dataGridViewCellStyle1.SelectionForeColor = Color.FromArgb(157, 157, 157);
+            dataGridViewCellStyle1.SelectionBackColor = Color.FromArgb(31, 34, 40);
+            dataGridViewCellStyle1.SelectionForeColor = Color.FromArgb(139, 147, 161);
             dataGridViewCellStyle1.WrapMode = DataGridViewTriState.False;
             gridLocal.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle1;
-            gridLocal.ColumnHeadersHeight = 26;
+            gridLocal.ColumnHeadersHeight = 32;
             gridLocal.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             gridLocal.Columns.AddRange(new DataGridViewColumn[] { colLocalName, colLocalSize, colLocalType, colLocalModified });
             gridLocal.ContextMenuStrip = localMenu;
             dataGridViewCellStyle2.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle2.BackColor = Color.FromArgb(30, 30, 30);
-            dataGridViewCellStyle2.ForeColor = Color.FromArgb(204, 204, 204);
+            dataGridViewCellStyle2.BackColor = Color.FromArgb(31, 34, 40);
+            dataGridViewCellStyle2.ForeColor = Color.FromArgb(218, 222, 230);
             dataGridViewCellStyle2.Padding = new Padding(8, 0, 8, 0);
-            dataGridViewCellStyle2.SelectionBackColor = Color.FromArgb(4, 57, 94);
+            dataGridViewCellStyle2.SelectionBackColor = Color.FromArgb(38, 66, 110);
             dataGridViewCellStyle2.SelectionForeColor = Color.White;
             dataGridViewCellStyle2.WrapMode = DataGridViewTriState.False;
             gridLocal.DefaultCellStyle = dataGridViewCellStyle2;
             gridLocal.Dock = DockStyle.Fill;
             gridLocal.EnableHeadersVisualStyles = false;
-            gridLocal.GridColor = Color.FromArgb(43, 43, 43);
+            gridLocal.GridColor = Color.FromArgb(40, 44, 52);
             gridLocal.Location = new Point(0, 0);
             gridLocal.Name = "gridLocal";
             gridLocal.ReadOnly = true;
             gridLocal.RowHeadersVisible = false;
-            gridLocal.RowTemplate.Height = 24;
+            gridLocal.RowTemplate.Height = 28;
             gridLocal.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             gridLocal.Size = new Size(620, 304);
             gridLocal.TabIndex = 0;
@@ -715,14 +739,14 @@
             //
             // pnlLocalAddress (내 PC 주소 줄: 제목, 위로, 경로 입력 칸)
             //
-            pnlLocalAddress.BackColor = Color.FromArgb(45, 45, 48);
+            pnlLocalAddress.BackColor = Color.FromArgb(31, 34, 40);
             pnlLocalAddress.Controls.Add(txtLocalPath);
             pnlLocalAddress.Controls.Add(btnLocalUp);
             pnlLocalAddress.Controls.Add(lblLocalTitle);
             pnlLocalAddress.Dock = DockStyle.Top;
             pnlLocalAddress.Location = new Point(0, 0);
             pnlLocalAddress.Name = "pnlLocalAddress";
-            pnlLocalAddress.Padding = new Padding(0, 4, 6, 3);
+            pnlLocalAddress.Padding = new Padding(4, 9, 12, 9);
             pnlLocalAddress.Size = new Size(620, 32);
             pnlLocalAddress.TabIndex = 0;
             //
@@ -730,6 +754,9 @@
             //
             txtLocalPath.Dock = DockStyle.Fill;
             txtLocalPath.Location = new Point(132, 4);
+            txtLocalPath.BackColor = Color.FromArgb(43, 48, 57);
+            txtLocalPath.BorderStyle = BorderStyle.FixedSingle;
+            txtLocalPath.ForeColor = Color.FromArgb(218, 222, 230);
             txtLocalPath.Name = "txtLocalPath";
             txtLocalPath.Size = new Size(482, 25);
             txtLocalPath.TabIndex = 2;
@@ -740,8 +767,15 @@
             //
             btnLocalUp.Dock = DockStyle.Left;
             btnLocalUp.Location = new Point(80, 4);
+            btnLocalUp.BackColor = Color.FromArgb(51, 57, 68);
+            btnLocalUp.FlatAppearance.BorderColor = Color.FromArgb(51, 57, 68);
+            btnLocalUp.FlatAppearance.BorderSize = 0;
+            btnLocalUp.FlatAppearance.MouseOverBackColor = Color.FromArgb(66, 73, 86);
+            btnLocalUp.FlatStyle = FlatStyle.Flat;
+            btnLocalUp.ForeColor = Color.FromArgb(218, 222, 230);
+            btnLocalUp.UseVisualStyleBackColor = false;
             btnLocalUp.Name = "btnLocalUp";
-            btnLocalUp.Size = new Size(52, 25);
+            btnLocalUp.Size = new Size(64, 26);
             btnLocalUp.TabIndex = 1;
             btnLocalUp.Text = "↑ 위로";
             toolTip.SetToolTip(btnLocalUp, "상위 폴더로 (Backspace)");
@@ -750,7 +784,7 @@
             // lblLocalTitle
             //
             lblLocalTitle.Dock = DockStyle.Left;
-            lblLocalTitle.Font = new Font("맑은 고딕", 9.75F, FontStyle.Bold);
+            lblLocalTitle.Font = new Font("맑은 고딕", 11F, FontStyle.Bold);
             lblLocalTitle.ForeColor = Color.White;
             lblLocalTitle.Location = new Point(0, 4);
             lblLocalTitle.Name = "lblLocalTitle";
@@ -764,6 +798,7 @@
             //
             splitRemote.Dock = DockStyle.Fill;
             splitRemote.Location = new Point(0, 32);
+            splitRemote.BackColor = Color.FromArgb(22, 24, 29);
             splitRemote.Name = "splitRemote";
             splitRemote.Orientation = Orientation.Horizontal;
             //
@@ -776,21 +811,21 @@
             splitRemote.Panel2.Controls.Add(gridRemote);
             splitRemote.Size = new Size(655, 468);
             splitRemote.SplitterDistance = 160;
-            splitRemote.SplitterWidth = 4;
+            splitRemote.SplitterWidth = 6;
             splitRemote.TabIndex = 1;
             splitRemote.TabStop = false;
             //
             // treeRemote (서버 폴더 트리. 폴더 위에 파일을 놓으면 그 폴더로 업로드)
             //
             treeRemote.AllowDrop = true;
-            treeRemote.BackColor = Color.FromArgb(37, 37, 38);
+            treeRemote.BackColor = Color.FromArgb(31, 34, 40);
             treeRemote.BorderStyle = BorderStyle.None;
             treeRemote.Dock = DockStyle.Fill;
-            treeRemote.ForeColor = Color.FromArgb(204, 204, 204);
+            treeRemote.ForeColor = Color.FromArgb(218, 222, 230);
             treeRemote.FullRowSelect = true;
             treeRemote.HideSelection = false;
             treeRemote.Indent = 14;
-            treeRemote.ItemHeight = 22;
+            treeRemote.ItemHeight = 26;
             treeRemote.Location = new Point(0, 0);
             treeRemote.Name = "treeRemote";
             treeRemote.ShowLines = false;
@@ -807,38 +842,38 @@
             gridRemote.AllowUserToAddRows = false;
             gridRemote.AllowUserToDeleteRows = false;
             gridRemote.AllowUserToResizeRows = false;
-            gridRemote.BackgroundColor = Color.FromArgb(30, 30, 30);
+            gridRemote.BackgroundColor = Color.FromArgb(31, 34, 40);
             gridRemote.BorderStyle = BorderStyle.None;
-            gridRemote.CellBorderStyle = DataGridViewCellBorderStyle.None;
+            gridRemote.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
             gridRemote.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             dataGridViewCellStyle4.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle4.BackColor = Color.FromArgb(37, 37, 38);
-            dataGridViewCellStyle4.ForeColor = Color.FromArgb(157, 157, 157);
+            dataGridViewCellStyle4.BackColor = Color.FromArgb(31, 34, 40);
+            dataGridViewCellStyle4.ForeColor = Color.FromArgb(139, 147, 161);
             dataGridViewCellStyle4.Padding = new Padding(8, 0, 0, 0);
-            dataGridViewCellStyle4.SelectionBackColor = Color.FromArgb(37, 37, 38);
-            dataGridViewCellStyle4.SelectionForeColor = Color.FromArgb(157, 157, 157);
+            dataGridViewCellStyle4.SelectionBackColor = Color.FromArgb(31, 34, 40);
+            dataGridViewCellStyle4.SelectionForeColor = Color.FromArgb(139, 147, 161);
             dataGridViewCellStyle4.WrapMode = DataGridViewTriState.False;
             gridRemote.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle4;
-            gridRemote.ColumnHeadersHeight = 26;
+            gridRemote.ColumnHeadersHeight = 32;
             gridRemote.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             gridRemote.Columns.AddRange(new DataGridViewColumn[] { colRemoteName, colRemoteSize, colRemoteType, colRemoteModified, colRemoteUploadedBy });
             gridRemote.ContextMenuStrip = remoteMenu;
             dataGridViewCellStyle5.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle5.BackColor = Color.FromArgb(30, 30, 30);
-            dataGridViewCellStyle5.ForeColor = Color.FromArgb(204, 204, 204);
+            dataGridViewCellStyle5.BackColor = Color.FromArgb(31, 34, 40);
+            dataGridViewCellStyle5.ForeColor = Color.FromArgb(218, 222, 230);
             dataGridViewCellStyle5.Padding = new Padding(8, 0, 8, 0);
-            dataGridViewCellStyle5.SelectionBackColor = Color.FromArgb(4, 57, 94);
+            dataGridViewCellStyle5.SelectionBackColor = Color.FromArgb(38, 66, 110);
             dataGridViewCellStyle5.SelectionForeColor = Color.White;
             dataGridViewCellStyle5.WrapMode = DataGridViewTriState.False;
             gridRemote.DefaultCellStyle = dataGridViewCellStyle5;
             gridRemote.Dock = DockStyle.Fill;
             gridRemote.EnableHeadersVisualStyles = false;
-            gridRemote.GridColor = Color.FromArgb(43, 43, 43);
+            gridRemote.GridColor = Color.FromArgb(40, 44, 52);
             gridRemote.Location = new Point(0, 0);
             gridRemote.Name = "gridRemote";
             gridRemote.ReadOnly = true;
             gridRemote.RowHeadersVisible = false;
-            gridRemote.RowTemplate.Height = 24;
+            gridRemote.RowTemplate.Height = 28;
             gridRemote.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             gridRemote.Size = new Size(655, 304);
             gridRemote.TabIndex = 0;
@@ -940,14 +975,14 @@
             //
             // pnlRemoteAddress (서버 주소 줄: 제목, 위로, 지금 폴더 경로)
             //
-            pnlRemoteAddress.BackColor = Color.FromArgb(45, 45, 48);
+            pnlRemoteAddress.BackColor = Color.FromArgb(31, 34, 40);
             pnlRemoteAddress.Controls.Add(txtRemotePath);
             pnlRemoteAddress.Controls.Add(btnRemoteUp);
             pnlRemoteAddress.Controls.Add(lblRemoteTitle);
             pnlRemoteAddress.Dock = DockStyle.Top;
             pnlRemoteAddress.Location = new Point(0, 0);
             pnlRemoteAddress.Name = "pnlRemoteAddress";
-            pnlRemoteAddress.Padding = new Padding(0, 4, 6, 3);
+            pnlRemoteAddress.Padding = new Padding(4, 9, 12, 9);
             pnlRemoteAddress.Size = new Size(655, 32);
             pnlRemoteAddress.TabIndex = 0;
             //
@@ -955,6 +990,9 @@
             //
             txtRemotePath.Dock = DockStyle.Fill;
             txtRemotePath.Location = new Point(132, 4);
+            txtRemotePath.BackColor = Color.FromArgb(43, 48, 57);
+            txtRemotePath.BorderStyle = BorderStyle.FixedSingle;
+            txtRemotePath.ForeColor = Color.FromArgb(218, 222, 230);
             txtRemotePath.Name = "txtRemotePath";
             txtRemotePath.ReadOnly = true;
             txtRemotePath.Size = new Size(517, 25);
@@ -965,8 +1003,15 @@
             //
             btnRemoteUp.Dock = DockStyle.Left;
             btnRemoteUp.Location = new Point(80, 4);
+            btnRemoteUp.BackColor = Color.FromArgb(51, 57, 68);
+            btnRemoteUp.FlatAppearance.BorderColor = Color.FromArgb(51, 57, 68);
+            btnRemoteUp.FlatAppearance.BorderSize = 0;
+            btnRemoteUp.FlatAppearance.MouseOverBackColor = Color.FromArgb(66, 73, 86);
+            btnRemoteUp.FlatStyle = FlatStyle.Flat;
+            btnRemoteUp.ForeColor = Color.FromArgb(218, 222, 230);
+            btnRemoteUp.UseVisualStyleBackColor = false;
             btnRemoteUp.Name = "btnRemoteUp";
-            btnRemoteUp.Size = new Size(52, 25);
+            btnRemoteUp.Size = new Size(64, 26);
             btnRemoteUp.TabIndex = 1;
             btnRemoteUp.Text = "↑ 위로";
             toolTip.SetToolTip(btnRemoteUp, "상위 폴더로 (Backspace)");
@@ -975,7 +1020,7 @@
             // lblRemoteTitle
             //
             lblRemoteTitle.Dock = DockStyle.Left;
-            lblRemoteTitle.Font = new Font("맑은 고딕", 9.75F, FontStyle.Bold);
+            lblRemoteTitle.Font = new Font("맑은 고딕", 11F, FontStyle.Bold);
             lblRemoteTitle.ForeColor = Color.White;
             lblRemoteTitle.Location = new Point(0, 4);
             lblRemoteTitle.Name = "lblRemoteTitle";
@@ -992,6 +1037,7 @@
             tabTransfer.Controls.Add(tabLog);
             tabTransfer.Dock = DockStyle.Fill;
             tabTransfer.Location = new Point(0, 0);
+            tabTransfer.Padding = new Point(16, 6);
             tabTransfer.Name = "tabTransfer";
             tabTransfer.SelectedIndex = 0;
             tabTransfer.Size = new Size(1280, 220);
@@ -1001,6 +1047,7 @@
             //
             tabQueue.Controls.Add(gridQueue);
             tabQueue.Location = new Point(4, 26);
+            tabQueue.BackColor = Color.FromArgb(31, 34, 40);
             tabQueue.Name = "tabQueue";
             tabQueue.Size = new Size(1272, 190);
             tabQueue.TabIndex = 0;
@@ -1012,38 +1059,38 @@
             gridQueue.AllowUserToAddRows = false;
             gridQueue.AllowUserToDeleteRows = false;
             gridQueue.AllowUserToResizeRows = false;
-            gridQueue.BackgroundColor = Color.FromArgb(30, 30, 30);
+            gridQueue.BackgroundColor = Color.FromArgb(31, 34, 40);
             gridQueue.BorderStyle = BorderStyle.None;
-            gridQueue.CellBorderStyle = DataGridViewCellBorderStyle.None;
+            gridQueue.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
             gridQueue.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             dataGridViewCellStyle7.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle7.BackColor = Color.FromArgb(37, 37, 38);
-            dataGridViewCellStyle7.ForeColor = Color.FromArgb(157, 157, 157);
+            dataGridViewCellStyle7.BackColor = Color.FromArgb(31, 34, 40);
+            dataGridViewCellStyle7.ForeColor = Color.FromArgb(139, 147, 161);
             dataGridViewCellStyle7.Padding = new Padding(8, 0, 0, 0);
-            dataGridViewCellStyle7.SelectionBackColor = Color.FromArgb(37, 37, 38);
-            dataGridViewCellStyle7.SelectionForeColor = Color.FromArgb(157, 157, 157);
+            dataGridViewCellStyle7.SelectionBackColor = Color.FromArgb(31, 34, 40);
+            dataGridViewCellStyle7.SelectionForeColor = Color.FromArgb(139, 147, 161);
             dataGridViewCellStyle7.WrapMode = DataGridViewTriState.False;
             gridQueue.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle7;
-            gridQueue.ColumnHeadersHeight = 26;
+            gridQueue.ColumnHeadersHeight = 32;
             gridQueue.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             gridQueue.Columns.AddRange(new DataGridViewColumn[] { colQueueDirection, colQueueLocal, colQueueRemote, colQueueSize, colQueueStatus });
             gridQueue.ContextMenuStrip = queueMenu;
             dataGridViewCellStyle8.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle8.BackColor = Color.FromArgb(30, 30, 30);
-            dataGridViewCellStyle8.ForeColor = Color.FromArgb(204, 204, 204);
+            dataGridViewCellStyle8.BackColor = Color.FromArgb(31, 34, 40);
+            dataGridViewCellStyle8.ForeColor = Color.FromArgb(218, 222, 230);
             dataGridViewCellStyle8.Padding = new Padding(8, 0, 8, 0);
-            dataGridViewCellStyle8.SelectionBackColor = Color.FromArgb(4, 57, 94);
+            dataGridViewCellStyle8.SelectionBackColor = Color.FromArgb(38, 66, 110);
             dataGridViewCellStyle8.SelectionForeColor = Color.White;
             dataGridViewCellStyle8.WrapMode = DataGridViewTriState.False;
             gridQueue.DefaultCellStyle = dataGridViewCellStyle8;
             gridQueue.Dock = DockStyle.Fill;
             gridQueue.EnableHeadersVisualStyles = false;
-            gridQueue.GridColor = Color.FromArgb(43, 43, 43);
+            gridQueue.GridColor = Color.FromArgb(40, 44, 52);
             gridQueue.Location = new Point(0, 0);
             gridQueue.Name = "gridQueue";
             gridQueue.ReadOnly = true;
             gridQueue.RowHeadersVisible = false;
-            gridQueue.RowTemplate.Height = 24;
+            gridQueue.RowTemplate.Height = 28;
             gridQueue.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             gridQueue.Size = new Size(1272, 190);
             gridQueue.TabIndex = 0;
@@ -1115,6 +1162,7 @@
             //
             tabDone.Controls.Add(gridDone);
             tabDone.Location = new Point(4, 26);
+            tabDone.BackColor = Color.FromArgb(31, 34, 40);
             tabDone.Name = "tabDone";
             tabDone.Size = new Size(1272, 190);
             tabDone.TabIndex = 1;
@@ -1125,38 +1173,38 @@
             gridDone.AllowUserToAddRows = false;
             gridDone.AllowUserToDeleteRows = false;
             gridDone.AllowUserToResizeRows = false;
-            gridDone.BackgroundColor = Color.FromArgb(30, 30, 30);
+            gridDone.BackgroundColor = Color.FromArgb(31, 34, 40);
             gridDone.BorderStyle = BorderStyle.None;
-            gridDone.CellBorderStyle = DataGridViewCellBorderStyle.None;
+            gridDone.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
             gridDone.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             dataGridViewCellStyle10.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle10.BackColor = Color.FromArgb(37, 37, 38);
-            dataGridViewCellStyle10.ForeColor = Color.FromArgb(157, 157, 157);
+            dataGridViewCellStyle10.BackColor = Color.FromArgb(31, 34, 40);
+            dataGridViewCellStyle10.ForeColor = Color.FromArgb(139, 147, 161);
             dataGridViewCellStyle10.Padding = new Padding(8, 0, 0, 0);
-            dataGridViewCellStyle10.SelectionBackColor = Color.FromArgb(37, 37, 38);
-            dataGridViewCellStyle10.SelectionForeColor = Color.FromArgb(157, 157, 157);
+            dataGridViewCellStyle10.SelectionBackColor = Color.FromArgb(31, 34, 40);
+            dataGridViewCellStyle10.SelectionForeColor = Color.FromArgb(139, 147, 161);
             dataGridViewCellStyle10.WrapMode = DataGridViewTriState.False;
             gridDone.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle10;
-            gridDone.ColumnHeadersHeight = 26;
+            gridDone.ColumnHeadersHeight = 32;
             gridDone.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             gridDone.Columns.AddRange(new DataGridViewColumn[] { colDoneTime, colDoneDirection, colDoneLocal, colDoneRemote, colDoneSize, colDoneResult, colDoneReason });
             gridDone.ContextMenuStrip = doneMenu;
             dataGridViewCellStyle11.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle11.BackColor = Color.FromArgb(30, 30, 30);
-            dataGridViewCellStyle11.ForeColor = Color.FromArgb(204, 204, 204);
+            dataGridViewCellStyle11.BackColor = Color.FromArgb(31, 34, 40);
+            dataGridViewCellStyle11.ForeColor = Color.FromArgb(218, 222, 230);
             dataGridViewCellStyle11.Padding = new Padding(8, 0, 8, 0);
-            dataGridViewCellStyle11.SelectionBackColor = Color.FromArgb(4, 57, 94);
+            dataGridViewCellStyle11.SelectionBackColor = Color.FromArgb(38, 66, 110);
             dataGridViewCellStyle11.SelectionForeColor = Color.White;
             dataGridViewCellStyle11.WrapMode = DataGridViewTriState.False;
             gridDone.DefaultCellStyle = dataGridViewCellStyle11;
             gridDone.Dock = DockStyle.Fill;
             gridDone.EnableHeadersVisualStyles = false;
-            gridDone.GridColor = Color.FromArgb(43, 43, 43);
+            gridDone.GridColor = Color.FromArgb(40, 44, 52);
             gridDone.Location = new Point(0, 0);
             gridDone.Name = "gridDone";
             gridDone.ReadOnly = true;
             gridDone.RowHeadersVisible = false;
-            gridDone.RowTemplate.Height = 24;
+            gridDone.RowTemplate.Height = 28;
             gridDone.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             gridDone.Size = new Size(1272, 190);
             gridDone.TabIndex = 0;
@@ -1242,6 +1290,7 @@
             //
             tabLog.Controls.Add(listLog);
             tabLog.Location = new Point(4, 26);
+            tabLog.BackColor = Color.FromArgb(31, 34, 40);
             tabLog.Name = "tabLog";
             tabLog.Size = new Size(1272, 190);
             tabLog.TabIndex = 2;
@@ -1249,10 +1298,10 @@
             //
             // listLog (프로그램이 한 일을 시간순으로 보여줌)
             //
-            listLog.BackColor = Color.FromArgb(30, 30, 30);
+            listLog.BackColor = Color.FromArgb(31, 34, 40);
             listLog.BorderStyle = BorderStyle.None;
             listLog.Dock = DockStyle.Fill;
-            listLog.ForeColor = Color.FromArgb(204, 204, 204);
+            listLog.ForeColor = Color.FromArgb(218, 222, 230);
             listLog.HorizontalScrollbar = true;
             listLog.IntegralHeight = false;
             listLog.Location = new Point(0, 0);
@@ -1262,8 +1311,8 @@
             //
             // statusStrip (맨 아래 상태 표시줄)
             //
-            statusStrip.BackColor = Color.FromArgb(0, 122, 204);
-            statusStrip.ForeColor = Color.White;
+            statusStrip.BackColor = Color.FromArgb(22, 24, 29);
+            statusStrip.ForeColor = Color.FromArgb(139, 147, 161);
             statusStrip.Items.AddRange(new ToolStripItem[] { lblStatusUser, lblStatusServer, lblStatus, progressTransfer });
             statusStrip.Location = new Point(0, 778);
             statusStrip.Name = "statusStrip";
@@ -1299,13 +1348,13 @@
             //
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            BackColor = Color.FromArgb(30, 30, 30);
+            BackColor = Color.FromArgb(22, 24, 29);
             ClientSize = new Size(1280, 800);
             Controls.Add(splitMain);
             Controls.Add(statusStrip);
             Controls.Add(toolMain);
             Controls.Add(menuMain);
-            ForeColor = Color.FromArgb(204, 204, 204);
+            ForeColor = Color.FromArgb(218, 222, 230);
             KeyPreview = false;
             MainMenuStrip = menuMain;
             MinimumSize = new Size(900, 600);

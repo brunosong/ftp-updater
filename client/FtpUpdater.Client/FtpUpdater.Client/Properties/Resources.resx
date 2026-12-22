@@ -28,4 +28,13 @@
   <data name="ButtonUploadFolder" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\Resources\ButtonUploadFolder.png;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
   </data>
+  <data name="IconFolderSync" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\IconFolderSync.png;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
+  <data name="IconHistory" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\IconHistory.png;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
+  <data name="IconRefresh" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\IconRefresh.png;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
 </root>

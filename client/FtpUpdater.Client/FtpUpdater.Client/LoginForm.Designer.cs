@@ -52,7 +52,7 @@
             //
             // lblSubtitle
             //
-            lblSubtitle.ForeColor = Color.FromArgb(157, 157, 157);
+            lblSubtitle.ForeColor = Color.FromArgb(139, 147, 161);
             lblSubtitle.Location = new Point(40, 78);
             lblSubtitle.Name = "lblSubtitle";
             lblSubtitle.Size = new Size(320, 21);
@@ -69,10 +69,10 @@
             //
             // txtUsername
             //
-            txtUsername.BackColor = Color.FromArgb(60, 60, 60);
+            txtUsername.BackColor = Color.FromArgb(43, 48, 57);
             txtUsername.BorderStyle = BorderStyle.FixedSingle;
             txtUsername.Font = new Font("맑은 고딕", 11F);
-            txtUsername.ForeColor = Color.FromArgb(204, 204, 204);
+            txtUsername.ForeColor = Color.FromArgb(218, 222, 230);
             txtUsername.Location = new Point(40, 141);
             txtUsername.MaxLength = 50;
             txtUsername.Name = "txtUsername";
@@ -90,10 +90,10 @@
             //
             // txtPassword
             //
-            txtPassword.BackColor = Color.FromArgb(60, 60, 60);
+            txtPassword.BackColor = Color.FromArgb(43, 48, 57);
             txtPassword.BorderStyle = BorderStyle.FixedSingle;
             txtPassword.Font = new Font("맑은 고딕", 11F);
-            txtPassword.ForeColor = Color.FromArgb(204, 204, 204);
+            txtPassword.ForeColor = Color.FromArgb(218, 222, 230);
             txtPassword.Location = new Point(40, 207);
             txtPassword.MaxLength = 100;
             txtPassword.Name = "txtPassword";
@@ -123,12 +123,12 @@
             //
             // btnLogin
             //
-            btnLogin.BackColor = Color.FromArgb(14, 99, 156);
+            btnLogin.BackColor = Color.FromArgb(37, 99, 235);
             btnLogin.Cursor = Cursors.Hand;
-            btnLogin.FlatAppearance.BorderColor = Color.FromArgb(14, 99, 156);
+            btnLogin.FlatAppearance.BorderColor = Color.FromArgb(37, 99, 235);
             btnLogin.FlatAppearance.BorderSize = 0;
-            btnLogin.FlatAppearance.MouseDownBackColor = Color.FromArgb(11, 90, 142);
-            btnLogin.FlatAppearance.MouseOverBackColor = Color.FromArgb(17, 119, 187);
+            btnLogin.FlatAppearance.MouseDownBackColor = Color.FromArgb(29, 78, 216);
+            btnLogin.FlatAppearance.MouseOverBackColor = Color.FromArgb(59, 118, 245);
             btnLogin.FlatStyle = FlatStyle.Flat;
             btnLogin.Font = new Font("맑은 고딕", 11F, FontStyle.Bold);
             btnLogin.ForeColor = Color.White;
@@ -143,7 +143,7 @@
             // lblServer
             //
             lblServer.Font = new Font("맑은 고딕", 8.25F);
-            lblServer.ForeColor = Color.FromArgb(157, 157, 157);
+            lblServer.ForeColor = Color.FromArgb(139, 147, 161);
             lblServer.Location = new Point(40, 384);
             lblServer.Name = "lblServer";
             lblServer.Size = new Size(320, 18);
@@ -156,7 +156,7 @@
             AcceptButton = btnLogin;
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            BackColor = Color.FromArgb(37, 37, 38);
+            BackColor = Color.FromArgb(31, 34, 40);
             ClientSize = new Size(400, 424);
             Controls.Add(lblTitle);
             Controls.Add(lblSubtitle);
@@ -168,7 +168,7 @@
             Controls.Add(lblError);
             Controls.Add(btnLogin);
             Controls.Add(lblServer);
-            ForeColor = Color.FromArgb(204, 204, 204);
+            ForeColor = Color.FromArgb(218, 222, 230);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             MinimizeBox = false;

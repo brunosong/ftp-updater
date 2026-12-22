@@ -59,7 +59,7 @@ namespace FtpUpdater.Client
             //
             // pnlFilter
             //
-            pnlFilter.BackColor = Color.FromArgb(37, 37, 38);
+            pnlFilter.BackColor = Color.FromArgb(31, 34, 40);
             pnlFilter.Controls.Add(lblFolder);
             pnlFilter.Controls.Add(txtFolder);
             pnlFilter.Controls.Add(lblFileName);
@@ -78,7 +78,7 @@ namespace FtpUpdater.Client
             // lblFolder
             //
             lblFolder.AutoSize = true;
-            lblFolder.ForeColor = Color.FromArgb(157, 157, 157);
+            lblFolder.ForeColor = Color.FromArgb(139, 147, 161);
             lblFolder.Location = new Point(12, 10);
             lblFolder.Name = "lblFolder";
             lblFolder.Size = new Size(115, 15);
@@ -87,9 +87,9 @@ namespace FtpUpdater.Client
             //
             // txtFolder
             //
-            txtFolder.BackColor = Color.FromArgb(60, 60, 60);
+            txtFolder.BackColor = Color.FromArgb(43, 48, 57);
             txtFolder.BorderStyle = BorderStyle.FixedSingle;
-            txtFolder.ForeColor = Color.FromArgb(204, 204, 204);
+            txtFolder.ForeColor = Color.FromArgb(218, 222, 230);
             txtFolder.Location = new Point(12, 32);
             txtFolder.Name = "txtFolder";
             txtFolder.PlaceholderText = "예: /images";
@@ -99,7 +99,7 @@ namespace FtpUpdater.Client
             // lblFileName
             //
             lblFileName.AutoSize = true;
-            lblFileName.ForeColor = Color.FromArgb(157, 157, 157);
+            lblFileName.ForeColor = Color.FromArgb(139, 147, 161);
             lblFileName.Location = new Point(204, 10);
             lblFileName.Name = "lblFileName";
             lblFileName.Size = new Size(91, 15);
@@ -108,9 +108,9 @@ namespace FtpUpdater.Client
             //
             // txtFileName
             //
-            txtFileName.BackColor = Color.FromArgb(60, 60, 60);
+            txtFileName.BackColor = Color.FromArgb(43, 48, 57);
             txtFileName.BorderStyle = BorderStyle.FixedSingle;
-            txtFileName.ForeColor = Color.FromArgb(204, 204, 204);
+            txtFileName.ForeColor = Color.FromArgb(218, 222, 230);
             txtFileName.Location = new Point(204, 32);
             txtFileName.Name = "txtFileName";
             txtFileName.PlaceholderText = "예: banner";
@@ -120,7 +120,7 @@ namespace FtpUpdater.Client
             // lblFrom
             //
             lblFrom.AutoSize = true;
-            lblFrom.ForeColor = Color.FromArgb(157, 157, 157);
+            lblFrom.ForeColor = Color.FromArgb(139, 147, 161);
             lblFrom.Location = new Point(376, 10);
             lblFrom.Name = "lblFrom";
             lblFrom.Size = new Size(118, 15);
@@ -140,7 +140,7 @@ namespace FtpUpdater.Client
             // lblTo
             //
             lblTo.AutoSize = true;
-            lblTo.ForeColor = Color.FromArgb(157, 157, 157);
+            lblTo.ForeColor = Color.FromArgb(139, 147, 161);
             lblTo.Location = new Point(528, 10);
             lblTo.Name = "lblTo";
             lblTo.Size = new Size(107, 15);
@@ -159,12 +159,12 @@ namespace FtpUpdater.Client
             //
             // btnSearch
             //
-            btnSearch.BackColor = Color.FromArgb(14, 99, 156);
+            btnSearch.BackColor = Color.FromArgb(37, 99, 235);
             btnSearch.Cursor = Cursors.Hand;
-            btnSearch.FlatAppearance.BorderColor = Color.FromArgb(14, 99, 156);
+            btnSearch.FlatAppearance.BorderColor = Color.FromArgb(37, 99, 235);
             btnSearch.FlatAppearance.BorderSize = 0;
-            btnSearch.FlatAppearance.MouseDownBackColor = Color.FromArgb(11, 90, 142);
-            btnSearch.FlatAppearance.MouseOverBackColor = Color.FromArgb(17, 119, 187);
+            btnSearch.FlatAppearance.MouseDownBackColor = Color.FromArgb(29, 78, 216);
+            btnSearch.FlatAppearance.MouseOverBackColor = Color.FromArgb(59, 118, 245);
             btnSearch.FlatStyle = FlatStyle.Flat;
             btnSearch.ForeColor = Color.White;
             btnSearch.Location = new Point(682, 30);
@@ -180,38 +180,38 @@ namespace FtpUpdater.Client
             gridRecords.AllowUserToAddRows = false;
             gridRecords.AllowUserToDeleteRows = false;
             gridRecords.AllowUserToResizeRows = false;
-            gridRecords.BackgroundColor = Color.FromArgb(30, 30, 30);
+            gridRecords.BackgroundColor = Color.FromArgb(31, 34, 40);
             gridRecords.BorderStyle = BorderStyle.None;
-            gridRecords.CellBorderStyle = DataGridViewCellBorderStyle.None;
+            gridRecords.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
             gridRecords.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             dataGridViewCellStyle1.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle1.BackColor = Color.FromArgb(30, 30, 30);
-            dataGridViewCellStyle1.ForeColor = Color.FromArgb(157, 157, 157);
+            dataGridViewCellStyle1.BackColor = Color.FromArgb(31, 34, 40);
+            dataGridViewCellStyle1.ForeColor = Color.FromArgb(139, 147, 161);
             dataGridViewCellStyle1.Padding = new Padding(8, 0, 0, 0);
-            dataGridViewCellStyle1.SelectionBackColor = Color.FromArgb(30, 30, 30);
-            dataGridViewCellStyle1.SelectionForeColor = Color.FromArgb(157, 157, 157);
+            dataGridViewCellStyle1.SelectionBackColor = Color.FromArgb(31, 34, 40);
+            dataGridViewCellStyle1.SelectionForeColor = Color.FromArgb(139, 147, 161);
             dataGridViewCellStyle1.WrapMode = DataGridViewTriState.False;
             gridRecords.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle1;
-            gridRecords.ColumnHeadersHeight = 28;
+            gridRecords.ColumnHeadersHeight = 32;
             gridRecords.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             gridRecords.Columns.AddRange(new DataGridViewColumn[] { colStartedAt, colAction, colFileName, colFileSize, colFolder, colStatus, colClientIp });
             dataGridViewCellStyle2.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle2.BackColor = Color.FromArgb(30, 30, 30);
-            dataGridViewCellStyle2.ForeColor = Color.FromArgb(204, 204, 204);
+            dataGridViewCellStyle2.BackColor = Color.FromArgb(31, 34, 40);
+            dataGridViewCellStyle2.ForeColor = Color.FromArgb(218, 222, 230);
             dataGridViewCellStyle2.Padding = new Padding(8, 0, 8, 0);
-            dataGridViewCellStyle2.SelectionBackColor = Color.FromArgb(4, 57, 94);
+            dataGridViewCellStyle2.SelectionBackColor = Color.FromArgb(38, 66, 110);
             dataGridViewCellStyle2.SelectionForeColor = Color.White;
             dataGridViewCellStyle2.WrapMode = DataGridViewTriState.False;
             gridRecords.DefaultCellStyle = dataGridViewCellStyle2;
             gridRecords.Dock = DockStyle.Fill;
             gridRecords.EnableHeadersVisualStyles = false;
-            gridRecords.GridColor = Color.FromArgb(43, 43, 43);
+            gridRecords.GridColor = Color.FromArgb(40, 44, 52);
             gridRecords.Location = new Point(0, 72);
             gridRecords.MultiSelect = false;
             gridRecords.Name = "gridRecords";
             gridRecords.ReadOnly = true;
             gridRecords.RowHeadersVisible = false;
-            gridRecords.RowTemplate.Height = 26;
+            gridRecords.RowTemplate.Height = 28;
             gridRecords.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             gridRecords.Size = new Size(1100, 508);
             gridRecords.TabIndex = 1;
@@ -260,7 +260,7 @@ namespace FtpUpdater.Client
             colStatus.HeaderText = "프로그램 버전";
             colStatus.Name = "colStatus";
             colStatus.ReadOnly = true;
-            colStatus.Width = 80;
+            colStatus.Width = 115;
             //
             // colClientIp
             //
@@ -271,7 +271,7 @@ namespace FtpUpdater.Client
             //
             // pnlBottom
             //
-            pnlBottom.BackColor = Color.FromArgb(37, 37, 38);
+            pnlBottom.BackColor = Color.FromArgb(31, 34, 40);
             pnlBottom.Controls.Add(btnMore);
             pnlBottom.Controls.Add(lblCount);
             pnlBottom.Dock = DockStyle.Bottom;
@@ -283,7 +283,7 @@ namespace FtpUpdater.Client
             // lblCount
             //
             lblCount.Dock = DockStyle.Fill;
-            lblCount.ForeColor = Color.FromArgb(157, 157, 157);
+            lblCount.ForeColor = Color.FromArgb(139, 147, 161);
             lblCount.Location = new Point(0, 0);
             lblCount.Name = "lblCount";
             lblCount.Padding = new Padding(12, 0, 0, 0);
@@ -295,11 +295,11 @@ namespace FtpUpdater.Client
             // btnMore
             //
             btnMore.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnMore.BackColor = Color.FromArgb(58, 61, 65);
+            btnMore.BackColor = Color.FromArgb(51, 57, 68);
             btnMore.Cursor = Cursors.Hand;
-            btnMore.FlatAppearance.BorderColor = Color.FromArgb(58, 61, 65);
+            btnMore.FlatAppearance.BorderColor = Color.FromArgb(51, 57, 68);
             btnMore.FlatAppearance.BorderSize = 0;
-            btnMore.FlatAppearance.MouseOverBackColor = Color.FromArgb(80, 84, 89);
+            btnMore.FlatAppearance.MouseOverBackColor = Color.FromArgb(66, 73, 86);
             btnMore.FlatStyle = FlatStyle.Flat;
             btnMore.ForeColor = Color.White;
             btnMore.Location = new Point(988, 7);
@@ -315,12 +315,12 @@ namespace FtpUpdater.Client
             AcceptButton = btnSearch;
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            BackColor = Color.FromArgb(30, 30, 30);
+            BackColor = Color.FromArgb(31, 34, 40);
             ClientSize = new Size(1100, 620);
             Controls.Add(gridRecords);
             Controls.Add(pnlBottom);
             Controls.Add(pnlFilter);
-            ForeColor = Color.FromArgb(204, 204, 204);
+            ForeColor = Color.FromArgb(218, 222, 230);
             MinimizeBox = false;
             MinimumSize = new Size(900, 400);
             Name = "UploadHistoryForm";
