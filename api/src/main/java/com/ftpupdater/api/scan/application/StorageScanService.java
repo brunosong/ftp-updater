@@ -1,16 +1,16 @@
-package com.ftpupdater.api.upload.application;
+package com.ftpupdater.api.scan.application;
 
 import com.ftpupdater.api.file.FileCatalogForScan;
 import com.ftpupdater.api.file.StorageListingPort;
-import com.ftpupdater.api.upload.application.port.in.StorageScanAlreadyRunningException;
-import com.ftpupdater.api.upload.application.port.in.StorageScanNotFoundException;
-import com.ftpupdater.api.upload.application.port.in.StorageScanNotSupportedException;
-import com.ftpupdater.api.upload.application.port.in.StorageScanUseCase;
-import com.ftpupdater.api.upload.application.port.out.StorageMismatchPort;
-import com.ftpupdater.api.upload.application.port.out.StorageScanPort;
-import com.ftpupdater.api.upload.domain.ScanKind;
-import com.ftpupdater.api.upload.domain.StorageMismatch;
-import com.ftpupdater.api.upload.domain.StorageScan;
+import com.ftpupdater.api.scan.application.port.in.StorageScanAlreadyRunningException;
+import com.ftpupdater.api.scan.application.port.in.StorageScanNotFoundException;
+import com.ftpupdater.api.scan.application.port.in.StorageScanNotSupportedException;
+import com.ftpupdater.api.scan.application.port.in.StorageScanUseCase;
+import com.ftpupdater.api.scan.application.port.out.StorageMismatchPort;
+import com.ftpupdater.api.scan.application.port.out.StorageScanPort;
+import com.ftpupdater.api.scan.domain.ScanKind;
+import com.ftpupdater.api.scan.domain.StorageMismatch;
+import com.ftpupdater.api.scan.domain.StorageScan;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;

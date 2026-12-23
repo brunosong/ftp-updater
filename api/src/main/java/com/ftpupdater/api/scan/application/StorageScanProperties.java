@@ -1,4 +1,4 @@
-package com.ftpupdater.api.upload.application;
+package com.ftpupdater.api.scan.application;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 

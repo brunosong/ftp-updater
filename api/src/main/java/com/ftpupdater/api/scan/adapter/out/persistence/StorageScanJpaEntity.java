@@ -1,9 +1,9 @@
-package com.ftpupdater.api.upload.adapter.out.persistence;
+package com.ftpupdater.api.scan.adapter.out.persistence;
 
-import com.ftpupdater.api.upload.domain.ScanKind;
-import com.ftpupdater.api.upload.domain.ScanPhase;
-import com.ftpupdater.api.upload.domain.ScanStatus;
-import com.ftpupdater.api.upload.domain.StorageScan;
+import com.ftpupdater.api.scan.domain.ScanKind;
+import com.ftpupdater.api.scan.domain.ScanPhase;
+import com.ftpupdater.api.scan.domain.ScanStatus;
+import com.ftpupdater.api.scan.domain.StorageScan;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

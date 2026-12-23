@@ -1,4 +1,4 @@
-package com.ftpupdater.api.upload.domain;
+package com.ftpupdater.api.scan.domain;
 
 /** [도메인] 저장소와 목록(DB)이 어긋난 모양 */
 public enum MismatchKind {

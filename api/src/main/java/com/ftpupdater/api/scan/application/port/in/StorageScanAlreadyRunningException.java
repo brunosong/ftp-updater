@@ -1,4 +1,4 @@
-package com.ftpupdater.api.upload.application.port.in;
+package com.ftpupdater.api.scan.application.port.in;
 
 /** 같은 범위(저장소 전체 / 같은 폴더)에 끝나지 않은 저장소 점검이 이미 있을 때 */
 public class StorageScanAlreadyRunningException extends RuntimeException {

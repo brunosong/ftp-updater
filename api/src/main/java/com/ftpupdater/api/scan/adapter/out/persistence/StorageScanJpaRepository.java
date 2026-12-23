@@ -1,4 +1,4 @@
-package com.ftpupdater.api.upload.adapter.out.persistence;
+package com.ftpupdater.api.scan.adapter.out.persistence;
 
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -18,8 +18,8 @@ interface StorageScanJpaRepository extends JpaRepository<StorageScanJpaEntity, L
      */
     @Query("""
             select s.id from StorageScanJpaEntity s
-            where s.status in (com.ftpupdater.api.upload.domain.ScanStatus.WAITING,
-                               com.ftpupdater.api.upload.domain.ScanStatus.RUNNING)
+            where s.status in (com.ftpupdater.api.scan.domain.ScanStatus.WAITING,
+                               com.ftpupdater.api.scan.domain.ScanStatus.RUNNING)
             order by case when s.folderPath is null then 1 else 0 end, s.id
             """)
     List<Long> findUnfinishedIds(Limit limit);

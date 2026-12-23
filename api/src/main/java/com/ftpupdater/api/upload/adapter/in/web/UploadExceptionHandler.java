@@ -2,9 +2,6 @@ package com.ftpupdater.api.upload.adapter.in.web;
 
 import com.ftpupdater.api.common.web.ApiError;
 import com.ftpupdater.api.upload.application.port.in.FileTooLargeException;
-import com.ftpupdater.api.upload.application.port.in.StorageScanAlreadyRunningException;
-import com.ftpupdater.api.upload.application.port.in.StorageScanNotFoundException;
-import com.ftpupdater.api.upload.application.port.in.StorageScanNotSupportedException;
 import com.ftpupdater.api.upload.application.port.in.UploadNotFoundException;
 import com.ftpupdater.api.upload.application.port.in.UploadNotReceivedException;
 import com.ftpupdater.api.upload.application.port.in.UploadNotYoursException;
@@ -56,28 +53,5 @@ class UploadExceptionHandler {
     @ResponseStatus(HttpStatus.CONTENT_TOO_LARGE)
     ApiError handleFileTooLarge(FileTooLargeException e) {
         return new ApiError("FILE_TOO_LARGE", e.getMessage());
-    }
-
-    /** 저장소 점검: 이 저장소·DB 에서는 할 수 없음 (예: SFTP) */
-    @ExceptionHandler(StorageScanNotSupportedException.class)
-    @ResponseStatus(HttpStatus.CONFLICT)
-    ApiError handleStorageScanNotSupported(StorageScanNotSupportedException e) {
-        log.info("저장소 점검 불가: {}", e.getMessage());
-        return new ApiError("STORAGE_SCAN_NOT_SUPPORTED", e.getMessage());
-    }
-
-    /** 저장소 점검: 끝나지 않은 작업이 이미 있음 */
-    @ExceptionHandler(StorageScanAlreadyRunningException.class)
-    @ResponseStatus(HttpStatus.CONFLICT)
-    ApiError handleStorageScanAlreadyRunning(StorageScanAlreadyRunningException e) {
-        log.info("저장소 점검 중복 시작 요청");
-        return new ApiError("STORAGE_SCAN_ALREADY_RUNNING", e.getMessage());
-    }
-
-    /** 저장소 점검: 없는 작업 번호 */
-    @ExceptionHandler(StorageScanNotFoundException.class)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    ApiError handleStorageScanNotFound(StorageScanNotFoundException e) {
-        return new ApiError("STORAGE_SCAN_NOT_FOUND", e.getMessage());
     }
 }

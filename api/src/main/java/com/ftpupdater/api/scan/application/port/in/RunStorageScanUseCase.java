@@ -1,4 +1,4 @@
-package com.ftpupdater.api.upload.application.port.in;
+package com.ftpupdater.api.scan.application.port.in;
 
 /**
  * [입력 포트] 저장소 점검을 뒤에서 진행하기 (정해진 시각에 부름).

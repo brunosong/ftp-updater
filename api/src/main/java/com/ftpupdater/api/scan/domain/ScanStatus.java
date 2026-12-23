@@ -1,4 +1,4 @@
-package com.ftpupdater.api.upload.domain;
+package com.ftpupdater.api.scan.domain;
 
 /** [도메인] 저장소 점검 작업의 상태 */
 public enum ScanStatus {

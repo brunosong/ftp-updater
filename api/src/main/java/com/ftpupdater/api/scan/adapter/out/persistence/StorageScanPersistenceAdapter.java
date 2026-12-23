@@ -1,9 +1,9 @@
-package com.ftpupdater.api.upload.adapter.out.persistence;
+package com.ftpupdater.api.scan.adapter.out.persistence;
 
-import com.ftpupdater.api.upload.application.port.out.StorageMismatchPort;
-import com.ftpupdater.api.upload.application.port.out.StorageScanPort;
-import com.ftpupdater.api.upload.domain.StorageMismatch;
-import com.ftpupdater.api.upload.domain.StorageScan;
+import com.ftpupdater.api.scan.application.port.out.StorageMismatchPort;
+import com.ftpupdater.api.scan.application.port.out.StorageScanPort;
+import com.ftpupdater.api.scan.domain.StorageMismatch;
+import com.ftpupdater.api.scan.domain.StorageScan;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;

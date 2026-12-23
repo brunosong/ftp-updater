@@ -1,7 +1,7 @@
-package com.ftpupdater.api.upload.adapter.out.persistence;
+package com.ftpupdater.api.scan.adapter.out.persistence;
 
-import com.ftpupdater.api.upload.domain.MismatchKind;
-import com.ftpupdater.api.upload.domain.StorageMismatch;
+import com.ftpupdater.api.scan.domain.MismatchKind;
+import com.ftpupdater.api.scan.domain.StorageMismatch;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

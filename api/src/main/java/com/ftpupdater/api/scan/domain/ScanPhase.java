@@ -1,4 +1,4 @@
-package com.ftpupdater.api.upload.domain;
+package com.ftpupdater.api.scan.domain;
 
 /**
  * [도메인] 저장소 점검의 단계. 두 방향으로 한 번씩 봅니다.

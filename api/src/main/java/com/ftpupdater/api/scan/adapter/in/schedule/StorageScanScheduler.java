@@ -1,6 +1,6 @@
-package com.ftpupdater.api.upload.adapter.in.schedule;
+package com.ftpupdater.api.scan.adapter.in.schedule;
 
-import com.ftpupdater.api.upload.application.port.in.RunStorageScanUseCase;
+import com.ftpupdater.api.scan.application.port.in.RunStorageScanUseCase;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 

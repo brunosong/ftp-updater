@@ -13,8 +13,9 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  *   - user   : 사용자 계정 (계정 저장, 비밀번호 확인)
  *   - auth   : 로그인과 토큰(JWT) 발급, API 보안 설정
  *   - file   : 파일 목록, 옮기기, 삭제, 저장소(SFTP, S3) 접속
- *   - upload : 올리기, 저장소 점검
+ *   - upload : 올리기
  *   - download : 내려받기
+ *   - scan   : 저장소 점검 (목록에 없는 파일 가져오기, 주 1회 대사)
  *   - record : 기록 남기기와 검색 (누가·언제·무엇을·어디에·어떻게)
  *   - common : 여러 모듈이 같이 쓰는 것 (오류 응답 형식, 요청 로그)
  *

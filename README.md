@@ -295,8 +295,9 @@ SELECT * FROM stored_file WHERE folder_path = '/images' AND file_name > :마지�
 flowchart LR
     auth["🔐 auth (인증)<br/>로그인, 토큰 발급, 보안 설정"]
     user["👤 user (사용자)<br/>계정 저장, 비밀번호 확인"]
-    upload["⬆️ upload (올리기)<br/>올리기, 저장소 점검"]
+    upload["⬆️ upload (올리기)<br/>바로 올리기, 서버를 거쳐 올리기"]
     download["⬇️ download (내려받기)<br/>바로 받기, 서버를 거쳐 받기"]
+    scan["🔍 scan (저장소 점검)<br/>폴더 갱신, 가져오기, 주 1회 대사"]
     file["📁 file (파일)<br/>목록·옮기기·삭제, 저장소 접속"]
     record["📝 record (기록)<br/>누가·언제·무엇을 기록, 검색"]
     common["🧰 common (공통)<br/>오류 응답, 요청 로그"]
@@ -309,13 +310,15 @@ flowchart LR
     download -- "FileCatalog, 저장소 포트" --> file
     file -- "FileRecorder" --> record
     upload --> common
+    scan -- "FileCatalogForScan,<br/>저장소 훑어보기" --> file
     download --> common
+    scan --> common
     file --> common
     record --> common
 ```
 
 - `auth` 는 `user` 의 DB 테이블이나 내부 클래스를 **모릅니다.** `user` 가 공개한 `UserAuthentication` 인터페이스만 씁니다.
-- `upload` 와 `download` 는 서로 모릅니다. 처리 방식이 거의 달라서, 한쪽을 고쳐도 다른 쪽에 영향이 없게 나눴습니다.
+- `upload`, `download`, `scan` 은 서로 모릅니다. 처리 방식이 거의 달라서, 한쪽을 고쳐도 다른 쪽에 영향이 없게 나눴습니다.
 - `upload`, `download`, `file` 은 `record` 가 공개한 `FileRecorder` 로만 기록을 남깁니다. `record` 는 파일을 어떻게 올리고 받는지 모릅니다. "누가"는 Spring Security 가 검증한 토큰에서 바로 꺼냅니다.
 - 저장소에서 지우기·옮기기는 `file` 이 밖에 공개하지 않습니다. 다른 모듈이 기록 없이 파일을 지울 수 없습니다.
 - 이 규칙은 각 모듈의 `package-info.java` 에 적혀 있고, **테스트(`ModularityTests`)가 자동으로 검사**합니다. 규칙을 어기면 테스트가 실패합니다.
@@ -573,14 +576,16 @@ ftp-updater/
 │     │  ├─ adapter/in/web/                 FileController (HTTP)
 │     │  ├─ adapter/out/persistence/        파일·폴더 목록 DB
 │     │  └─ adapter/out/sftp/, s3/          저장소 접속 (SFTP: 서버 지문 확인, S3: 허가증 주소)
-│     ├─ upload/                         ⬆️ 업로드 모듈 (올리기, 저장소 점검. 점검은 곧 나눔)
-│     │  ├─ application/                    UploadFileService, DirectUploadService,
-│     │  │                                  StorageScanService 등, 포트
+│     ├─ upload/                         ⬆️ 업로드 모듈
+│     │  ├─ application/                    UploadFileService, DirectUploadService 등, 포트
 │     │  ├─ adapter/in/web/                 Direct...Controller (저장소로 바로), Relay...Controller (서버를 거쳐)
 │     │  └─ adapter/out/ftp/                업체 FTP 로 보내기
 │     ├─ download/                       ⬇️ 내려받기 모듈
 │     │  ├─ application/                    DownloadFileService, 포트
 │     │  └─ adapter/in/web/                 DirectDownloadController (S3 에서 바로), RelayDownloadController (서버를 거쳐)
+│     ├─ scan/                           🔍 저장소 점검 모듈 (가져오기, 대사)
+│     │  ├─ application/                    StorageScanService (시작·보기), StorageScanRunner (한 조각 진행), 포트
+│     │  └─ adapter/                        StorageScanController, FolderImportController, 예약 작업, DB 저장
 │     └─ common/                         🧰 공통 (오류 응답, 요청 로그, 요청한 사람)
 │
 ├─ admin/                                관리자 웹 페이지 (React): 기록 조회. 지도는 admin/README.md

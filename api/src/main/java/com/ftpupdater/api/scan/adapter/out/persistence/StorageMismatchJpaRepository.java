@@ -1,4 +1,4 @@
-package com.ftpupdater.api.upload.adapter.out.persistence;
+package com.ftpupdater.api.scan.adapter.out.persistence;
 
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;

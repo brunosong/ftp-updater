@@ -1,6 +1,6 @@
 package com.ftpupdater.api;
 
-import com.ftpupdater.api.upload.application.port.in.RunStorageScanUseCase;
+import com.ftpupdater.api.scan.application.port.in.RunStorageScanUseCase;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

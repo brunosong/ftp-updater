@@ -1,10 +1,10 @@
-package com.ftpupdater.api.upload.adapter.in.web;
+package com.ftpupdater.api.scan.adapter.in.web;
 
 import com.ftpupdater.api.file.FilePathRules;
-import com.ftpupdater.api.upload.application.port.in.StorageScanUseCase;
-import com.ftpupdater.api.upload.domain.ScanKind;
-import com.ftpupdater.api.upload.domain.StorageMismatch;
-import com.ftpupdater.api.upload.domain.StorageScan;
+import com.ftpupdater.api.scan.application.port.in.StorageScanUseCase;
+import com.ftpupdater.api.scan.domain.ScanKind;
+import com.ftpupdater.api.scan.domain.StorageMismatch;
+import com.ftpupdater.api.scan.domain.StorageScan;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;

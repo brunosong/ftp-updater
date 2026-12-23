@@ -1,6 +1,6 @@
-package com.ftpupdater.api.upload.application.port.out;
+package com.ftpupdater.api.scan.application.port.out;
 
-import com.ftpupdater.api.upload.domain.StorageMismatch;
+import com.ftpupdater.api.scan.domain.StorageMismatch;
 import java.util.List;
 
 /**

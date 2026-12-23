@@ -1,6 +1,6 @@
-package com.ftpupdater.api.upload.adapter.in.web;
+package com.ftpupdater.api.scan.adapter.in.web;
 
-import com.ftpupdater.api.upload.domain.StorageScan;
+import com.ftpupdater.api.scan.domain.StorageScan;
 import java.time.Instant;
 
 /**

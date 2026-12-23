@@ -62,10 +62,10 @@
 
 ### api (Java Spring Boot)
 - 구조는 **Spring Modulith 모듈 + 모듈 안은 헥사고날**로 한다.
-  - 모듈 = `com.ftpupdater.api` 바로 아래 패키지 (`user`, `auth`, `file`, `upload`, `download`, `record`, `common`)
+  - 모듈 = `com.ftpupdater.api` 바로 아래 패키지 (`user`, `auth`, `file`, `upload`, `download`, `scan`, `record`, `common`)
   - 다른 모듈은 상대 모듈의 **맨 위 패키지에 있는 공개 타입**만 쓴다.
   - 모듈 안: `domain/` (순수 자바) → `application/` (유스케이스 + `port/in`, `port/out`) → `adapter/in`, `adapter/out`
-- 새 기능은 기존 모듈(`user`, `auth`, `file`, `upload`, `download`, `record`)의 패키지 모양을 그대로 따라 만든다.
+- 새 기능은 기존 모듈(`user`, `auth`, `file`, `upload`, `download`, `scan`, `record`)의 패키지 모양을 그대로 따라 만든다.
 - 기록은 `record` 모듈의 `FileRecorder` 로만 남긴다. 남긴 기록을 고치거나 지우는 기능은 만들지 않는다.
 - 저장소에서 지우기·옮기기, 목록에서 빼기는 `file` 모듈만 한다. 다른 모듈에 공개하지 않는다. (기록 없이 파일이 사라지지 않게)
 - 생성자 주입만 쓴다. (`@Autowired` 필드 주입 금지, Lombok 쓰지 않음)

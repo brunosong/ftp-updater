@@ -1,4 +1,4 @@
-package com.ftpupdater.api.upload.application.port.in;
+package com.ftpupdater.api.scan.application.port.in;
 
 /** 없는 저장소 점검 작업 번호 */
 public class StorageScanNotFoundException extends RuntimeException {
