@@ -8,6 +8,7 @@
 - `client/` : C# WinForms 데스크톱 프로그램 (.NET 10)
 - `api/` : Java Spring Boot API 서버 (Java 21, Spring Boot 4.2, Spring Modulith)
 - `admin/` : 관리자 웹 페이지 (React + Vite, JavaScript). 기록 조회. 관리자 계정만
+- `admin-api/` : 관리자 서버 (Java Spring Boot, `api/` 와 같은 구조). 사용자·권한 관리. 로그인(토큰 만들기)과 Flyway 는 `api/` 만 한다. (`docs/관리자 서버 방식.md`)
 
 ## 규모 가정: 대기업에서 많은 사람이 쓴다
 연습을 겸해서, **모든 기능은 대기업에서 많은 사람이 동시에 쓴다고 가정하고 만든다.**
@@ -75,6 +76,11 @@
   - 1억 줄 표에 인덱스를 더할 때는 `CREATE INDEX CONCURRENTLY` (서비스를 멈추지 않게)
   - 예외 하나: 기록 표의 **달 파티션**(`file_record_2027_01` 같은)은 달마다 생겨야 해서 서버(`FileRecordPartitionManager`)가 만든다. 파티션 모양(기준 칸·인덱스)을 바꾸는 일은 Flyway 로.
 
+### admin-api (관리자 서버)
+- api 의 규칙을 그대로 따른다. 패키지는 `com.ftpupdater.admin`.
+- 표를 바꾸는 SQL 은 여기에 두지 않는다. `api/src/main/resources/db/migration` 에만 만든다.
+- 모든 주소는 관리자 토큰만 들어올 수 있다. 데스크톱 프로그램은 이 서버를 부르지 않는다.
+
 ### admin (React 관리자 페이지)
 - 담당자는 React 경험이 없다. **폴더 이름만 보고 "여기 있겠구나" 할 수 있는 구조**를 지킨다. (지도는 `admin/README.md`)
   - `src/pages/` 화면 하나 = 파일 하나, `src/components/` 화면 안의 조각, `src/api.js` 서버 호출 전부, `src/styles.css` 모양 전부
@@ -111,6 +117,10 @@ cd api && ./gradlew test
 
 # API 서버 실행 (포트 18090, local 프로필)
 cd api && ./gradlew bootRun
+
+# 관리자 서버 테스트 (api 테스트와 같은 테스트 DB 를 비우고 쓰므로 동시에 돌리지 않기) / 실행 (포트 18092)
+cd admin-api && ./gradlew test
+cd admin-api && ./gradlew bootRun
 
 # 클라이언트 빌드
 dotnet build client/FtpUpdater.Client/FtpUpdater.Client.slnx

@@ -1,0 +1,17 @@
+# ─────────────────────────────────────────────────────────────
+# application-local.yaml 견본 (이 파일은 Git에 올라갑니다. 진짜 비밀값은 넣지 마세요)
+#
+# 사용법: 같은 폴더에 application-local.yaml 이름으로 복사하고,
+#         api/src/main/resources/application-local.yaml 과 "같은 값"을 적습니다.
+# ─────────────────────────────────────────────────────────────
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5440/ftpupdater
+    username: ftpupdater
+    password: <ftpupdater 계정 비밀번호>
+
+app:
+  jwt:
+    # api 와 다르면 api 에서 로그인한 토큰을 이 서버가 거절합니다. (401)
+    secret: <api 와 같은 비밀키>

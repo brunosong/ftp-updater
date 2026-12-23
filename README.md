@@ -28,6 +28,7 @@
 | [docs/FTP 올리기 방식.md](docs/FTP%20올리기%20방식.md) | **FTP 올리기**: 트랜스코딩이 되도록 서버가 업체 FTP 로 보내고, 내려받기는 S3 주소로. 끊김 대비, **완료 답을 못 받았을 때 S3 로 확인**, 설정, 로컬 시험, 업체에 확인할 것 |
 | [docs/삭제 방식.md](docs/삭제%20방식.md) | **삭제**: 지우기 전에 먼저 적어 두기, 중간에 끊겨도 빠진 기록을 채우기 |
 | [docs/기록 검색 방식.md](docs/기록%20검색%20방식.md) | **기록 검색**: 기간은 최대 한 달, 파일 하나의 이력은 전체 기간. 이유와 속도 측정 결과 |
+| [docs/관리자 서버 방식.md](docs/관리자%20서버%20방식.md) | **관리자 서버**(`admin-api/`): 관리자만 쓰는 기능, api 와 나눠 맡은 일, 토큰 확인 |
 | [docs/설계-결정-기록.md](docs/설계-결정-기록.md) | **왜 이렇게 만들었나**: 결정과 버린 대안, 타임라인, 문제 해결 기록 |
 | [docs/파일-전송-구조.md](docs/파일-전송-구조.md) | 1단계 중계 방식에서 API 부하 줄이기, "NAS 계정을 건네주면?"·SFTP 프록시·NAS 감사 로그 비교, 발레 키(Valet Key) 패턴의 계보 → 2단계 S3 직접 업로드(Presigned URL) |
 | [docs/대용량-준비.md](docs/대용량-준비.md) | 표마다 1억 줄 대비 체크리스트와 설정값 |
@@ -472,6 +473,20 @@ npm run dev      # → http://localhost:18091 (API 서버가 켜져 있어야 �
 
 관리자 계정(`admin`)으로 로그인하면 누가·언제·어떤 파일을 올리고/내려받고/지웠는지 검색할 수 있습니다. 자세한 내용은 [admin/README.md](admin/README.md)
 
+### ④ 관리자 서버 (`admin-api/`)
+
+사용자·권한 관리를 넣을 서버입니다. 지금은 사용자 목록 API 만 있고, 관리자 페이지에는 아직 연결하지 않았습니다.
+
+```bash
+cd admin-api
+# 처음 한 번: 견본을 복사하고 api 의 application-local.yaml 과 같은 값(DB, JWT 비밀키)을 적습니다.
+cp src/main/resources/application-local.yaml.example src/main/resources/application-local.yaml
+./gradlew bootRun   # http://localhost:18092 (표를 만드는 api 서버를 먼저 한 번 켜 둔 DB 여야 함)
+./gradlew test      # api 테스트와 동시에 돌리지 마세요 (같은 테스트 DB 를 비우고 씀)
+```
+
+자세한 내용은 [docs/관리자 서버 방식.md](docs/관리자%20서버%20방식.md)
+
 ### API 직접 호출해 보기
 
 ```bash
@@ -545,6 +560,8 @@ ftp-updater/
 │
 ├─ admin/                                관리자 웹 페이지 (React): 기록 조회. 지도는 admin/README.md
 │
+├─ admin-api/                            Java Spring Boot 관리자 서버 (api 와 같은 구조: auth, user, common)
+│
 ├─ client/FtpUpdater.Client/FtpUpdater.Client/   C# 데스크톱 프로그램
 │  ├─ Program.cs                         시작점: 로그인 창 → 메인 화면
 │  ├─ LoginForm.cs / .Designer.cs        로그인 창 (동작 / 모양)
@@ -586,7 +603,8 @@ ftp-updater/
 - [x] **폴더/파일 목록** (서버 DB, 키셋 페이징, 올린 사람 표시)
 - [x] **저장소 점검** (S3): 처음 운영할 때 이미 있던 파일을 목록에 넣는 초기 가져오기 + 주 1회 대사(기록 없이 생김·사라짐·바뀜 알리기), 관리자 페이지 화면, 데스크톱 [폴더 갱신]
 - [ ] 파일 하나의 변경 이력 보기 (같은 파일의 이전 버전들)
-- [ ] 사용자 관리 (계정 추가·비활성화, 폴더별 권한)
+- [x] 관리자 서버 `admin-api/` (사용자 목록 API) — [docs/관리자 서버 방식.md](docs/관리자%20서버%20방식.md)
+- [ ] 사용자 관리 (계정 추가·비활성화, 그룹, 폴더별 권한, 관리자 페이지 화면)
 - [x] 개발 DB를 운영과 같은 PostgreSQL 17 로 (도커)
 - [ ] 운영 DB 연결
 - [ ] 대용량(표마다 1억 줄) 대비 — [docs/대용량-준비.md](docs/대용량-준비.md)

@@ -1,0 +1,59 @@
+# ─────────────────────────────────────────────────────────────
+# 관리자 서버 공통 설정 (Git에 올라가는 파일)
+# 비밀번호, 비밀키 같은 값은 여기에 쓰지 마세요!
+#   - 내 PC에서 개발할 때: application-local.yaml (Git에 안 올라감)
+#   - 운영 서버: 환경변수 (JWT_SECRET, DB_URL, DB_USERNAME, DB_PASSWORD) — api 서버와 같은 값
+# ─────────────────────────────────────────────────────────────
+
+spring:
+  application:
+    name: ftpupdater-admin-api
+
+  profiles:
+    # 따로 지정하지 않으면 "local" 프로필로 실행 → application-local.yaml 을 함께 읽습니다.
+    active: ${SPRING_PROFILES_ACTIVE:local}
+
+  # ── DB: api 서버와 같은 DB ──
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD:}
+    hikari:
+      connection-init-sql: SET TIME ZONE 'UTC'   # 시각은 언제나 UTC
+
+  jpa:
+    hibernate:
+      # 표를 만들지 않고, 엔티티와 맞는지 확인만 합니다. 표 변경(Flyway)은 api 서버만 합니다.
+      # 그래서 표가 바뀌는 배포는 api 를 먼저 켭니다.
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+server:
+  port: 18092   # 18090: api, 18091: 관리자 페이지(화면)
+
+app:
+  # ── 로그인 토큰(JWT) 확인 ──
+  # 토큰은 api 서버의 로그인이 만들고, 이 서버는 확인만 합니다. 두 값 모두 api 서버와 같아야 합니다.
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: ftpupdater-api
+
+  # 관리자 페이지를 여는 주소. 여기 적은 주소의 페이지만 이 서버를 부를 수 있습니다. (CORS, 쉼표로 여러 개)
+  admin-page:
+    allowed-origins: ${ADMIN_PAGE_ORIGINS:http://localhost:18091}
+
+# ── 로그: 콘솔 + admin-api/logs/ftpupdater-admin-api.log (하루/10MB마다 새 파일, 14일 보관) ──
+logging:
+  file:
+    name: logs/ftpupdater-admin-api.log
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 14
+  pattern:
+    console: "%clr(%d{HH:mm:ss.SSS}){faint} %clr(%5p) %clr([%X{requestId:-}]){magenta} %clr(%-40.40logger{39}){cyan} : %m%n%wEx"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%X{requestId:-}] %-40.40logger{39} : %m%n%wEx"

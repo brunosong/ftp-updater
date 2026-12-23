@@ -1,0 +1,61 @@
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '4.2.0'
+	id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.ftpupdater'
+version = '0.0.1-SNAPSHOT'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+ext {
+	set('springModulithVersion', "2.2.0")
+}
+
+// 라이브러리와 버전은 api/build.gradle 과 맞춥니다. (저장소용 SFTP·FTP·S3 는 여기서 쓰지 않아서 없음)
+dependencies {
+	// Spring Modulith: 모듈 경계 검사, 모듈 구조 문서 자동 생성
+	implementation 'org.springframework.modulith:spring-modulith-starter-core'
+	testImplementation 'org.springframework.modulith:spring-modulith-starter-test'
+
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	implementation 'org.springframework.boot:spring-boot-starter-security'
+	implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server'
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+	runtimeOnly 'org.postgresql:postgresql'
+
+	// Flyway 는 테스트에서만: 표를 만들고 바꾸는 일은 api 서버만 합니다.
+	// 테스트는 api 의 SQL 파일로 테스트 DB 를 만들어서, 이 서버의 엔티티가 진짜 표와 맞는지 확인합니다.
+	testImplementation 'org.springframework.boot:spring-boot-starter-flyway'
+	testRuntimeOnly 'org.flywaydb:flyway-database-postgresql'
+
+	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+dependencyManagement {
+	imports {
+		mavenBom "org.springframework.modulith:spring-modulith-bom:${springModulithVersion}"
+	}
+}
+
+// 배포용 jar 파일에는 내 PC 전용 비밀 설정을 넣지 않습니다.
+tasks.named('bootJar') {
+	exclude 'application-local.yaml', 'application-local.yml', 'application-local.yaml.example'
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+}
