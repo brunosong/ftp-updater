@@ -1,4 +1,4 @@
-package com.ftpupdater.api.upload.application;
+package com.ftpupdater.api.download.application;
 
 import com.ftpupdater.api.common.request.Requester;
 import com.ftpupdater.api.file.DirectDownloadPort;
@@ -10,8 +10,8 @@ import com.ftpupdater.api.file.StoredFileNotFoundException;
 import com.ftpupdater.api.record.FileAction;
 import com.ftpupdater.api.record.FileRecord;
 import com.ftpupdater.api.record.FileRecorder;
-import com.ftpupdater.api.upload.application.port.in.DownloadFileUseCase;
-import com.ftpupdater.api.upload.application.port.in.StartedDownload;
+import com.ftpupdater.api.download.application.port.in.DownloadFileUseCase;
+import com.ftpupdater.api.download.application.port.in.StartedDownload;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;

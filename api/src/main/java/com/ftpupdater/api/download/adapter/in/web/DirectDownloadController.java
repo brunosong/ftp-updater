@@ -1,10 +1,10 @@
-package com.ftpupdater.api.upload.adapter.in.web;
+package com.ftpupdater.api.download.adapter.in.web;
 
 import com.ftpupdater.api.common.request.ClientVersionHeader;
 import com.ftpupdater.api.common.request.Requester;
 import com.ftpupdater.api.common.request.RequesterReader;
-import com.ftpupdater.api.upload.application.port.in.DownloadFileUseCase;
-import com.ftpupdater.api.upload.application.port.in.StartedDownload;
+import com.ftpupdater.api.download.application.port.in.DownloadFileUseCase;
+import com.ftpupdater.api.download.application.port.in.StartedDownload;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;

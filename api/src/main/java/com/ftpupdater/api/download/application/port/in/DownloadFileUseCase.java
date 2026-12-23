@@ -1,4 +1,4 @@
-package com.ftpupdater.api.upload.application.port.in;
+package com.ftpupdater.api.download.application.port.in;
 
 import com.ftpupdater.api.common.request.Requester;
 import com.ftpupdater.api.file.StoredFile;

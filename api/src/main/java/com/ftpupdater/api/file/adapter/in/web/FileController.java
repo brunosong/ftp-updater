@@ -40,7 +40,7 @@ import java.util.List;
  *
  * 목록은 서버 DB에서 읽습니다. 삭제와 옮기기는 끝나면 서버가 기록을 남깁니다.
  * (삭제는 남긴 기록을 응답으로 돌려줌, 옮기기는 파일마다 한 줄)
- * 올리기(PUT /api/files)와 내려받기(GET /api/files/content)는 upload 모듈에 있습니다.
+ * 올리기(PUT /api/files)는 upload, 내려받기(GET /api/files/content)는 download 모듈에 있습니다.
  *
  * "누가"는 토큰(jwt)에서, "어디서"는 접속 IP에서 꺼냅니다. 클라이언트가 보낸 값을 믿지 않습니다.
  * 폴더 경로와 파일 이름은 FilePathRules 로 검사합니다. ("/../" 같은 경로 거부)
