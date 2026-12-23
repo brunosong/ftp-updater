@@ -494,14 +494,14 @@ dotnet run --project client/FtpUpdater.Client/FtpUpdater.Client
 ```bash
 cd admin
 npm install      # 처음 한 번 (Node.js 필요)
-npm run dev      # → http://localhost:18091 (API 서버가 켜져 있어야 함. [사용자]·[권한] 화면은 ④ 관리자 서버도)
+npm run dev      # → http://localhost:18091 (API 서버가 켜져 있어야 함. [사용자]·[그룹과 권한] 화면은 ④ 관리자 서버도)
 ```
 
 관리자 계정(`admin`)으로 로그인하면 누가·언제·어떤 파일을 올리고/내려받고/지웠는지 검색할 수 있습니다. 자세한 내용은 [admin/README.md](admin/README.md)
 
 ### ④ 관리자 서버 (`admin-api/`)
 
-관리자 페이지의 **[사용자]** 화면(계정 추가·비활성화·비밀번호 초기화·관리자 정하기)과 **[권한]** 화면(그룹마다 쓸 수 있는 폴더)이 쓰는 서버입니다.
+관리자 페이지의 **[사용자]** 화면(계정 추가·비활성화·비밀번호 초기화·관리자 정하기)과 **[그룹과 권한]** 화면(그룹마다 쓸 수 있는 폴더)이 쓰는 서버입니다.
 
 ```bash
 cd admin-api

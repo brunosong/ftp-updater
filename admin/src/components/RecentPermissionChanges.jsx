@@ -1,0 +1,35 @@
+// 대시보드의 "최근 권한 변경" 표. 자세한 칸은 권한 변경 기록 화면(PermissionChangeTable.jsx)에 있습니다.
+import { formatDateTime, permissionChangeLabel, permissionTargetText } from '../format.js';
+
+export default function RecentPermissionChanges({ changes }) {
+  if (changes.length === 0) {
+    return <p className="center-message">권한을 바꾼 기록이 없습니다.</p>;
+  }
+
+  return (
+    <table className="record-table">
+      <thead>
+        <tr>
+          <th>시각</th>
+          <th>그룹</th>
+          <th>한 일</th>
+        </tr>
+      </thead>
+      <tbody>
+        {changes.map((change) => (
+          <tr key={change.id}>
+            <td>
+              {formatDateTime(change.changedAt)}
+              <div className="sub-text">{change.changedByName}</div>
+            </td>
+            <td>{change.groupName}</td>
+            <td className="long-text">
+              {permissionChangeLabel(change.action)}
+              <div className="sub-text">{permissionTargetText(change)}</div>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}

@@ -3,17 +3,17 @@
 export default function GroupUploadModes({ group, loading, onChange }) {
   return (
     <section>
-      <h3 className="sub-title">올릴 때 쓸 수 있는 접속</h3>
-      <div className="inline-form">
+      <p className="help-text">이 그룹의 폴더에 올릴 때 고를 수 있는 접속입니다. 체크를 바꾸면 바로 저장됩니다.</p>
+      <div className="mode-choices">
         <label>
           <input type="checkbox" checked={group.allowNormal} disabled={loading}
                  onChange={(event) => onChange(event.target.checked, group.allowTranscoding)} />
-          일반 (동영상 변환 안 됨)
+          <span><b>일반</b><small>저장소로 바로 올라감. 동영상 변환 안 됨</small></span>
         </label>
         <label>
           <input type="checkbox" checked={group.allowTranscoding} disabled={loading}
                  onChange={(event) => onChange(group.allowNormal, event.target.checked)} />
-          트랜스코딩 (동영상 변환 됨)
+          <span><b>트랜스코딩</b><small>서버를 거쳐 업체 FTP 로 올라감. 동영상 변환 됨</small></span>
         </label>
         {!group.allowNormal && !group.allowTranscoding &&
           <span className="folder-missing">둘 다 꺼져 있어서 이 그룹으로는 올릴 수 없습니다.</span>}

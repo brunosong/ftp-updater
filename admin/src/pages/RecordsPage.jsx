@@ -1,7 +1,6 @@
 // 기록 화면: 누가 · 언제 · 어떤 파일을 올리고 / 내려받고 / 지웠는지 검색해서 봅니다.
 //
-//   맨 위   : 제목, 화면 바꾸기, [로그아웃]             (components/TopBar.jsx)
-//   그 아래 : 검색 조건. 기간은 최대 한 달              (components/SearchForm.jsx)
+//   맨 위   : 검색 조건. 기간은 최대 한 달              (components/SearchForm.jsx)
 //   가운데  : 기록 표                                   (components/RecordTable.jsx)
 //   맨 아래 : 몇 건인지, [더 보기]
 //
@@ -11,11 +10,10 @@ import { useState } from 'react';
 import { getFileHistory, searchRecords } from '../api.js';
 import SearchForm from '../components/SearchForm.jsx';
 import RecordTable from '../components/RecordTable.jsx';
-import TopBar from '../components/TopBar.jsx';
 
 const PAGE_SIZE = 100;
 
-export default function RecordsPage({ user, onLogout, onNavigate }) {
+export default function RecordsPage() {
   const [records, setRecords] = useState([]);            // 지금 표에 보이는 기록들
   const [conditions, setConditions] = useState(null);    // 지금 보고 있는 검색 조건
   const [historyFile, setHistoryFile] = useState(null);  // 이력을 보고 있는 파일 { folderPath, fileName }. null 이면 기록 검색
@@ -77,28 +75,25 @@ export default function RecordsPage({ user, onLogout, onNavigate }) {
   }
 
   return (
-    <div className="records-page">
-      <TopBar title="기록" currentPage="records" onNavigate={onNavigate} user={user} onLogout={onLogout} />
-
+    <>
       <SearchForm onSearch={search} disabled={loading} />
 
       {historyFile !== null && (
         <p className="history-title">
-          파일 이력 (전체 기간): {historyFile.folderPath} 폴더의 {historyFile.fileName}
-          <button className="link-button" onClick={() => search(conditions)} disabled={loading}>검색으로 돌아가기</button>
+          <span>파일 이력 (전체 기간): {historyFile.folderPath} 폴더의 <b>{historyFile.fileName}</b></span>
+          <button className="secondary-button" onClick={() => search(conditions)} disabled={loading}>검색으로 돌아가기</button>
         </p>
       )}
 
       {errorMessage && <p className="error-message">{errorMessage}</p>}
 
-      <RecordTable records={records} onSelectFile={showFileHistory} />
-
-      <footer className="bottom-bar">
-        <span>{loading ? '불러오는 중...' : records.length + '건 표시'}</span>
-        {hasMore && (
-          <button onClick={loadMore} disabled={loading}>더 보기</button>
-        )}
-      </footer>
-    </div>
+      <section className="card">
+        <RecordTable records={records} onSelectFile={showFileHistory} />
+        <footer className="bottom-bar">
+          <span>{loading ? '불러오는 중...' : records.length + '건 표시'}</span>
+          {hasMore && <button className="secondary-button" onClick={loadMore} disabled={loading}>더 보기</button>}
+        </footer>
+      </section>
+    </>
   );
 }

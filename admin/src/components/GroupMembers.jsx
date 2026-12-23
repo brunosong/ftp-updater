@@ -14,7 +14,6 @@ export default function GroupMembers({ members, loading, hasMore, onLoadMore, on
 
   return (
     <section>
-      <h3 className="sub-title">그룹의 사람</h3>
       <form className="inline-form" onSubmit={handleSubmit}>
         <input value={username} placeholder="아이디" onChange={(event) => setUsername(event.target.value)} />
         <button type="submit" disabled={loading}>사람 넣기</button>
@@ -36,7 +35,11 @@ export default function GroupMembers({ members, loading, hasMore, onLoadMore, on
               <tr key={member.username}>
                 <td>{member.username}</td>
                 <td>{member.displayName}</td>
-                <td>{member.enabled ? '사용 중' : '비활성 (로그인 못 함)'}</td>
+                <td>
+                  <span className={member.enabled ? 'user-status user-enabled' : 'user-status user-disabled'}>
+                    {member.enabled ? '사용 중' : '비활성 (로그인 못 함)'}
+                  </span>
+                </td>
                 <td>
                   <button className="link-button" disabled={loading} onClick={() => onRemove(member.username)}>빼기</button>
                 </td>
@@ -45,7 +48,7 @@ export default function GroupMembers({ members, loading, hasMore, onLoadMore, on
           </tbody>
         </table>
       )}
-      {hasMore && <button onClick={onLoadMore} disabled={loading}>더 보기</button>}
+      {hasMore && <button className="secondary-button" onClick={onLoadMore} disabled={loading}>더 보기</button>}
     </section>
   );
 }

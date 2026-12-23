@@ -1,26 +1,26 @@
 // 사용자 화면: 이 프로그램에 로그인할 수 있는 사람(계정)을 관리합니다.
 //
-//   맨 위   : 제목, 화면 바꾸기, [로그아웃]                       (components/TopBar.jsx)
-//   그 아래 : 아이디 찾기 칸, 새 계정 칸                          (components/NewUserForm.jsx)
+//   맨 위   : 아이디 찾기 칸, [새 계정]
+//             [새 계정]을 누르면 새 계정 칸                       (components/NewUserForm.jsx)
 //   가운데  : 임시 비밀번호 알림 (계정을 만들거나 초기화한 직후 한 번만)
 //             사용자 표, [더 보기]                                (components/UserTable.jsx)
-//   맨 아래 : 고른 사람의 계정 변경 기록, [더 보기]               (components/UserChangeTable.jsx)
+//   오른쪽  : [변경 기록]을 누르면 그 사람의 계정 변경 기록이 열림 (components/UserChangeTable.jsx)
 //
 // 계정을 지우는 기능은 없습니다. 지우면 파일 기록의 "누가"가 누구였는지 알 수 없어서 비활성화만 합니다.
 // 비활성화하면 그 사람이 지금 로그인해 있어도 바로 막힙니다.
 import { useEffect, useState } from 'react';
 import { changeAdmin, createUser, disableUser, enableUser, getUserChanges, getUsers, resetPassword } from '../api.js';
-import TopBar from '../components/TopBar.jsx';
 import NewUserForm from '../components/NewUserForm.jsx';
 import UserTable from '../components/UserTable.jsx';
 import UserChangeTable from '../components/UserChangeTable.jsx';
 
 const PAGE_SIZE = 100;
 
-export default function UsersPage({ user, onLogout, onNavigate }) {
+export default function UsersPage({ user }) {
   const [users, setUsers] = useState([]);
   const [hasMoreUsers, setHasMoreUsers] = useState(false);
   const [fromUsername, setFromUsername] = useState('');        // 아이디 찾기 칸
+  const [showNewUser, setShowNewUser] = useState(false);       // 새 계정 칸을 열었는지
   const [issuedPassword, setIssuedPassword] = useState(null);  // 방금 만든 임시 비밀번호 { user, temporaryPassword }
   const [selectedUser, setSelectedUser] = useState(null);      // 변경 기록을 보고 있는 사람
   const [changes, setChanges] = useState([]);
@@ -81,6 +81,7 @@ export default function UsersPage({ user, onLogout, onNavigate }) {
     setIssuedPassword(null);
     return await run(async () => {
       setIssuedPassword(await createUser(username, displayName, admin));
+      setShowNewUser(false);
       await loadFirstUsers();
     });
   }
@@ -157,18 +158,19 @@ export default function UsersPage({ user, onLogout, onNavigate }) {
   }
 
   return (
-    <div className="records-page">
-      <TopBar title="사용자" currentPage="users" onNavigate={onNavigate} user={user} onLogout={onLogout} />
-
+    <>
       <form className="search-form" onSubmit={handleSearch}>
         <label>
           아이디 찾기 (이 글자부터 보여줌)
           <input value={fromUsername} placeholder="비우면 처음부터" onChange={(event) => setFromUsername(event.target.value)} />
         </label>
-        <button type="submit" disabled={loading}>찾기</button>
+        <button type="submit" className="secondary-button" disabled={loading}>찾기</button>
+        <button type="button" className="push-right" onClick={() => setShowNewUser(!showNewUser)}>
+          {showNewUser ? '새 계정 닫기' : '새 계정'}
+        </button>
       </form>
 
-      <NewUserForm loading={loading} onCreate={handleCreate} />
+      {showNewUser && <NewUserForm loading={loading} onCreate={handleCreate} />}
 
       {errorMessage && <p className="error-message">{errorMessage}</p>}
 
@@ -182,27 +184,32 @@ export default function UsersPage({ user, onLogout, onNavigate }) {
         </section>
       )}
 
-      <UserTable users={users} myUsername={user.username} loading={loading}
-                 selectedUserId={selectedUser ? selectedUser.id : null}
-                 onDisable={handleDisable} onEnable={handleEnable} onChangeAdmin={handleChangeAdmin}
-                 onResetPassword={handleResetPassword}
-                 onShowChanges={(target) => run(() => loadFirstChanges(target))} />
-      <footer className="bottom-bar">
-        <span>{loading ? '불러오는 중...' : users.length + '명 표시'}</span>
-        {hasMoreUsers && <button onClick={() => run(loadMoreUsers)} disabled={loading}>더 보기</button>}
-      </footer>
+      <section className="card">
+        <UserTable users={users} myUsername={user.username} loading={loading}
+                   selectedUserId={selectedUser ? selectedUser.id : null}
+                   onDisable={handleDisable} onEnable={handleEnable} onChangeAdmin={handleChangeAdmin}
+                   onResetPassword={handleResetPassword}
+                   onShowChanges={(target) => run(() => loadFirstChanges(target))} />
+        <footer className="bottom-bar">
+          <span>{loading ? '불러오는 중...' : users.length + '명 표시'}</span>
+          {hasMoreUsers && <button className="secondary-button" onClick={() => run(loadMoreUsers)} disabled={loading}>더 보기</button>}
+        </footer>
+      </section>
 
       {selectedUser && (
-        <section>
-          <h2 className="section-title">{nameOf(selectedUser)} 의 계정 변경 기록</h2>
+        <section className="side-panel">
+          <div className="card-header">
+            <h2>{nameOf(selectedUser)} 의 계정 변경 기록</h2>
+            <button className="secondary-button" onClick={() => setSelectedUser(null)}>닫기</button>
+          </div>
           <UserChangeTable changes={changes} />
           <footer className="bottom-bar">
             <span>{changes.length}건 표시</span>
-            {hasMoreChanges && <button onClick={() => run(loadMoreChanges)} disabled={loading}>더 보기</button>}
+            {hasMoreChanges && <button className="secondary-button" onClick={() => run(loadMoreChanges)} disabled={loading}>더 보기</button>}
           </footer>
         </section>
       )}
-    </div>
+    </>
   );
 }
 

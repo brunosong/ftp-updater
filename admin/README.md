@@ -10,7 +10,7 @@ React 로 만들었고, React 를 몰라도 찾아갈 수 있게 아주 단순�
 npm install
 
 # 개발 서버 → http://localhost:18091
-#   API 서버(http://localhost:18090)가 먼저 켜져 있어야 합니다. [사용자]·[권한] 화면은 관리자 서버(http://localhost:18092)도 필요합니다.
+#   API 서버(http://localhost:18090)가 먼저 켜져 있어야 합니다. [사용자]·[그룹과 권한]·[권한 변경 기록] 화면은 관리자 서버(http://localhost:18092)도 필요합니다.
 npm run dev
 
 # 배포용 파일 만들기 → dist/ 폴더 (아무 웹 서버에 올리면 됨)
@@ -26,18 +26,26 @@ admin/
 ├─ package.json            쓰는 라이브러리 목록 (react, vite)
 └─ src/
    ├─ main.jsx             시작점. 건드릴 일 거의 없음
-   ├─ App.jsx              ★ 어떤 화면을 보여줄지 정함 (로그인 전 → 로그인 화면, 후 → 기록 / 저장소 점검 / 사용자 / 권한)
+   ├─ App.jsx              ★ 어떤 화면을 보여줄지 정함 (로그인 전 → 로그인 화면, 후 → 메뉴 + 고른 화면)
+   ├─ menu.js              ★ 왼쪽 메뉴에 무엇이 나오는지 (이름, 그림, 설명)
    ├─ api.js               ★ 서버 호출은 전부 여기 (로그인, 기록 검색, 저장소 점검, 사용자, 권한)
    ├─ format.js            날짜·파일 크기·작업 이름·점검 상태를 한국어 글자로
    ├─ styles.css           ★ 모양(색, 글꼴, 배치)은 전부 여기
    ├─ pages/               화면 하나 = 파일 하나
    │  ├─ LoginPage.jsx     로그인 화면
-   │  ├─ RecordsPage.jsx   기록 화면 (검색 → 표 → 더 보기)
+   │  ├─ HomePage.jsx      대시보드 (숫자 카드, 최근 파일 작업, 최근 권한 변경)
+   │  ├─ RecordsPage.jsx   파일 기록 화면 (검색 → 표 → 더 보기)
    │  ├─ StorageScanPage.jsx  저장소 점검 화면 (초기 가져오기·대사 시작 → 작업 표 → 어긋난 곳)
    │  ├─ UsersPage.jsx     사용자 화면 (계정 추가·비활성화·관리자 정하기·비밀번호 초기화 → 변경 기록)
-   │  └─ PermissionsPage.jsx  권한 화면 (그룹 → 쓸 수 있는 폴더, 사람 → 변경 기록)
+   │  ├─ PermissionsPage.jsx  그룹과 권한 화면 (그룹 → 탭: 폴더, 사람, 접속, 변경 기록)
+   │  └─ PermissionChangesPage.jsx  모든 그룹의 권한 변경 기록 화면
    └─ components/          화면 안의 조각
-      ├─ TopBar.jsx        맨 위 줄 (제목, [기록] [저장소 점검] [사용자] [권한] 단추, 로그아웃)
+      ├─ SideMenu.jsx      왼쪽 메뉴
+      ├─ PageHeader.jsx    화면 윗줄 (제목, 설명, 로그인한 사람, 로그아웃)
+      ├─ Icon.jsx          메뉴 앞의 작은 그림
+      ├─ SummaryCard.jsx   대시보드의 숫자 카드
+      ├─ RecentRecords.jsx 대시보드의 최근 파일 작업
+      ├─ RecentPermissionChanges.jsx  대시보드의 최근 권한 변경
       ├─ SearchForm.jsx    검색 조건 칸들
       ├─ RecordTable.jsx   기록 표
       ├─ ScanTable.jsx     저장소 점검 작업 표
@@ -56,9 +64,10 @@ admin/
 |---|---|
 | 표에 칸을 더하거나 빼기 | `components/RecordTable.jsx` |
 | 검색 조건을 더하기 | `components/SearchForm.jsx` (+ 서버 API) |
-| 색·글꼴·간격 바꾸기 | `styles.css` |
+| 색·글꼴·간격 바꾸기 | `styles.css` (자주 쓰는 색은 맨 위 `:root` 에) |
+| 메뉴 이름이나 순서 바꾸기 | `menu.js` |
 | 서버 주소나 호출 방식 바꾸기 | `api.js` |
-| 새 화면 만들기 | `pages/` 에 파일을 만들고 `App.jsx` 에서 보여주기, `components/TopBar.jsx` 에 단추 더하기 |
+| 새 화면 만들기 | `pages/` 에 파일을 만들고, `menu.js` 에 한 줄 더하고, `App.jsx` 의 `showPage` 에서 보여주기 |
 
 ## React 를 처음 볼 때 알아 두면 좋은 것 세 가지
 

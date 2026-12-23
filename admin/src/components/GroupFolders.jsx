@@ -19,7 +19,6 @@ export default function GroupFolders({ folders, loading, hasMore, onLoadMore, on
 
   return (
     <section>
-      <h3 className="sub-title">쓸 수 있는 폴더</h3>
       <form className="inline-form" onSubmit={handleSubmit}>
         <input className="wide-input" value={folderPath} placeholder="예: /images (맨 위 전체는 /)"
                onChange={(event) => setFolderPath(event.target.value)} />
@@ -70,7 +69,7 @@ export default function GroupFolders({ folders, loading, hasMore, onLoadMore, on
           </tbody>
         </table>
       )}
-      {hasMore && <button onClick={onLoadMore} disabled={loading}>더 보기</button>}
+      {hasMore && <button className="secondary-button" onClick={onLoadMore} disabled={loading}>더 보기</button>}
     </section>
   );
 }

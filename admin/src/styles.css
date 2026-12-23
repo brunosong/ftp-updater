@@ -1,20 +1,50 @@
-/* 관리자 페이지 전체 모양 (색, 글꼴, 배치). 화면 코드(.jsx)에는 모양을 넣지 않고 여기 모읍니다. */
+/* 관리자 페이지 전체 모양 (색, 글꼴, 배치). 화면 코드(.jsx)에는 모양을 넣지 않고 여기 모읍니다.
+   자주 쓰는 색은 바로 아래에 이름을 붙여 뒀습니다. 여기만 바꾸면 전체가 바뀝니다. */
+
+:root {
+  --main-color: #2563eb;       /* 단추, 링크 */
+  --main-light: #eef4ff;       /* 고른 줄의 바탕 */
+  --menu-background: #1b2130;  /* 왼쪽 메뉴 바탕 */
+  --page-background: #f3f5f8;
+  --line: #e2e6ec;
+  --text: #1f2530;
+  --text-weak: #667085;        /* 설명 글자 */
+  --danger: #c62828;
+}
+
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
   font-family: '맑은 고딕', 'Malgun Gothic', sans-serif;
   font-size: 14px;
-  color: #222;
-  background: #f4f5f7;
+  color: var(--text);
+  background: var(--page-background);
 }
 
+a {
+  color: var(--main-color);
+  text-decoration: none;
+}
+
+/* ═════════════ 단추와 입력 칸 ═════════════ */
+
 button {
-  padding: 6px 14px;
-  border: 1px solid #2f6fdb;
-  border-radius: 4px;
-  background: #2f6fdb;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--main-color);
+  border-radius: 6px;
+  background: var(--main-color);
   color: white;
+  font: inherit;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  filter: brightness(0.94);
 }
 
 button:disabled {
@@ -22,231 +52,294 @@ button:disabled {
   cursor: default;
 }
 
+/* 키보드로 옮겨 다닐 때 지금 어디인지 보이게 */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--main-color);
+  outline-offset: 2px;
+}
+
+.secondary-button {
+  border-color: #cbd2dc;
+  background: white;
+  color: var(--text);
+}
+
+.danger-button {
+  border-color: #efc4c4;
+  background: white;
+  color: var(--danger);
+}
+
+/* 표 안의 작은 단추 */
+.link-button {
+  height: 28px;
+  margin-right: 6px;
+  padding: 0 9px;
+  border-color: #d5dbe4;
+  background: white;
+  color: var(--main-color);
+  font-size: 12px;
+}
+
+.link-button.danger-text {
+  color: var(--danger);
+}
+
 input,
 select {
-  padding: 5px 8px;
-  border: 1px solid #c8ccd2;
-  border-radius: 4px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #cbd2dc;
+  border-radius: 6px;
+  background: white;
+  color: var(--text);
   font: inherit;
 }
 
+input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--main-color);
+}
+
+/* ═════════════ 알림 글자 ═════════════ */
+
 .error-message {
-  color: #c62828;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid #f2c6c6;
+  border-radius: 6px;
+  background: #fdecea;
+  color: var(--danger);
 }
 
 .center-message {
-  padding: 40px;
-  text-align: center;
-  color: #777;
-}
-
-/* ── 로그인 화면 ── */
-
-.login-page {
-  display: flex;
-  justify-content: center;
-  padding-top: 120px;
-}
-
-.login-box {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: 300px;
-  padding: 28px;
-  border-radius: 8px;
-  background: white;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-}
-
-.login-box h1 {
-  margin: 0 0 8px;
-  font-size: 18px;
-}
-
-.login-box label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-/* ── 기록 화면 ── */
-
-.records-page {
-  padding: 0 24px 24px;
-}
-
-.top-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 14px 0;
-}
-
-.top-bar h1 {
   margin: 0;
-  font-size: 18px;
+  padding: 36px;
+  text-align: center;
+  color: var(--text-weak);
 }
 
-.link-button {
-  margin-left: 10px;
-  border: none;
-  background: none;
-  color: #2f6fdb;
-}
-
-.search-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-  padding: 14px;
-  border-radius: 6px;
-  background: white;
-}
-
-.search-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.help-text,
+.sub-text {
   font-size: 12px;
-  color: #555;
+  color: var(--text-weak);
 }
 
-/* 검색 기간이 잘못됐을 때 (components/SearchForm.jsx) */
-.period-problem {
-  color: #c0392b;
+.notice {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--main-color);
+  background: var(--main-light);
   font-size: 13px;
 }
 
-/* 표의 파일 이름: 누르면 그 파일의 이력 (components/RecordTable.jsx) */
-.file-link {
-  padding: 0;
-  border: none;
-  background: none;
-  color: #2f6fdb;
-  text-align: left;
+/* ═════════════ 전체 틀: 왼쪽 메뉴 + 오른쪽 화면 (App.jsx) ═════════════ */
+
+.app-layout {
+  display: flex;
+  min-height: 100vh;
 }
 
-/* 지금 보고 있는 파일 이력의 제목 (pages/RecordsPage.jsx) */
-.history-title {
-  margin: 14px 0 0;
+.app-main {
+  flex: 1;
+  min-width: 0; /* 넓은 표가 화면을 밀어내지 않고 카드 안에서 옆으로 움직이게 */
+}
+
+.page-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px 32px;
+}
+
+/* ── 왼쪽 메뉴 (components/SideMenu.jsx) ── */
+
+.side-menu {
+  position: sticky;
+  top: 0;
+  flex-shrink: 0;
+  width: 220px;
+  height: 100vh;
+  padding: 0 12px;
+  overflow-y: auto;
+  background: var(--menu-background);
+}
+
+.side-menu-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 72px;
+  padding: 0 10px;
+  font-size: 17px;
   font-weight: bold;
+  color: white;
 }
 
-.record-table {
-  width: 100%;
-  margin-top: 14px;
-  border-collapse: collapse;
+.side-menu-brand span {
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--main-color);
+  font-size: 11px;
+  font-weight: normal;
+}
+
+.side-menu-group {
+  margin-bottom: 18px;
+}
+
+.side-menu-group h2 {
+  margin: 0 0 6px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: normal;
+  color: #8e99ae;
+}
+
+.side-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  margin-bottom: 2px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: #cfd6e4;
+}
+
+.side-menu-item:hover {
+  background: #283145;
+  color: white;
+}
+
+.side-menu-item.current {
+  background: var(--main-color);
+  color: white;
+}
+
+.icon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ── 화면 윗줄 (components/PageHeader.jsx) ── */
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 72px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--line);
   background: white;
 }
 
-.record-table th,
-.record-table td {
-  padding: 7px 10px;
-  border-bottom: 1px solid #e6e8eb;
-  text-align: left;
+.page-header h1 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.page-header p {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: var(--text-weak);
+}
+
+.page-header-user {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   white-space: nowrap;
 }
 
-.record-table th {
-  background: #eceef1;
-  font-weight: normal;
-  color: #555;
-}
-
-.record-table .number {
+.page-header-user span {
+  display: flex;
+  flex-direction: column;
   text-align: right;
 }
 
-/* 작업 종류마다 다른 색 표시 */
-.action {
-  padding: 2px 8px;
-  border-radius: 10px;
-  font-size: 12px;
+.page-header-user small {
+  color: var(--text-weak);
 }
 
-.action-NEW {
-  background: #e3f2e5;
-  color: #2e7d32;
+/* ═════════════ 흰 상자(카드) ═════════════ */
+
+.card,
+.search-form {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
 }
 
-.action-OVERWRITE {
-  background: #fff3e0;
-  color: #e65100;
+.card {
+  overflow-x: auto; /* 표가 넓으면 카드 안에서 옆으로 움직임 */
 }
 
-.action-DOWNLOAD {
-  background: #e3ecfb;
-  color: #1f56b3;
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
 }
 
-.action-DELETE {
-  background: #fdecea;
-  color: #c62828;
-}
-
-.action-MOVE {
-  background: #f1e8fb;
-  color: #6a3fb0;
+.card-header h2 {
+  margin: 0;
+  font-size: 15px;
 }
 
 .bottom-bar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding-top: 12px;
-  color: #555;
+  min-height: 34px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--text-weak);
 }
 
-/* ═════════════ 맨 위 화면 바꾸기 단추 (components/TopBar.jsx) ═════════════ */
-.top-bar-left {
-  display: flex;
-  align-items: center;
-  gap: 20px;
+/* ═════════════ 표 ═════════════ */
+
+.record-table {
+  width: 100%;
+  border-collapse: collapse;
 }
 
-.page-menu {
-  display: flex;
-  gap: 6px;
+.record-table th,
+.record-table td {
+  padding: 9px 7px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
 }
 
-.menu-button {
-  border: 1px solid #d0d4da;
-  background: white;
-  color: #333;
-}
-
-.menu-button.current {
-  border-color: #2f6fdb;
-  background: #2f6fdb;
-  color: white;
-}
-
-/* ═════════════ 저장소 점검 화면 (pages/StorageScanPage.jsx) ═════════════ */
-.scan-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding: 14px;
-  border-radius: 6px;
-  background: white;
-}
-
-.scan-help {
-  font-size: 12px;
+.record-table th {
+  background: #f7f8fa;
+  font-size: 13px;
   font-weight: normal;
-  color: #777;
+  color: var(--text-weak);
 }
 
-.section-title {
-  margin: 24px 0 0;
-  font-size: 15px;
+.record-table tbody tr:hover td {
+  background: #f9fafc;
 }
 
-.selected-row td {
-  background: #eef4ff;
+.record-table .number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .record-table .long-text {
@@ -255,105 +348,232 @@ select {
   white-space: normal;
 }
 
-.scan-status {
-  padding: 2px 8px;
+.record-table .selected-row td {
+  background: var(--main-light);
+}
+
+.record-table .link-button:last-child {
+  margin-right: 0;
+}
+
+/* 표의 파일 이름: 누르면 그 파일의 이력 (components/RecordTable.jsx) */
+.file-link {
+  height: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--main-color);
+  text-align: left;
+}
+
+/* ── 색 표시 (작업, 점검 상태, 어긋난 모양, 계정 상태) ── */
+
+.action,
+.scan-status,
+.mismatch,
+.user-status,
+.admin-badge {
+  display: inline-block;
+  padding: 2px 9px;
   border-radius: 10px;
   font-size: 12px;
 }
 
+.action-NEW,
+.scan-status-DONE,
+.user-enabled {
+  background: #e3f2e5;
+  color: #256b2a;
+}
+
+.action-OVERWRITE,
+.mismatch-NOT_IN_LIST {
+  background: #fff0dc;
+  color: #a84300;
+}
+
+.action-DOWNLOAD,
 .scan-status-WAITING,
-.scan-status-RUNNING {
+.scan-status-RUNNING,
+.admin-badge {
   background: #e3ecfb;
   color: #1f56b3;
 }
 
-.scan-status-DONE {
-  background: #e3f2e5;
-  color: #2e7d32;
+.action-DELETE,
+.scan-status-FAILED,
+.mismatch-NOT_IN_STORAGE {
+  background: #fdecea;
+  color: var(--danger);
 }
 
-.scan-status-FAILED {
-  background: #fdecea;
-  color: #c62828;
+.action-MOVE,
+.mismatch-SIZE_DIFFERENT {
+  background: #f1e8fb;
+  color: #6a3fb0;
+}
+
+.mismatch-UNSUPPORTED_NAME,
+.user-disabled {
+  background: #eceef1;
+  color: #555;
+}
+
+/* ═════════════ 로그인 화면 (pages/LoginPage.jsx) ═════════════ */
+
+.login-page {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  padding: 20px;
+  background: var(--menu-background);
+}
+
+.login-box {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 340px;
+  padding: 32px;
+  border-radius: 10px;
+  background: white;
+}
+
+.login-box h1,
+.login-box .help-text {
+  margin: 0;
+}
+
+.login-box h1 {
+  font-size: 20px;
+}
+
+.login-box label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+}
+
+.login-box input,
+.login-box button {
+  height: 40px;
+}
+
+/* ═════════════ 대시보드 (pages/HomePage.jsx) ═════════════ */
+
+.summary-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 16px;
+}
+
+.summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--text);
+}
+
+.summary-card:hover {
+  border-color: var(--main-color);
+}
+
+.summary-title {
+  font-size: 13px;
+  color: var(--text-weak);
+}
+
+.summary-card strong {
+  font-size: 24px;
+}
+
+.summary-card.warning strong {
+  color: #a84300;
+}
+
+.summary-note {
+  font-size: 12px;
+  color: var(--text-weak);
+}
+
+.home-columns {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  align-items: start;
+  gap: 16px;
+}
+
+/* ═════════════ 검색 칸 (components/SearchForm.jsx, NewUserForm.jsx) ═════════════ */
+
+.search-form,
+.scan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.search-form label,
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-weak);
+}
+
+.search-form .check-label {
+  flex-direction: row;
+  align-items: center;
+  height: 34px;
+}
+
+.push-right {
+  margin-left: auto;
+}
+
+/* 검색 기간이 잘못됐을 때 */
+.period-problem {
+  font-size: 13px;
+  color: var(--danger);
+}
+
+/* 지금 보고 있는 파일 이력의 제목 (pages/RecordsPage.jsx) */
+.history-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+}
+
+/* ═════════════ 저장소 점검 화면 (pages/StorageScanPage.jsx) ═════════════ */
+
+.scan-actions .help-text {
+  flex-basis: 100%;
 }
 
 .scan-error {
   margin-top: 4px;
   max-width: 320px;
   font-size: 12px;
-  color: #c62828;
+  color: var(--danger);
   white-space: normal;
 }
 
-/* 어긋난 모양마다 다른 색 */
-.mismatch {
-  padding: 2px 8px;
-  border-radius: 10px;
-  font-size: 12px;
-}
-
-.mismatch-NOT_IN_LIST {
-  background: #fff3e0;
-  color: #e65100;
-}
-
-.mismatch-NOT_IN_STORAGE {
-  background: #fdecea;
-  color: #c62828;
-}
-
-.mismatch-SIZE_DIFFERENT {
-  background: #f1e8fb;
-  color: #6a3fb0;
-}
-
-.mismatch-UNSUPPORTED_NAME {
-  background: #eceef1;
-  color: #555;
-}
-
-.scan-folder {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-  color: #555;
-}
-
-
 /* ═════════════ 사용자 화면 (pages/UsersPage.jsx) ═════════════ */
-.new-user-form {
-  margin-top: 10px;
-}
-
-.search-form .check-label {
-  flex-direction: row;
-  align-items: center;
-  padding-bottom: 7px;
-}
-
-.user-status {
-  padding: 2px 8px;
-  border-radius: 10px;
-  font-size: 12px;
-}
-
-.user-enabled {
-  background: #e3f2e5;
-  color: #2e7d32;
-}
-
-.user-disabled {
-  background: #eceef1;
-  color: #555;
-}
 
 /* 방금 만든 임시 비밀번호 (한 번만 보여줌) */
 .issued-password {
-  margin-top: 14px;
-  padding: 14px;
+  padding: 14px 16px;
   border: 1px solid #e6b800;
-  border-radius: 6px;
+  border-radius: 8px;
   background: #fffbe6;
 }
 
@@ -368,34 +588,51 @@ select {
   user-select: all;
 }
 
+/* 오른쪽에 열리는 변경 기록. 사용자가 많아도 아래로 내려가지 않고 바로 보이게 */
+.side-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 580px;
+  max-width: 100%;
+  padding: 20px;
+  overflow: auto;
+  border-left: 1px solid var(--line);
+  background: white;
+  box-shadow: -6px 0 20px rgba(20, 30, 50, 0.14);
+}
 
-/* ═════════════ 권한 화면 (pages/PermissionsPage.jsx) ═════════════ */
+/* ═════════════ 그룹과 권한 화면 (pages/PermissionsPage.jsx) ═════════════ */
+
 .permission-layout {
   display: flex;
   align-items: flex-start;
-  gap: 20px;
+  gap: 16px;
 }
 
 .group-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  width: 300px;
-  padding: 14px;
-  border-radius: 6px;
-  background: white;
+  flex-shrink: 0;
+  gap: 4px;
+  width: 280px;
 }
 
 .group-button {
-  border: 1px solid #d0d4da;
+  flex-shrink: 0;
+  height: 38px;
+  overflow: hidden;
+  border-color: transparent;
   background: white;
-  color: #333;
+  color: var(--text);
   text-align: left;
+  text-overflow: ellipsis;
 }
 
 .group-button.current {
-  border-color: #2f6fdb;
-  background: #eef4ff;
+  background: var(--main-light);
+  color: var(--main-color);
   font-weight: bold;
 }
 
@@ -404,24 +641,45 @@ select {
   min-width: 0;
 }
 
-.permission-detail .section-title {
-  margin-top: 0;
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
 }
 
-.sub-title {
-  margin: 18px 0 8px;
-  font-size: 14px;
+.tab {
+  height: 38px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--text-weak);
+}
+
+.tab.current {
+  border-bottom-color: var(--main-color);
+  color: var(--main-color);
+  font-weight: bold;
 }
 
 .inline-form {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.inline-form label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .group-list .inline-form {
   flex-wrap: nowrap;
+  gap: 8px;
   margin-bottom: 8px;
 }
 
@@ -434,7 +692,74 @@ select {
   width: 280px;
 }
 
+.mode-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.mode-choices label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.mode-choices label span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mode-choices small {
+  color: var(--text-weak);
+}
+
 .folder-missing {
   font-size: 12px;
-  color: #e65100;
+  color: #a84300;
+}
+
+/* ═════════════ 좁은 화면: 메뉴를 위로 올리고 두 칸짜리를 한 칸으로 ═════════════ */
+
+@media (max-width: 1000px) {
+  .app-layout,
+  .permission-layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .side-menu {
+    position: static;
+    width: 100%;
+    height: auto;
+    padding-bottom: 10px;
+  }
+
+  .side-menu-brand {
+    height: 52px;
+  }
+
+  .side-menu nav,
+  .side-menu-group {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0;
+  }
+
+  .side-menu-group h2 {
+    display: none;
+  }
+
+  .group-list {
+    width: 100%;
+  }
+
+  .home-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

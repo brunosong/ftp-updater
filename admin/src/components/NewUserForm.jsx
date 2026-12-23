@@ -1,4 +1,4 @@
-// 새 계정 칸: 아이디, 이름, 관리자인지. [추가]를 누르면 onCreate(아이디, 이름, 관리자인지)를 부릅니다.
+// 새 계정 칸: 아이디, 이름, 관리자인지. [계정 만들기]를 누르면 onCreate(아이디, 이름, 관리자인지)를 부릅니다.
 // 비밀번호 칸은 없습니다. 서버가 임시 비밀번호를 만들어서 한 번 보여줍니다.
 import { useState } from 'react';
 
@@ -18,7 +18,7 @@ export default function NewUserForm({ loading, onCreate }) {
   }
 
   return (
-    <form className="search-form new-user-form" onSubmit={handleSubmit}>
+    <form className="search-form" onSubmit={handleSubmit}>
       <label>
         새 계정 아이디 (영어 소문자·숫자)
         <input value={username} placeholder="예: hong" onChange={(event) => setUsername(event.target.value)} />
@@ -31,7 +31,7 @@ export default function NewUserForm({ loading, onCreate }) {
         <input type="checkbox" checked={admin} onChange={(event) => setAdmin(event.target.checked)} />
         관리자
       </label>
-      <button type="submit" disabled={loading}>추가</button>
+      <button type="submit" disabled={loading}>계정 만들기</button>
     </form>
   );
 }

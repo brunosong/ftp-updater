@@ -1,16 +1,19 @@
 // 전체 화면의 시작. 지금 어떤 화면을 보여줄지만 정합니다.
 //
-//   로그인 안 했음  → LoginPage        (pages/LoginPage.jsx)
-//   로그인 했음     → RecordsPage      (pages/RecordsPage.jsx)       맨 위의 [기록]
-//                     StorageScanPage  (pages/StorageScanPage.jsx)   맨 위의 [저장소 점검]
-//                     UsersPage        (pages/UsersPage.jsx)         맨 위의 [사용자]
-//                     PermissionsPage  (pages/PermissionsPage.jsx)   맨 위의 [권한]
+//   로그인 안 했음 → LoginPage (pages/LoginPage.jsx)
+//   로그인 했음    → 왼쪽 메뉴(components/SideMenu.jsx) + 윗줄(components/PageHeader.jsx) + 고른 화면(pages/)
 //
-// 화면이 넷뿐이라 화면 이동 라이브러리(router) 없이 "지금 화면 이름"(page) 하나로 바꿉니다.
+// 메뉴에 무엇이 있는지는 menu.js 에 있습니다.
+// 화면 이름은 주소 끝에 붙습니다. (예: /#users) 그래서 새로고침해도 보던 화면이 그대로 열리고, 브라우저의 [뒤로]도 됩니다.
 // 새로고침해도 로그인이 풀리지 않게, 처음 열 때 저장해 둔 로그인이 아직 쓸 만한지 서버에 물어봅니다.
 import { useEffect, useState } from 'react';
 import { getMe, hasSavedLogin, logout } from './api.js';
+import { findMenuItem } from './menu.js';
+import PageHeader from './components/PageHeader.jsx';
+import SideMenu from './components/SideMenu.jsx';
+import HomePage from './pages/HomePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
+import PermissionChangesPage from './pages/PermissionChangesPage.jsx';
 import PermissionsPage from './pages/PermissionsPage.jsx';
 import RecordsPage from './pages/RecordsPage.jsx';
 import StorageScanPage from './pages/StorageScanPage.jsx';
@@ -20,8 +23,8 @@ export default function App() {
   // 로그인한 사람 정보. null 이면 로그인 전
   const [user, setUser] = useState(null);
 
-  // 지금 보여줄 화면: 'records'(기록) 또는 'storage-scans'(저장소 점검), 'users'(사용자), 'permissions'(권한)
-  const [page, setPage] = useState('records');
+  // 지금 고른 메뉴 (menu.js 의 한 줄)
+  const [menuItem, setMenuItem] = useState(readMenuItemFromAddress());
 
   // 처음 열 때 저장된 로그인을 확인하는 중인지
   const [checking, setChecking] = useState(true);
@@ -29,6 +32,13 @@ export default function App() {
   // 화면이 처음 열릴 때 한 번 실행
   useEffect(() => {
     checkSavedLogin();
+  }, []);
+
+  // 메뉴를 누르거나 [뒤로]를 눌러 주소가 바뀌면 화면도 바꿉니다.
+  useEffect(() => {
+    const changePage = () => setMenuItem(readMenuItemFromAddress());
+    window.addEventListener('hashchange', changePage);
+    return () => window.removeEventListener('hashchange', changePage);
   }, []);
 
   async function checkSavedLogin() {
@@ -56,14 +66,38 @@ export default function App() {
     return <LoginPage onLoggedIn={setUser} />;
   }
 
-  if (page === 'storage-scans') {
-    return <StorageScanPage user={user} onLogout={handleLogout} onNavigate={setPage} />;
+  return (
+    <div className="app-layout">
+      <SideMenu currentId={menuItem.id} />
+      <div className="app-main">
+        <PageHeader menuItem={menuItem} user={user} onLogout={handleLogout} />
+        <main className="page-content">{showPage(menuItem.id, user)}</main>
+      </div>
+    </div>
+  );
+}
+
+/** 주소 끝의 이름(#users)으로 메뉴를 찾습니다. */
+function readMenuItemFromAddress() {
+  return findMenuItem(window.location.hash.replace('#', ''));
+}
+
+/** 메뉴 이름에 맞는 화면 */
+function showPage(menuId, user) {
+  if (menuId === 'records') {
+    return <RecordsPage />;
   }
-  if (page === 'users') {
-    return <UsersPage user={user} onLogout={handleLogout} onNavigate={setPage} />;
+  if (menuId === 'permission-changes') {
+    return <PermissionChangesPage />;
   }
-  if (page === 'permissions') {
-    return <PermissionsPage user={user} onLogout={handleLogout} onNavigate={setPage} />;
+  if (menuId === 'users') {
+    return <UsersPage user={user} />;
   }
-  return <RecordsPage user={user} onLogout={handleLogout} onNavigate={setPage} />;
+  if (menuId === 'permissions') {
+    return <PermissionsPage />;
+  }
+  if (menuId === 'storage-scans') {
+    return <StorageScanPage />;
+  }
+  return <HomePage />;
 }

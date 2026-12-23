@@ -1,5 +1,5 @@
 // 로그인 화면. 관리자 계정만 들어올 수 있습니다.
-// 로그인에 성공하면 onLoggedIn(사용자 정보)을 불러서 App.jsx 가 기록 화면으로 바꿉니다.
+// 로그인에 성공하면 onLoggedIn(사용자 정보)을 불러서 App.jsx 가 대시보드로 바꿉니다.
 import { useState } from 'react';
 import { login } from '../api.js';
 
@@ -26,6 +26,7 @@ export default function LoginPage({ onLoggedIn }) {
     <div className="login-page">
       <form className="login-box" onSubmit={handleSubmit}>
         <h1>FTP Updater 관리자</h1>
+        <p className="help-text">관리자 계정으로 로그인하세요.</p>
 
         <label>
           아이디

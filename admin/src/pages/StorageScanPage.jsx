@@ -1,7 +1,6 @@
 // 저장소 점검 화면: 저장소(S3)와 파일 목록(DB)이 맞는지 봅니다.
 //
-//   맨 위   : 제목, 화면 바꾸기, [로그아웃]                    (components/TopBar.jsx)
-//   그 아래 : 폴더 칸(비우면 저장소 전체), [초기 가져오기 시작] [대사 지금 시작] [새로고침]
+//   맨 위   : 폴더 칸(비우면 저장소 전체), [초기 가져오기 시작] [대사 지금 시작] [새로고침]
 //   가운데  : 최근 점검 작업 표                                (components/ScanTable.jsx)
 //   맨 아래 : 고른 작업에서 찾은 어긋난 곳 표, [더 보기]       (components/MismatchTable.jsx)
 //
@@ -12,14 +11,13 @@
 // 점검은 서버가 뒤에서 조금씩 하므로(파일이 많으면 며칠) 이 화면은 10초마다 진행 상황을 다시 불러옵니다.
 import { useEffect, useState } from 'react';
 import { getStorageMismatches, getStorageScans, startStorageScan } from '../api.js';
-import TopBar from '../components/TopBar.jsx';
 import ScanTable from '../components/ScanTable.jsx';
 import MismatchTable from '../components/MismatchTable.jsx';
 
 const MISMATCH_PAGE_SIZE = 100;
 const REFRESH_MILLISECONDS = 10 * 1000;
 
-export default function StorageScanPage({ user, onLogout, onNavigate }) {
+export default function StorageScanPage() {
   const [scans, setScans] = useState([]);                    // 최근 점검 작업들
   const [selectedScan, setSelectedScan] = useState(null);    // 어긋난 곳을 보고 있는 작업
   const [mismatches, setMismatches] = useState([]);          // 고른 작업에서 찾은 어긋난 곳
@@ -100,41 +98,42 @@ export default function StorageScanPage({ user, onLogout, onNavigate }) {
   }
 
   return (
-    <div className="records-page">
-      <TopBar title="저장소 점검" currentPage="storage-scans" onNavigate={onNavigate} user={user} onLogout={onLogout} />
-
-      <section className="scan-actions">
-        <label className="scan-folder">
+    <>
+      <section className="card scan-actions">
+        <label className="field">
           폴더 (비우면 저장소 전체)
           <input value={folderPath} placeholder="예: /배포" onChange={(event) => setFolderPath(event.target.value)} />
         </label>
-        <button onClick={() => start('IMPORT')} disabled={loading}>초기 가져오기 시작</button>
         <button onClick={() => start('RECONCILE')} disabled={loading}>대사 지금 시작</button>
-        <button onClick={loadScans} disabled={loading}>새로고침</button>
-        <span className="scan-help">
+        <button className="secondary-button" onClick={() => start('IMPORT')} disabled={loading}>초기 가져오기 시작</button>
+        <button className="secondary-button" onClick={loadScans} disabled={loading}>새로고침</button>
+        <span className="help-text">
           대사는 일주일에 한 번(기본: 한국 시간 일요일 새벽 2시) 저절로 돕니다. 저장소 전체는 파일이 많으면 며칠 걸릴 수 있고, 그동안에도 폴더 하나는 따로 할 수 있습니다.
         </span>
       </section>
 
       {errorMessage && <p className="error-message">{errorMessage}</p>}
 
-      <ScanTable scans={scans} selectedScanId={selectedScan ? selectedScan.id : null} onSelect={selectScan} />
+      <section className="card">
+        <div className="card-header"><h2>최근 점검</h2></div>
+        <ScanTable scans={scans} selectedScanId={selectedScan ? selectedScan.id : null} onSelect={selectScan} />
+      </section>
 
       {selectedScan && (
-        <section>
-          <h2 className="section-title">
-            점검 #{selectedScan.id} 에서 찾은 어긋난 곳
-            <span className="scan-help"> (한 작업에 10만 개까지만 저장하고, 30일이 지나면 지웁니다)</span>
-          </h2>
+        <section className="card">
+          <div className="card-header">
+            <h2>점검 #{selectedScan.id} 에서 찾은 어긋난 곳</h2>
+            <span className="help-text">한 작업에 10만 개까지만 저장하고, 30일이 지나면 지웁니다</span>
+          </div>
           <MismatchTable mismatches={mismatches} />
           <footer className="bottom-bar">
             <span>{loading ? '불러오는 중...' : mismatches.length + '건 표시'}</span>
             {hasMoreMismatches && (
-              <button onClick={loadMoreMismatches} disabled={loading}>더 보기</button>
+              <button className="secondary-button" onClick={loadMoreMismatches} disabled={loading}>더 보기</button>
             )}
           </footer>
         </section>
       )}
-    </div>
+    </>
   );
 }

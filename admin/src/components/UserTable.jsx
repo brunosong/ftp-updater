@@ -26,7 +26,7 @@ export default function UserTable({ users, myUsername, loading, selectedUserId,
           <tr key={user.id} className={user.id === selectedUserId ? 'selected-row' : ''}>
             <td>{user.username}</td>
             <td>{user.displayName}</td>
-            <td>{user.admin ? '관리자' : '일반'}</td>
+            <td>{user.admin ? <span className="admin-badge">관리자</span> : '일반'}</td>
             <td>
               <span className={user.enabled ? 'user-status user-enabled' : 'user-status user-disabled'}>
                 {user.enabled ? '사용 중' : '비활성'}
@@ -36,7 +36,7 @@ export default function UserTable({ users, myUsername, loading, selectedUserId,
             <td>{user.lastLoginAt ? formatDateTime(user.lastLoginAt) : '없음'}</td>
             <td>
               {user.enabled && user.username !== myUsername && (
-                <button className="link-button" disabled={loading} onClick={() => onDisable(user)}>비활성화</button>
+                <button className="link-button danger-text" disabled={loading} onClick={() => onDisable(user)}>비활성화</button>
               )}
               {!user.enabled && (
                 <button className="link-button" disabled={loading} onClick={() => onEnable(user)}>다시 활성화</button>

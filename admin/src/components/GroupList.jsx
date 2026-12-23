@@ -13,9 +13,9 @@ export default function GroupList({ groups, selectedGroupId, loading, hasMore, o
   }
 
   return (
-    <section className="group-list">
+    <section className="card group-list">
       <form className="inline-form" onSubmit={handleSubmit}>
-        <input value={name} placeholder="새 그룹 이름 (예: 디자인팀)" onChange={(event) => setName(event.target.value)} />
+        <input value={name} placeholder="새 그룹 이름" onChange={(event) => setName(event.target.value)} />
         <button type="submit" disabled={loading}>만들기</button>
       </form>
       {groups.length === 0 && <p className="center-message">그룹이 없습니다.</p>}
@@ -25,7 +25,7 @@ export default function GroupList({ groups, selectedGroupId, loading, hasMore, o
           {group.name}
         </button>
       ))}
-      {hasMore && <button onClick={onLoadMore} disabled={loading}>더 보기</button>}
+      {hasMore && <button className="secondary-button" onClick={onLoadMore} disabled={loading}>더 보기</button>}
     </section>
   );
 }

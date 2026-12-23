@@ -171,3 +171,27 @@ const PERMISSION_CHANGE_LABELS = {
 export function permissionChangeLabel(action) {
   return PERMISSION_CHANGE_LABELS[action] || action;
 }
+
+/** 권한 변경 기록의 대상. 사람이면 아이디, 폴더면 "경로 (보기·내려받기, 올리기)" 처럼 */
+export function permissionTargetText(change) {
+  if (change.targetUsername !== null) {
+    return change.targetUsername;
+  }
+  if (change.action === 'CHANGE_UPLOAD_MODE') {
+    return '일반 ' + (change.allowNormal ? '됨' : '안 됨') + ', 트랜스코딩 ' + (change.allowTranscoding ? '됨' : '안 됨');
+  }
+  if (change.folderPath === null) {
+    return '-';
+  }
+  if (change.canUpload === null) { // 폴더를 뺀 기록에는 할 수 있는 일이 없음
+    return change.folderPath;
+  }
+  let abilities = '보기·내려받기';
+  if (change.canUpload) {
+    abilities += ', 올리기';
+  }
+  if (change.canChange) {
+    abilities += ', 옮기기·삭제';
+  }
+  return change.folderPath + ' (' + abilities + ')';
+}
