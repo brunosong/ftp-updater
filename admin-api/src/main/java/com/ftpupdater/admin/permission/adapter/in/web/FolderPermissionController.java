@@ -35,7 +35,7 @@ import java.util.List;
  *   GET  /api/admin/permissions/{id}/groups?afterName=       이 권한을 가진 그룹
  *   GET  /api/admin/permissions/{id}/folders?afterPath=      권한에 든 폴더
  *   POST /api/admin/permissions/{id}/folders                 넣거나 바꾸기 {"folderPath","canUpload","canChange"}
- *   POST /api/admin/permissions/{id}/folders/remove          빼기 {"folderPath"}
+ *   POST /api/admin/permissions/{id}/folders/remove          삭제 {"folderPath"}
  *   GET  /api/admin/permission-folders?parentPath=/&afterPath=  고를 수 있는 폴더 (파일 목록에 있는 폴더)
  */
 @RestController
@@ -116,7 +116,7 @@ class FolderPermissionController {
     @PostMapping(PERMISSIONS + "/{permissionId}/folders/remove")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void disallowFolder(@AuthenticationPrincipal Jwt jwt, HttpServletRequest httpRequest, @PathVariable long permissionId,
-                        @RequestBody @Valid PermissionRequests.Folder request) {
+                        @RequestBody @Valid PermissionRequests.FolderToRemove request) {
         manage.disallowFolder(OperatorReader.read(jwt, httpRequest), permissionId, request.folderPath());
     }
 

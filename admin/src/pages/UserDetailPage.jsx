@@ -1,6 +1,6 @@
 // 사용자 상세 화면. 주소는 #users/아이디
 //   제목 오른쪽 : [비밀번호 초기화], [관리자로 정하기/빼기], [비활성화/다시 활성화]
-//   [그룹] 탭           : 속한 그룹. 체크하고 [빼기], [그룹에 추가]
+//   [그룹] 탭           : 속한 그룹. 체크하고 [삭제], [그룹에 추가]
 //   [계정 변경 기록] 탭 : 이 계정을 누가 언제 바꿨는지      (components/UserChangeHistory.jsx)
 //
 // 계정을 지우는 기능은 없습니다. 지우면 파일 기록의 "누가"가 누구였는지 알 수 없어서 비활성화만 합니다.
@@ -126,9 +126,9 @@ export default function UserDetailPage({ username, myUsername }) {
 
   function askRemoveGroups() {
     setQuestion({
-      title: '그룹에서 빼기',
-      message: username + ' 을(를) 그룹 ' + selectedGroupIds.length + '개에서 뺄까요? 그 그룹이 가진 폴더를 바로 쓸 수 없게 됩니다. (다른 그룹으로 받았으면 그대로)',
-      confirmLabel: '빼기',
+      title: '그룹에서 사용자 삭제',
+      message: username + ' 을(를) 그룹 ' + selectedGroupIds.length + '개에서 삭제할까요? 계정과 그룹은 남습니다. 그 그룹이 가진 폴더를 바로 쓸 수 없게 됩니다. (다른 그룹으로 받았으면 그대로)',
+      confirmLabel: '삭제',
       onConfirm: () => run(async () => {
         try {
           for (const groupId of selectedGroupIds) {
@@ -180,7 +180,7 @@ export default function UserDetailPage({ username, myUsername }) {
       {tab === 'groups' && (
         <Panel title="속한 그룹" countText={countOf(groups, false)} description="그룹이 가진 폴더 권한을 모두 합쳐서 씁니다."
                actions={<>
-                 <button className="secondary-button" disabled={loading || selectedGroupIds.length === 0} onClick={askRemoveGroups}>빼기</button>
+                 <button className="secondary-button" disabled={loading || selectedGroupIds.length === 0} onClick={askRemoveGroups}>삭제</button>
                  <button onClick={() => setAdding(true)}>그룹에 추가</button>
                </>}>
           <SelectTable items={groups} keyName="id" columns={GROUP_COLUMNS}

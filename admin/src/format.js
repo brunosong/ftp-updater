@@ -161,16 +161,16 @@ const PERMISSION_CHANGE_LABELS = {
   RENAME_GROUP: '이름 바꿈',
   DELETE_GROUP: '그룹 지움',
   ADD_MEMBER: '사람 넣음',
-  REMOVE_MEMBER: '사람 뺌',
+  REMOVE_MEMBER: '그룹에서 사람 삭제',
   GRANT_PERMISSION: '그룹에 권한 줌',
-  REVOKE_PERMISSION: '그룹에서 권한 뺌',
+  REVOKE_PERMISSION: '그룹에서 권한 삭제',
   CREATE_PERMISSION: '권한 만듦',
   RENAME_PERMISSION: '이름 바꿈',
   DELETE_PERMISSION: '권한 지움',
   CHANGE_UPLOAD_MODE: '접속 바꿈',
   ALLOW_FOLDER: '폴더 추가',
   CHANGE_FOLDER: '폴더 수정',
-  DISALLOW_FOLDER: '폴더 뺌',
+  DISALLOW_FOLDER: '폴더 삭제',
 };
 
 /** 권한을 어떻게 바꿨는지(ALLOW_FOLDER 등)를 한국어로 */

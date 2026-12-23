@@ -34,7 +34,7 @@ final class PermissionRequests {
     record Grant(@NotNull(message = "폴더 권한을 고르세요.") Long permissionId) {
     }
 
-    /** 권한에 폴더 넣기. 빼기(remove)에서는 folderPath 만 봅니다. */
+    /** 권한에 폴더를 넣거나 할 수 있는 일을 바꿀 때 */
     record Folder(
             @NotNull(message = "폴더 경로를 입력하세요.")
             @Size(max = 500, message = "폴더 경로는 500자까지입니다.")
@@ -42,5 +42,13 @@ final class PermissionRequests {
             String folderPath,
             boolean canUpload,
             boolean canChange) {
+    }
+
+    /** 권한에서 폴더를 삭제할 때. 어느 폴더인지만 받습니다. (Folder 로 받으면 canUpload 가 없다고 거절됨) */
+    record FolderToRemove(
+            @NotNull(message = "폴더 경로를 입력하세요.")
+            @Size(max = 500, message = "폴더 경로는 500자까지입니다.")
+            @Pattern(regexp = FOLDER_PATH, message = "폴더 경로는 /images/banner 같은 모양이어야 합니다. (맨 위는 /)")
+            String folderPath) {
     }
 }

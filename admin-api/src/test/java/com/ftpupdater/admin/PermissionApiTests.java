@@ -129,7 +129,7 @@ class PermissionApiTests {
         call(permission + "/delete", "{}").andExpect(status().isConflict()); // 가진 그룹이 있음
         call(group + "/delete", "{}").andExpect(status().isConflict());      // 사람이 남아 있음
         call(group + "/permissions/remove", grant).andExpect(status().isNoContent());
-        call(permission + "/folders/remove", folder("/images", false, false)).andExpect(status().isNoContent());
+        call(permission + "/folders/remove", "{\"folderPath\":\"/images\"}").andExpect(status().isNoContent());
         call(permission + "/rename", name("그림")).andExpect(status().isOk()).andExpect(jsonPath("$.name").value("그림"));
         call(permission + "/delete", "{}").andExpect(status().isNoContent());
         call(group + "/members/remove", "{\"username\":\"kim\"}").andExpect(status().isNoContent());

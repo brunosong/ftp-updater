@@ -27,7 +27,7 @@ export default function PermissionFolderForm({ folder, folders, saving, errorMes
 
       <form className="panel-form" onSubmit={handleSubmit}>
         <h3>폴더</h3>
-        {folder && <p>{folder.folderPath} <span className="sub-text">(다른 폴더로 바꾸려면 빼고 새로 추가하세요)</span></p>}
+        {folder && <p>{folder.folderPath} <span className="sub-text">(다른 폴더로 바꾸려면 삭제하고 새로 추가하세요)</span></p>}
         {folder === null && (
           <>
             <input value={folderPath} placeholder="아래에서 고르거나 직접 적기 (예: /images)"

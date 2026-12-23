@@ -1,8 +1,8 @@
 // 폴더 권한 상세 화면. 주소는 #permissions/번호
-//   제목 오른쪽 : [이름 바꾸기], [삭제]
-//   [폴더] 탭      : 폴더와 할 수 있는 일. 하나를 체크하고 [수정], 체크하고 [빼기], [폴더 추가]  (components/PermissionFolderForm.jsx)
+//   제목 오른쪽 : [이름 바꾸기], [권한 삭제]
+//   [폴더] 탭      : 폴더와 할 수 있는 일. 하나를 체크하고 [수정], 체크하고 [삭제], [폴더 추가]  (components/PermissionFolderForm.jsx)
 //   [접속] 탭      : 올릴 때 쓸 수 있는 접속                                                    (components/PermissionUploadModes.jsx)
-//   [가진 그룹] 탭 : 이 권한을 가진 그룹. [그룹에 주기], [빼기]
+//   [가진 그룹] 탭 : 이 권한을 가진 그룹. [그룹에 주기], [삭제]
 //   [변경 기록] 탭 : 이 권한의 기록만                                                           (components/ChangeHistory.jsx)
 // 권한을 고치면 그 권한을 가진 모든 그룹 사람들의 다음 요청부터 바로 적용됩니다. (다시 로그인하지 않아도 됨)
 import { useEffect, useState } from 'react';
@@ -129,9 +129,9 @@ export default function PermissionDetailPage({ permissionId }) {
 
   function askRemoveFolders() {
     setQuestion({
-      title: '폴더 빼기',
-      message: selectedPaths.join(', ') + ' 을(를) 이 권한에서 뺄까요? 이 권한을 가진 사람들은 바로 쓸 수 없게 됩니다. (다른 권한으로 받았으면 그대로)',
-      confirmLabel: '빼기',
+      title: '권한에서 폴더 삭제',
+      message: selectedPaths.join(', ') + ' 을(를) 이 권한에서 삭제할까요? 저장소의 폴더와 파일은 그대로입니다. 이 권한을 가진 사람들은 바로 쓸 수 없게 됩니다. (다른 권한으로 받았으면 그대로)',
+      confirmLabel: '삭제',
       onConfirm: () => run(async () => {
         try {
           for (const folderPath of selectedPaths) {
@@ -161,9 +161,9 @@ export default function PermissionDetailPage({ permissionId }) {
 
   function askRemoveGroups() {
     setQuestion({
-      title: '그룹에서 권한 빼기',
-      message: '그룹 ' + selectedGroupIds.length + '개에서 이 권한을 뺄까요? 그 그룹 사람들은 이 권한의 폴더를 바로 쓸 수 없게 됩니다. (다른 권한으로 받았으면 그대로)',
-      confirmLabel: '빼기',
+      title: '그룹에서 폴더 권한 삭제',
+      message: '그룹 ' + selectedGroupIds.length + '개에서 이 권한을 삭제할까요? 그룹과 권한 자체는 남습니다. 그 그룹 사람들은 이 권한의 폴더를 바로 쓸 수 없게 됩니다. (다른 권한으로 받았으면 그대로)',
+      confirmLabel: '삭제',
       onConfirm: () => run(async () => {
         try {
           for (const groupId of selectedGroupIds) {
@@ -192,7 +192,7 @@ export default function PermissionDetailPage({ permissionId }) {
     <>
       <PageHeader menuItem={findMenuItem('permissions')} name={permission.name}>
         <button className="secondary-button" disabled={loading} onClick={() => setOpenPanel('rename')}>이름 바꾸기</button>
-        <button className="danger-button" disabled={loading} onClick={askDelete}>삭제</button>
+        <button className="danger-button" disabled={loading} onClick={askDelete}>권한 삭제</button>
       </PageHeader>
       {errorMessage && openPanel === null && <p className="error-message">{errorMessage}</p>}
 
@@ -208,7 +208,7 @@ export default function PermissionDetailPage({ permissionId }) {
       {tab === 'folders' && (
         <Panel title="폴더" countText={countOf(folders, hasMoreFolders)} description="여기 없는 폴더는 이 권한으로 쓸 수 없습니다."
                actions={<>
-                 <button className="secondary-button" disabled={loading || selectedPaths.length === 0} onClick={askRemoveFolders}>빼기</button>
+                 <button className="secondary-button" disabled={loading || selectedPaths.length === 0} onClick={askRemoveFolders}>삭제</button>
                  <button className="secondary-button" disabled={loading || selectedPaths.length !== 1} onClick={() => setOpenPanel('edit-folder')}>수정</button>
                  <button onClick={() => setOpenPanel('add-folder')}>폴더 추가</button>
                </>}>
@@ -227,7 +227,7 @@ export default function PermissionDetailPage({ permissionId }) {
       {tab === 'groups' && (
         <Panel title="이 권한을 가진 그룹" countText={countOf(groups, hasMoreGroups)} description="권한을 고치면 여기 있는 모든 그룹에 적용됩니다."
                actions={<>
-                 <button className="secondary-button" disabled={loading || selectedGroupIds.length === 0} onClick={askRemoveGroups}>빼기</button>
+                 <button className="secondary-button" disabled={loading || selectedGroupIds.length === 0} onClick={askRemoveGroups}>삭제</button>
                  <button onClick={() => setOpenPanel('add-groups')}>그룹에 주기</button>
                </>}>
           <SelectTable items={groups} keyName="id" columns={GROUP_COLUMNS}

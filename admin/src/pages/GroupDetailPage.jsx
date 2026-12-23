@@ -1,7 +1,7 @@
 // 사용자 그룹 상세 화면. 주소는 #groups/번호
-//   제목 오른쪽 : [이름 바꾸기], [삭제]
-//   [폴더 권한] 탭 : 그룹이 가진 권한. 체크하고 [빼기], [권한 추가]
-//   [사용자] 탭    : 그룹의 사람. 체크하고 [빼기], [사용자 추가]
+//   제목 오른쪽 : [이름 바꾸기], [그룹 삭제]
+//   [폴더 권한] 탭 : 그룹이 가진 권한. 체크하고 [삭제], [권한 추가]
+//   [사용자] 탭    : 그룹의 사람. 체크하고 [삭제], [사용자 추가]
 //   [변경 기록] 탭 : 이 그룹의 기록만                     (components/ChangeHistory.jsx)
 // 바꾸면 그 사람들의 다음 요청부터 바로 적용됩니다. (다시 로그인하지 않아도 됨)
 import { useEffect, useState } from 'react';
@@ -115,9 +115,9 @@ export default function GroupDetailPage({ groupId }) {
 
   function askRemovePermissions() {
     setQuestion({
-      title: '폴더 권한 빼기',
-      message: '폴더 권한 ' + selectedPermissionIds.length + '개를 이 그룹에서 뺄까요? 이 그룹 사람들은 그 폴더를 바로 쓸 수 없게 됩니다. (다른 권한이나 그룹으로 받았으면 그대로)',
-      confirmLabel: '빼기',
+      title: '그룹에서 폴더 권한 삭제',
+      message: '폴더 권한 ' + selectedPermissionIds.length + '개를 이 그룹에서 삭제할까요? 권한 자체는 남습니다. 이 그룹 사람들은 그 폴더를 바로 쓸 수 없게 됩니다. (다른 권한이나 그룹으로 받았으면 그대로)',
+      confirmLabel: '삭제',
       onConfirm: () => run(async () => {
         try {
           for (const permissionId of selectedPermissionIds) {
@@ -146,9 +146,9 @@ export default function GroupDetailPage({ groupId }) {
 
   function askRemoveMembers() {
     setQuestion({
-      title: '사용자 빼기',
-      message: '사용자 ' + selectedUsernames.length + '명을 이 그룹에서 뺄까요? 이 그룹이 가진 폴더를 바로 쓸 수 없게 됩니다. (다른 그룹으로 받았으면 그대로)',
-      confirmLabel: '빼기',
+      title: '그룹에서 사용자 삭제',
+      message: '사용자 ' + selectedUsernames.length + '명을 이 그룹에서 삭제할까요? 계정은 남습니다. 이 그룹이 가진 폴더를 바로 쓸 수 없게 됩니다. (다른 그룹으로 받았으면 그대로)',
+      confirmLabel: '삭제',
       onConfirm: () => run(async () => {
         try {
           for (const username of selectedUsernames) {
@@ -174,7 +174,7 @@ export default function GroupDetailPage({ groupId }) {
     <>
       <PageHeader menuItem={findMenuItem('groups')} name={group.name}>
         <button className="secondary-button" disabled={loading} onClick={() => setOpenPanel('rename')}>이름 바꾸기</button>
-        <button className="danger-button" disabled={loading} onClick={askDelete}>삭제</button>
+        <button className="danger-button" disabled={loading} onClick={askDelete}>그룹 삭제</button>
       </PageHeader>
       {errorMessage && openPanel === null && <p className="error-message">{errorMessage}</p>}
 
@@ -190,7 +190,7 @@ export default function GroupDetailPage({ groupId }) {
       {tab === 'permissions' && (
         <Panel title="폴더 권한" countText={countOf(permissions, false)} description="여러 권한을 가지면 합쳐집니다."
                actions={<>
-                 <button className="secondary-button" disabled={loading || selectedPermissionIds.length === 0} onClick={askRemovePermissions}>빼기</button>
+                 <button className="secondary-button" disabled={loading || selectedPermissionIds.length === 0} onClick={askRemovePermissions}>삭제</button>
                  <button onClick={() => setOpenPanel('add-permissions')}>권한 추가</button>
                </>}>
           <SelectTable items={permissions} keyName="id" columns={PERMISSION_COLUMNS}
@@ -202,7 +202,7 @@ export default function GroupDetailPage({ groupId }) {
       {tab === 'members' && (
         <Panel title="사용자" countText={countOf(members, hasMoreMembers)} description="한 사람이 여러 그룹에 속할 수 있습니다."
                actions={<>
-                 <button className="secondary-button" disabled={loading || selectedUsernames.length === 0} onClick={askRemoveMembers}>빼기</button>
+                 <button className="secondary-button" disabled={loading || selectedUsernames.length === 0} onClick={askRemoveMembers}>삭제</button>
                  <button onClick={() => setOpenPanel('add-members')}>사용자 추가</button>
                </>}>
           <SelectTable items={members} keyName="username" columns={USER_COLUMNS}
