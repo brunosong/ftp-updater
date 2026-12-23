@@ -12,11 +12,11 @@
 //   createUser(…) disableUser(번호) enableUser(번호) resetPassword(번호)   계정 바꾸기
 //   changeAdmin(번호, 관리자인지)   관리자로 정하기, 빼기
 //   getUserChanges(…)         한 사람의 계정 변경 기록
-//   getGroups(…) createGroup(…) deleteGroup(…)                          권한 그룹
+//   getGroups(…) createGroup(…) deleteGroup(…)                          폴더 권한 그룹
 //   changeGroupUploadModes(…)  그룹이 쓸 수 있는 접속 (일반/트랜스코딩)
 //   getGroupFolders(…) allowGroupFolder(…) disallowGroupFolder(…)       그룹이 쓸 수 있는 폴더
 //   getGroupMembers(…) addGroupMember(…) removeGroupMember(…)           그룹의 사람
-//   getPermissionChanges(…)   권한 변경 기록
+//   getPermissionChanges(…)   폴더 권한 변경 기록
 //
 // 로그인 토큰은 브라우저 탭을 닫으면 사라지는 곳(sessionStorage)에 둡니다.
 // 서버는 둘입니다. 사용자·권한 관리는 관리자 서버(admin-api), 나머지는 API 서버(api).
@@ -249,7 +249,7 @@ export async function removeGroupMember(groupId, username) {
   await postWithToken(GROUPS_URL + '/' + groupId + '/members/remove', { username: username });
 }
 
-/** 권한 변경 기록 (최근 것부터). groupId 가 null 이면 모든 그룹 */
+/** 폴더 권한 변경 기록 (최근 것부터). groupId 가 null 이면 모든 그룹 */
 export async function getPermissionChanges(groupId, beforeId, size) {
   let url = pageUrl(ADMIN_API_URL + '/api/admin/permission-changes', size, 'beforeId', beforeId);
   if (groupId !== null) {

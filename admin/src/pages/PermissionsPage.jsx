@@ -1,13 +1,13 @@
-// 권한 화면: 누가 어느 폴더에서 무엇을 할 수 있는지 정합니다. 사람마다가 아니라 그룹에 정합니다.
+// 폴더 권한 화면: 누가 어느 폴더에서 무엇을 할 수 있는지 정합니다. 사람마다가 아니라 그룹에 정합니다.
 //
 //   왼쪽    : 그룹 목록, 새 그룹 칸, [더 보기]                    (components/GroupList.jsx)
 //   오른쪽  : 고른 그룹. 탭 넷
 //             [폴더]      쓸 수 있는 폴더 표                      (components/GroupFolders.jsx)
 //             [사람]      그룹의 사람 표                          (components/GroupMembers.jsx)
 //             [접속]      올릴 때 쓸 수 있는 접속 (일반/트랜스코딩) (components/GroupUploadModes.jsx)
-//             [변경 기록] 이 그룹의 권한 변경 기록                (components/PermissionChangeTable.jsx)
+//             [변경 기록] 이 그룹의 폴더 권한 변경 기록                (components/PermissionChangeTable.jsx)
 //
-// 모든 그룹의 변경 기록은 권한 변경 기록 화면(pages/PermissionChangesPage.jsx)에 있습니다.
+// 모든 그룹의 변경 기록은 폴더 권한 변경 기록 화면(pages/PermissionChangesPage.jsx)에 있습니다.
 //
 // 규칙: 기본은 막힘. 속한 그룹에 허용된 폴더(와 그 아래 폴더)만 쓸 수 있습니다. 관리자도 같습니다.
 // 바꾸면 그 사람의 다음 요청부터 바로 적용됩니다. (다시 로그인하지 않아도 됨)

@@ -12,7 +12,7 @@ export default defineConfig({
   server: {
     port: 18091,
     proxy: {
-      '/api/admin/permission': 'http://localhost:18092', // 권한 그룹과 변경 기록
+      '/api/admin/permission': 'http://localhost:18092', // 폴더 권한 그룹과 변경 기록
       '/api/admin/users': 'http://localhost:18092', // 위에 적은 것이 먼저라서 '/api' 보다 위에 둡니다
       '/api': 'http://localhost:18090',
     },

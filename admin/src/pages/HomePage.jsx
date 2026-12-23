@@ -2,7 +2,7 @@
 //
 //   위쪽   : 숫자 카드 넷 (누르면 그 화면으로)                (components/SummaryCard.jsx)
 //   왼쪽   : 최근 파일 작업 10건                              (components/RecentRecords.jsx)
-//   오른쪽 : 최근 권한 변경 8건                               (components/RecentPermissionChanges.jsx)
+//   오른쪽 : 최근 폴더 권한 변경 8건                               (components/RecentPermissionChanges.jsx)
 //
 // 기록이 1억 줄이어도 느려지지 않게 전체를 세지 않습니다. 100건까지만 불러와서 그보다 많으면 "100건 이상"으로 보여줍니다.
 // 서버가 둘(api, admin-api)이라 한쪽이 꺼져 있어도 나머지는 보이게, 칸마다 따로 불러옵니다.
@@ -57,7 +57,7 @@ export default function HomePage() {
                      note={lastCheckNote(scans, lastCheck)}
                      warning={lastCheck !== null && (lastCheck.mismatchCount > 0 || lastCheck.status === 'FAILED')} />
         <SummaryCard title="사용자" value={countText(users, '명')} note={disabledNote(users)} menuId="users" />
-        <SummaryCard title="권한 그룹" value={countText(groups, '개')} note="폴더와 접속을 정하는 단위" menuId="permissions" />
+        <SummaryCard title="폴더 권한 그룹" value={countText(groups, '개')} note="폴더와 접속을 정하는 단위" menuId="permissions" />
       </div>
 
       <div className="home-columns">
@@ -71,7 +71,7 @@ export default function HomePage() {
 
         <section className="card">
           <div className="card-header">
-            <h2>최근 권한 변경</h2>
+            <h2>최근 폴더 권한 변경</h2>
             <a href="#permission-changes">모두 보기</a>
           </div>
           {changes === null ? <p className="center-message">-</p> : <RecentPermissionChanges changes={changes} />}

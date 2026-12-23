@@ -603,7 +603,7 @@ input[type='checkbox'] {
   box-shadow: -6px 0 20px rgba(20, 30, 50, 0.14);
 }
 
-/* ═════════════ 그룹과 권한 화면 (pages/PermissionsPage.jsx) ═════════════ */
+/* ═════════════ 폴더 권한 화면 (pages/PermissionsPage.jsx) ═════════════ */
 
 .permission-layout {
   display: flex;

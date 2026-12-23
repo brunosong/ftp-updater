@@ -1,9 +1,9 @@
-// 권한 변경 기록 표. 한 줄 = 누가 · 언제 · 어디서 · 어느 그룹을 · 어떻게. 최근 것이 위.
+// 폴더 권한 변경 기록 표. 한 줄 = 누가 · 언제 · 어디서 · 어느 그룹을 · 어떻게. 최근 것이 위.
 import { formatDateTime, permissionChangeLabel, permissionTargetText } from '../format.js';
 
 export default function PermissionChangeTable({ changes }) {
   if (changes.length === 0) {
-    return <p className="center-message">권한 변경 기록이 없습니다.</p>;
+    return <p className="center-message">폴더 권한 변경 기록이 없습니다.</p>;
   }
 
   return (

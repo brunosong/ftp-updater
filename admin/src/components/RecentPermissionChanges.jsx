@@ -1,9 +1,9 @@
-// 대시보드의 "최근 권한 변경" 표. 자세한 칸은 권한 변경 기록 화면(PermissionChangeTable.jsx)에 있습니다.
+// 대시보드의 "최근 폴더 권한 변경" 표. 자세한 칸은 폴더 권한 변경 기록 화면(PermissionChangeTable.jsx)에 있습니다.
 import { formatDateTime, permissionChangeLabel, permissionTargetText } from '../format.js';
 
 export default function RecentPermissionChanges({ changes }) {
   if (changes.length === 0) {
-    return <p className="center-message">권한을 바꾼 기록이 없습니다.</p>;
+    return <p className="center-message">폴더 권한을 바꾼 기록이 없습니다.</p>;
   }
 
   return (

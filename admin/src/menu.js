@@ -16,14 +16,14 @@ export const MENU_GROUPS = [
     title: '기록',
     items: [
       { id: 'records', label: '파일 기록', icon: 'file', description: '누가 언제 어떤 파일을 올리고, 받고, 옮기고, 지웠는지 찾습니다.' },
-      { id: 'permission-changes', label: '권한 변경 기록', icon: 'history', description: '어느 관리자가 언제 권한을 어떻게 바꿨는지 봅니다.' },
+      { id: 'permission-changes', label: '폴더 권한 변경 기록', icon: 'history', description: '어느 관리자가 언제 폴더 권한을 어떻게 바꿨는지 봅니다.' },
     ],
   },
   {
     title: '관리',
     items: [
       { id: 'users', label: '사용자', icon: 'users', description: '로그인할 수 있는 계정을 만들고, 막고, 관리자를 정합니다.' },
-      { id: 'permissions', label: '그룹과 권한', icon: 'lock', description: '그룹마다 쓸 수 있는 폴더와 접속을 정하고 사람을 넣습니다.' },
+      { id: 'permissions', label: '폴더 권한', icon: 'lock', description: '그룹마다 쓸 수 있는 폴더와 접속을 정하고 사람을 넣습니다.' },
       { id: 'storage-scans', label: '저장소 점검', icon: 'storage', description: '저장소에 실제로 있는 파일과 파일 목록이 맞는지 확인합니다.' },
     ],
   },
