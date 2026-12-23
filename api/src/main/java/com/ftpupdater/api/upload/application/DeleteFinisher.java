@@ -1,9 +1,9 @@
 package com.ftpupdater.api.upload.application;
 
 import com.ftpupdater.api.upload.application.port.out.PendingDeletePort;
-import com.ftpupdater.api.upload.application.port.out.SaveFileRecordPort;
+import com.ftpupdater.api.record.FileRecorder;
 import com.ftpupdater.api.upload.application.port.out.SaveStoredFilePort;
-import com.ftpupdater.api.upload.domain.FileRecord;
+import com.ftpupdater.api.record.FileRecord;
 import com.ftpupdater.api.upload.domain.PendingDelete;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -23,14 +23,14 @@ class DeleteFinisher {
 
     private final PendingDeletePort pendingDeletePort;
     private final SaveStoredFilePort saveStoredFilePort;
-    private final SaveFileRecordPort saveRecordPort;
+    private final FileRecorder fileRecorder;
     private final TransactionTemplate transaction;
 
     DeleteFinisher(PendingDeletePort pendingDeletePort, SaveStoredFilePort saveStoredFilePort,
-                   SaveFileRecordPort saveRecordPort, TransactionTemplate transaction) {
+                   FileRecorder fileRecorder, TransactionTemplate transaction) {
         this.pendingDeletePort = pendingDeletePort;
         this.saveStoredFilePort = saveStoredFilePort;
-        this.saveRecordPort = saveRecordPort;
+        this.fileRecorder = fileRecorder;
         this.transaction = transaction;
     }
 
@@ -46,6 +46,6 @@ class DeleteFinisher {
         if (!saveStoredFilePort.deleteFile(pending.folderPath(), pending.fileName())) {
             return Optional.empty(); // 다른 사람이 같은 파일을 먼저 지우고 기록함
         }
-        return Optional.of(saveRecordPort.save(pending.toRecord()));
+        return Optional.of(fileRecorder.save(pending.toRecord()));
     }
 }

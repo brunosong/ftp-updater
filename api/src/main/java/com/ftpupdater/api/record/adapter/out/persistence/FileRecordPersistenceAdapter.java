@@ -1,12 +1,11 @@
-package com.ftpupdater.api.upload.adapter.out.persistence;
+package com.ftpupdater.api.record.adapter.out.persistence;
 
-import com.ftpupdater.api.upload.application.port.in.FileHistoryCondition;
-import com.ftpupdater.api.upload.application.port.in.FileRecordPosition;
-import com.ftpupdater.api.upload.application.port.in.FileRecordSearchCondition;
-import com.ftpupdater.api.upload.application.port.out.LoadFileRecordPort;
-import com.ftpupdater.api.upload.application.port.out.SaveFileRecordPort;
-import com.ftpupdater.api.upload.domain.FileRecord;
-import com.ftpupdater.api.upload.domain.FolderPaths;
+import com.ftpupdater.api.record.application.port.in.FileHistoryCondition;
+import com.ftpupdater.api.record.application.port.in.FileRecordPosition;
+import com.ftpupdater.api.record.application.port.in.FileRecordSearchCondition;
+import com.ftpupdater.api.record.application.port.out.LoadFileRecordPort;
+import com.ftpupdater.api.record.application.port.out.SaveFileRecordPort;
+import com.ftpupdater.api.record.FileRecord;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import org.springframework.stereotype.Component;
@@ -25,7 +24,10 @@ import java.util.Map;
 class FileRecordPersistenceAdapter implements SaveFileRecordPort, LoadFileRecordPort {
 
     /** 옮김 줄에만 만든 작은 인덱스를 타려면, 쿼리에도 "작업이 옮김"이라고 값으로 적혀 있어야 합니다. */
-    private static final String IS_MOVE = "r.action = com.ftpupdater.api.upload.domain.FileAction.MOVE";
+    private static final String IS_MOVE = "r.action = com.ftpupdater.api.record.FileAction.MOVE";
+
+    /** 맨 위 폴더. 이 폴더로 검색하면 전체입니다. */
+    private static final String ROOT_FOLDER = "/";
 
     private final FileRecordJpaRepository repository;
     private final EntityManager entityManager;
@@ -65,7 +67,7 @@ class FileRecordPersistenceAdapter implements SaveFileRecordPort, LoadFileRecord
             jpql.append(" and r.username = :username");
             parameters.put("username", condition.username());
         }
-        if (condition.folderPath() != null && !FolderPaths.ROOT.equals(condition.folderPath())) {
+        if (condition.folderPath() != null && !ROOT_FOLDER.equals(condition.folderPath())) {
             // 그 폴더 자신 + 하위 폴더 + 그 폴더에서 옮겨 나간 기록 ("/" 는 전체라서 조건 없음)
             jpql.append(" and (r.folderPath = :folderPath or r.folderPath like :folderChildren escape '\\'")
                 .append(" or (" + IS_MOVE + " and (r.fromFolderPath = :folderPath")

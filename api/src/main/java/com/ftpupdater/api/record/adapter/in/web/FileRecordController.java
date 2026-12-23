@@ -1,12 +1,13 @@
-package com.ftpupdater.api.upload.adapter.in.web;
+package com.ftpupdater.api.record.adapter.in.web;
 
-import com.ftpupdater.api.upload.application.port.in.FileHistoryCondition;
-import com.ftpupdater.api.upload.application.port.in.FileRecordPosition;
-import com.ftpupdater.api.upload.application.port.in.FileRecordSearchCondition;
-import com.ftpupdater.api.upload.application.port.in.InvalidRecordSearchException;
-import com.ftpupdater.api.upload.application.port.in.SearchFileRecordsUseCase;
-import com.ftpupdater.api.upload.domain.FileAction;
-import com.ftpupdater.api.upload.domain.FileRecord;
+import com.ftpupdater.api.record.application.port.in.FileHistoryCondition;
+import com.ftpupdater.api.record.application.port.in.FileRecordPosition;
+import com.ftpupdater.api.record.application.port.in.FileRecordSearchCondition;
+import com.ftpupdater.api.record.application.port.in.InvalidRecordSearchException;
+import com.ftpupdater.api.record.application.port.in.SearchFileRecordsUseCase;
+import com.ftpupdater.api.record.FileAction;
+import com.ftpupdater.api.record.FileRecord;
+import com.ftpupdater.api.record.FileRecordResponse;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;

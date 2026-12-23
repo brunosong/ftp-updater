@@ -295,16 +295,19 @@ SELECT * FROM stored_file WHERE folder_path = '/images' AND file_name > :마지�
 flowchart LR
     auth["🔐 auth (인증)<br/>로그인, 토큰 발급, 보안 설정"]
     user["👤 user (사용자)<br/>계정 저장, 비밀번호 확인"]
-    upload["📝 upload (업로드 기록)<br/>누가·언제·무엇을 기록, 검색"]
+    upload["📁 upload (파일)<br/>올리기·내려받기·옮기기·삭제, 목록"]
+    record["📝 record (기록)<br/>누가·언제·무엇을 기록, 검색"]
     common["🧰 common (공통)<br/>오류 응답, 요청 로그"]
 
     auth -- "UserAuthentication<br/>(공개 인터페이스만)" --> user
     auth --> common
+    upload -- "FileRecorder<br/>(기록 남기기)" --> record
     upload --> common
+    record --> common
 ```
 
 - `auth` 는 `user` 의 DB 테이블이나 내부 클래스를 **모릅니다.** `user` 가 공개한 `UserAuthentication` 인터페이스만 씁니다.
-- `upload` 는 다른 모듈을 쓰지 않습니다. "누가"는 Spring Security 가 검증한 토큰에서 바로 꺼냅니다.
+- `upload` 는 `record` 가 공개한 `FileRecorder` 로만 기록을 남깁니다. `record` 는 파일을 어떻게 올리고 받는지 모릅니다. "누가"는 Spring Security 가 검증한 토큰에서 바로 꺼냅니다.
 - 이 규칙은 각 모듈의 `package-info.java` 에 적혀 있고, **테스트(`ModularityTests`)가 자동으로 검사**합니다. 규칙을 어기면 테스트가 실패합니다.
 
 ### 모듈 안쪽: 헥사고날 아키텍처
@@ -437,7 +440,7 @@ cp src/main/resources/application-local.yaml.example src/main/resources/applicat
 # 2) 서버 실행 (http://localhost:18090)
 ./gradlew bootRun
 
-# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 파일 API(올리기·목록·내려받기·삭제·옮기기·기록) + SFTP + 기록 파티션, 44개)
+# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 파일 API(올리기·목록·내려받기·삭제·옮기기·기록) + SFTP + 기록 파티션, 68개)
 #   도커 DB 가 켜져 있어야 합니다. 테스트 DB 를 비우고 Flyway 로 다시 만든 뒤 검사합니다.
 #   가짜 SFTP 서버를 직접 띄워서 실제 저장까지 확인합니다.
 ./gradlew test
@@ -549,11 +552,16 @@ ftp-updater/
 │     │  ├─ domain/                         User (순수 자바)
 │     │  ├─ application/                    유스케이스, 포트
 │     │  └─ adapter/                        DB 저장, BCrypt
-│     ├─ upload/                         📝 업로드 모듈 (올리기·내려받기·삭제, 기록, 파일 목록)
-│     │  ├─ domain/                         FileRecord (기록 한 줄), StoredFile (목록의 파일 한 개)
+│     ├─ record/                         📝 기록 모듈 (남기기, 검색, 달 파티션)
+│     │  ├─ FileRecorder.java               다른 모듈이 기록을 남기는 창구
+│     │  ├─ FileRecord.java, FileAction.java  기록 한 줄, 작업 종류
+│     │  ├─ application/                    FileRecorderService, FileRecordService, 포트
+│     │  └─ adapter/                        FileRecordController (HTTP), DB 저장·검색·파티션
+│     ├─ upload/                         📁 업로드 모듈 (올리기·내려받기·옮기기·삭제, 파일 목록)
+│     │  ├─ domain/                         StoredFile (목록의 파일 한 개) 등
 │     │  ├─ application/                    UploadFileService, DownloadFileService, DeleteFileService,
-│     │  │                                  FileListService, FileRecordService, 포트
-│     │  ├─ adapter/in/web/                 FileController, FileRecordController (HTTP)
+│     │  │                                  FileListService, 포트
+│     │  ├─ adapter/in/web/                 FileController 등 (HTTP)
 │     │  ├─ adapter/out/persistence/        DB 저장, 검색 쿼리
 │     │  └─ adapter/out/sftp/               SftpFileStorage (SFTP 저장·읽기·삭제, 서버 지문 확인)
 │     └─ common/                         🧰 공통 (오류 응답, 요청 로그)

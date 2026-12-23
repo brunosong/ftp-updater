@@ -8,9 +8,9 @@ import com.ftpupdater.api.upload.application.port.out.DirectDownloadPort;
 import com.ftpupdater.api.upload.application.port.out.DirectDownloadTarget;
 import com.ftpupdater.api.upload.application.port.out.FileStoragePort;
 import com.ftpupdater.api.upload.application.port.out.LoadStoredFilePort;
-import com.ftpupdater.api.upload.application.port.out.SaveFileRecordPort;
-import com.ftpupdater.api.upload.domain.FileAction;
-import com.ftpupdater.api.upload.domain.FileRecord;
+import com.ftpupdater.api.record.FileRecorder;
+import com.ftpupdater.api.record.FileAction;
+import com.ftpupdater.api.record.FileRecord;
 import com.ftpupdater.api.upload.domain.StoredFile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,14 +42,14 @@ class DownloadFileService implements DownloadFileUseCase {
     private final FileStoragePort fileStorage;
     private final Optional<DirectDownloadPort> directDownloadPort; // 저장소가 SFTP 이면 비어 있음
     private final LoadStoredFilePort loadStoredFilePort;
-    private final SaveFileRecordPort saveRecordPort;
+    private final FileRecorder fileRecorder;
 
     DownloadFileService(FileStoragePort fileStorage, Optional<DirectDownloadPort> directDownloadPort,
-                        LoadStoredFilePort loadStoredFilePort, SaveFileRecordPort saveRecordPort) {
+                        LoadStoredFilePort loadStoredFilePort, FileRecorder fileRecorder) {
         this.fileStorage = fileStorage;
         this.directDownloadPort = directDownloadPort;
         this.loadStoredFilePort = loadStoredFilePort;
-        this.saveRecordPort = saveRecordPort;
+        this.fileRecorder = fileRecorder;
     }
 
     @Override
@@ -95,6 +95,6 @@ class DownloadFileService implements DownloadFileUseCase {
         FileRecord record = FileRecord.create(requester.username(), requester.displayName(), FileAction.DOWNLOAD,
                 file.folderPath(), file.fileName(), file.fileSize(), requester.clientIp(), requester.clientVersion(),
                 Instant.now());
-        return saveRecordPort.save(record);
+        return fileRecorder.save(record);
     }
 }

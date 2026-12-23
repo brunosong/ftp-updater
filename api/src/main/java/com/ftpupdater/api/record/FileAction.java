@@ -1,4 +1,4 @@
-package com.ftpupdater.api.upload.domain;
+package com.ftpupdater.api.record;
 
 /**
  * [도메인] 기록에 남기는 작업 종류.

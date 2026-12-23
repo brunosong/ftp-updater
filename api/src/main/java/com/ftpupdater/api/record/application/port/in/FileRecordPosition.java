@@ -1,4 +1,4 @@
-package com.ftpupdater.api.upload.application.port.in;
+package com.ftpupdater.api.record.application.port.in;
 
 import java.time.Instant;
 

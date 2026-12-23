@@ -1,5 +1,6 @@
 package com.ftpupdater.api.upload.adapter.in.web;
 
+import com.ftpupdater.api.record.FileRecordResponse;
 import com.ftpupdater.api.upload.application.port.in.BrowseFilesUseCase;
 import com.ftpupdater.api.upload.application.port.in.DeleteFileUseCase;
 import com.ftpupdater.api.upload.application.port.in.DownloadFileUseCase;
@@ -8,7 +9,7 @@ import com.ftpupdater.api.upload.application.port.in.MoveResult;
 import com.ftpupdater.api.upload.application.port.in.MoveUseCase;
 import com.ftpupdater.api.upload.application.port.in.Requester;
 import com.ftpupdater.api.upload.application.port.in.UploadFileUseCase;
-import com.ftpupdater.api.upload.domain.FileRecord;
+import com.ftpupdater.api.record.FileRecord;
 import com.ftpupdater.api.upload.domain.StoredFile;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

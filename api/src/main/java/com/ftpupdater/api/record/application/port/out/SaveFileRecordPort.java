@@ -1,6 +1,6 @@
-package com.ftpupdater.api.upload.application.port.out;
+package com.ftpupdater.api.record.application.port.out;
 
-import com.ftpupdater.api.upload.domain.FileRecord;
+import com.ftpupdater.api.record.FileRecord;
 
 /**
  * [출력 포트] 기록 저장 (DB).

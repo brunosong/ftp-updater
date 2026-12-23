@@ -1,5 +1,7 @@
 package com.ftpupdater.api.upload.domain;
 
+import com.ftpupdater.api.record.FileAction;
+import com.ftpupdater.api.record.FileRecord;
 import java.time.Instant;
 
 /**

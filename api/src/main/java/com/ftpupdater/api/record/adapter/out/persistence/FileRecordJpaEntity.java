@@ -1,6 +1,6 @@
-package com.ftpupdater.api.upload.adapter.out.persistence;
+package com.ftpupdater.api.record.adapter.out.persistence;
 
-import com.ftpupdater.api.upload.domain.FileAction;
+import com.ftpupdater.api.record.FileAction;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

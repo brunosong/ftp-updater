@@ -1,8 +1,8 @@
 package com.ftpupdater.api;
 
-import com.ftpupdater.api.upload.application.port.out.SaveFileRecordPort;
-import com.ftpupdater.api.upload.domain.FileAction;
-import com.ftpupdater.api.upload.domain.FileRecord;
+import com.ftpupdater.api.record.FileRecorder;
+import com.ftpupdater.api.record.FileAction;
+import com.ftpupdater.api.record.FileRecord;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -30,7 +30,7 @@ class FileRecordPartitionTests {
     private JdbcTemplate jdbcTemplate;
 
     @Autowired
-    private SaveFileRecordPort saveFileRecordPort;
+    private FileRecorder fileRecorder;
 
     private static String partitionName(YearMonth month) {
         return "file_record_" + month.format(NAME_FORMAT);
@@ -56,7 +56,7 @@ class FileRecordPartitionTests {
 
     @Test
     void 기록은_그_달_파티션에_들어가고_기본_파티션은_비어_있다() {
-        FileRecord saved = saveFileRecordPort.save(FileRecord.create("kim", "kim님", FileAction.NEW,
+        FileRecord saved = fileRecorder.save(FileRecord.create("kim", "kim님", FileAction.NEW,
                 "/파티션확인", "a.txt", 10, "127.0.0.1", "1.0", Instant.now()));
 
         String partition = jdbcTemplate.queryForObject(
@@ -70,9 +70,9 @@ class FileRecordPartitionTests {
 
     @Test
     void 기록_번호는_시퀀스로_겹치지_않게_매겨진다() {
-        FileRecord first = saveFileRecordPort.save(FileRecord.create("kim", "kim님", FileAction.DOWNLOAD,
+        FileRecord first = fileRecorder.save(FileRecord.create("kim", "kim님", FileAction.DOWNLOAD,
                 "/파티션확인", "b.txt", 1, "127.0.0.1", "1.0", Instant.now()));
-        FileRecord second = saveFileRecordPort.save(FileRecord.create("kim", "kim님", FileAction.DOWNLOAD,
+        FileRecord second = fileRecorder.save(FileRecord.create("kim", "kim님", FileAction.DOWNLOAD,
                 "/파티션확인", "b.txt", 1, "127.0.0.1", "1.0", Instant.now()));
 
         assertThat(second.id()).isGreaterThan(first.id());

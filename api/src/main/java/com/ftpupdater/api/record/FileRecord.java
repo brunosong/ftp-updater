@@ -1,4 +1,4 @@
-package com.ftpupdater.api.upload.domain;
+package com.ftpupdater.api.record;
 
 import java.time.Instant;
 

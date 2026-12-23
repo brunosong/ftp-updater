@@ -1,4 +1,4 @@
-package com.ftpupdater.api.upload.application.port.in;
+package com.ftpupdater.api.record.application.port.in;
 
 /**
  * 파일 하나의 이력 조건. 기간 없이 처음부터 끝까지 봅니다.

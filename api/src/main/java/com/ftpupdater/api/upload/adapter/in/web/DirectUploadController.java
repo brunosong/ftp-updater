@@ -1,9 +1,10 @@
 package com.ftpupdater.api.upload.adapter.in.web;
 
+import com.ftpupdater.api.record.FileRecordResponse;
 import com.ftpupdater.api.upload.application.port.in.DirectUploadUseCase;
 import com.ftpupdater.api.upload.application.port.in.Requester;
 import com.ftpupdater.api.upload.application.port.in.StartedUpload;
-import com.ftpupdater.api.upload.domain.FileRecord;
+import com.ftpupdater.api.record.FileRecord;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;

@@ -72,7 +72,7 @@ flowchart LR
 
 ### 2단계: 만들기 (브랜치 `nas-audit-log`) ⬜
 1. ⬜ Flyway V2: `file_record.source`, `received_at`, 중복 막기 키 / 원본 로그 표 `nas_log_raw` (월 파티션)
-2. ⬜ upload 모듈 맨 위 패키지에 공개 창구 (예: `FileActivityRecorder`) — naslog 가 upload 내부를 몰라도 기록할 수 있게 (Modulith 규칙)
+2. ✅ 기록을 남기는 공개 창구: `record` 모듈의 `FileRecorder` (2026-12-23, D35) — naslog 가 upload 를 몰라도 기록할 수 있게 (Modulith 규칙)
 3. ⬜ naslog 모듈: `adapter/in/syslog` (TCP 받기) → `application` (해석·걸러내기·작업 판단) → upload 공개 창구
 4. ⬜ 해석기: 0단계 샘플 그대로를 테스트 재료로
 5. ⬜ 관리자 페이지: 출처(API / NAS) 칸과 거르기

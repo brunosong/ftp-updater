@@ -1,6 +1,6 @@
 package com.ftpupdater.api.upload.application.port.in;
 
-import com.ftpupdater.api.upload.domain.FileRecord;
+import com.ftpupdater.api.record.FileRecord;
 
 /**
  * [입력 포트] 파일 지우기. 저장소와 파일 목록(DB)에서 지우고, 기록을 남깁니다.

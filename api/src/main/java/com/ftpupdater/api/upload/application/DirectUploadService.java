@@ -13,10 +13,10 @@ import com.ftpupdater.api.upload.application.port.out.FileStorageException;
 import com.ftpupdater.api.upload.application.port.out.LoadStoredFilePort;
 import com.ftpupdater.api.upload.application.port.out.PendingUploadPort;
 import com.ftpupdater.api.upload.application.port.out.RelayUploadPort;
-import com.ftpupdater.api.upload.application.port.out.SaveFileRecordPort;
+import com.ftpupdater.api.record.FileRecorder;
 import com.ftpupdater.api.upload.application.port.out.SaveStoredFilePort;
-import com.ftpupdater.api.upload.domain.FileAction;
-import com.ftpupdater.api.upload.domain.FileRecord;
+import com.ftpupdater.api.record.FileAction;
+import com.ftpupdater.api.record.FileRecord;
 import com.ftpupdater.api.upload.domain.PendingUpload;
 import com.ftpupdater.api.upload.domain.StoredFile;
 import org.slf4j.Logger;
@@ -67,17 +67,17 @@ class DirectUploadService implements DirectUploadUseCase {
     private final PendingUploadPort pendingUploadPort;
     private final LoadStoredFilePort loadStoredFilePort;
     private final SaveStoredFilePort saveStoredFilePort;
-    private final SaveFileRecordPort saveRecordPort;
+    private final FileRecorder fileRecorder;
 
     DirectUploadService(Optional<DirectUploadPort> directUploadPort, Optional<RelayUploadPort> relayUploadPort,
                         PendingUploadPort pendingUploadPort, LoadStoredFilePort loadStoredFilePort,
-                        SaveStoredFilePort saveStoredFilePort, SaveFileRecordPort saveRecordPort) {
+                        SaveStoredFilePort saveStoredFilePort, FileRecorder fileRecorder) {
         this.directUploadPort = directUploadPort;
         this.relayUploadPort = relayUploadPort;
         this.pendingUploadPort = pendingUploadPort;
         this.loadStoredFilePort = loadStoredFilePort;
         this.saveStoredFilePort = saveStoredFilePort;
-        this.saveRecordPort = saveRecordPort;
+        this.fileRecorder = fileRecorder;
     }
 
     // ═════════════════════════ 1) 시작: 주소 발급 ═════════════════════════
@@ -148,7 +148,7 @@ class DirectUploadService implements DirectUploadUseCase {
         FileRecord record = FileRecord.create(requester.username(), requester.displayName(), action,
                 pending.folderPath(), pending.fileName(), pending.fileSize(),
                 requester.clientIp(), requester.clientVersion(), completedAt);
-        FileRecord saved = saveRecordPort.save(record);
+        FileRecord saved = fileRecorder.save(record);
 
         log.info("직접 올리기 완료 {} → 기록 #{} ({}): {} → {}/{} ({}바이트)", uploadId, saved.id(), action,
                 requester.username(), pending.folderPath(), pending.fileName(), pending.fileSize());

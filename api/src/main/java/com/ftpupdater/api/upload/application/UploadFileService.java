@@ -5,10 +5,10 @@ import com.ftpupdater.api.upload.application.port.in.UploadFileUseCase;
 import com.ftpupdater.api.upload.application.port.out.FileStoragePort;
 import com.ftpupdater.api.upload.application.port.out.LoadStoredFilePort;
 import com.ftpupdater.api.upload.application.port.out.RelayUploadPort;
-import com.ftpupdater.api.upload.application.port.out.SaveFileRecordPort;
+import com.ftpupdater.api.record.FileRecorder;
 import com.ftpupdater.api.upload.application.port.out.SaveStoredFilePort;
-import com.ftpupdater.api.upload.domain.FileAction;
-import com.ftpupdater.api.upload.domain.FileRecord;
+import com.ftpupdater.api.record.FileAction;
+import com.ftpupdater.api.record.FileRecord;
 import com.ftpupdater.api.upload.domain.StoredFile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,16 +39,16 @@ class UploadFileService implements UploadFileUseCase {
     private final Optional<RelayUploadPort> relayUploadPort; // app.storage.upload-via 가 ftp 일 때만 있음
     private final LoadStoredFilePort loadStoredFilePort;
     private final SaveStoredFilePort saveStoredFilePort;
-    private final SaveFileRecordPort saveRecordPort;
+    private final FileRecorder fileRecorder;
 
     UploadFileService(FileStoragePort fileStorage, Optional<RelayUploadPort> relayUploadPort,
                       LoadStoredFilePort loadStoredFilePort, SaveStoredFilePort saveStoredFilePort,
-                      SaveFileRecordPort saveRecordPort) {
+                      FileRecorder fileRecorder) {
         this.fileStorage = fileStorage;
         this.relayUploadPort = relayUploadPort;
         this.loadStoredFilePort = loadStoredFilePort;
         this.saveStoredFilePort = saveStoredFilePort;
-        this.saveRecordPort = saveRecordPort;
+        this.fileRecorder = fileRecorder;
     }
 
     @Override
@@ -69,7 +69,7 @@ class UploadFileService implements UploadFileUseCase {
         // 4) 기록
         FileRecord record = FileRecord.create(requester.username(), requester.displayName(), action,
                 folderPath, fileName, fileSize, requester.clientIp(), requester.clientVersion(), now);
-        FileRecord saved = saveRecordPort.save(record);
+        FileRecord saved = fileRecorder.save(record);
 
         log.info("올리기 #{} ({}): {} → {}/{} ({}바이트)", saved.id(), action, requester.username(),
                 folderPath, fileName, fileSize);

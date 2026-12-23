@@ -9,9 +9,9 @@ import com.ftpupdater.api.upload.application.port.in.StoredFileNotFoundException
 import com.ftpupdater.api.upload.application.port.in.StoredFolderNotFoundException;
 import com.ftpupdater.api.upload.application.port.out.FileStoragePort;
 import com.ftpupdater.api.upload.application.port.out.LoadStoredFilePort;
-import com.ftpupdater.api.upload.application.port.out.SaveFileRecordPort;
+import com.ftpupdater.api.record.FileRecorder;
 import com.ftpupdater.api.upload.application.port.out.SaveStoredFilePort;
-import com.ftpupdater.api.upload.domain.FileRecord;
+import com.ftpupdater.api.record.FileRecord;
 import com.ftpupdater.api.upload.domain.FolderPaths;
 import com.ftpupdater.api.upload.domain.StoredFile;
 import org.slf4j.Logger;
@@ -41,14 +41,14 @@ class MoveService implements MoveUseCase {
     private final FileStoragePort fileStorage;
     private final LoadStoredFilePort loadStoredFilePort;
     private final SaveStoredFilePort saveStoredFilePort;
-    private final SaveFileRecordPort saveRecordPort;
+    private final FileRecorder fileRecorder;
 
     MoveService(FileStoragePort fileStorage, LoadStoredFilePort loadStoredFilePort,
-                SaveStoredFilePort saveStoredFilePort, SaveFileRecordPort saveRecordPort) {
+                SaveStoredFilePort saveStoredFilePort, FileRecorder fileRecorder) {
         this.fileStorage = fileStorage;
         this.loadStoredFilePort = loadStoredFilePort;
         this.saveStoredFilePort = saveStoredFilePort;
-        this.saveRecordPort = saveRecordPort;
+        this.fileRecorder = fileRecorder;
     }
 
     // ═════════════════════════ 파일 하나 ═════════════════════════
@@ -138,6 +138,6 @@ class MoveService implements MoveUseCase {
         FileRecord record = FileRecord.createMove(requester.username(), requester.displayName(),
                 file.folderPath(), newFolderPath, file.fileName(), file.fileSize(),
                 requester.clientIp(), requester.clientVersion(), now, moveId);
-        saveRecordPort.save(record);
+        fileRecorder.save(record);
     }
 }

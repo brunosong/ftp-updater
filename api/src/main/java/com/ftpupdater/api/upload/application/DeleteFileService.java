@@ -6,7 +6,7 @@ import com.ftpupdater.api.upload.application.port.in.StoredFileNotFoundException
 import com.ftpupdater.api.upload.application.port.out.FileStoragePort;
 import com.ftpupdater.api.upload.application.port.out.LoadStoredFilePort;
 import com.ftpupdater.api.upload.application.port.out.PendingDeletePort;
-import com.ftpupdater.api.upload.domain.FileRecord;
+import com.ftpupdater.api.record.FileRecord;
 import com.ftpupdater.api.upload.domain.PendingDelete;
 import com.ftpupdater.api.upload.domain.StoredFile;
 import org.slf4j.Logger;

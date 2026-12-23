@@ -1,6 +1,6 @@
 package com.ftpupdater.api.upload.application.port.in;
 
-import com.ftpupdater.api.upload.domain.FileRecord;
+import com.ftpupdater.api.record.FileRecord;
 
 import java.io.InputStream;
 

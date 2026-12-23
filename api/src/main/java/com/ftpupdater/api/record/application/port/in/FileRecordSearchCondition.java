@@ -1,6 +1,6 @@
-package com.ftpupdater.api.upload.application.port.in;
+package com.ftpupdater.api.record.application.port.in;
 
-import com.ftpupdater.api.upload.domain.FileAction;
+import com.ftpupdater.api.record.FileAction;
 
 import java.time.Instant;
 
