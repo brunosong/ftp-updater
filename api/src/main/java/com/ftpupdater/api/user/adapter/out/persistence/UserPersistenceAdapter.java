@@ -5,6 +5,7 @@ import com.ftpupdater.api.user.application.port.out.SaveUserPort;
 import com.ftpupdater.api.user.domain.User;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.Optional;
 
 /**
@@ -35,13 +36,18 @@ class UserPersistenceAdapter implements LoadUserPort, SaveUserPort {
         return toDomain(repository.save(toEntity(user)));
     }
 
+    @Override
+    public void saveLastLogin(Long userId, Instant at) {
+        repository.updateLastLoginAt(userId, at);
+    }
+
     private static User toDomain(UserJpaEntity e) {
         return User.restore(e.getId(), e.getUsername(), e.getPasswordHash(), e.getDisplayName(),
-                e.isEnabled(), e.isAdmin(), e.getCreatedAt(), e.getLastLoginAt());
+                e.isEnabled(), e.isAdmin(), e.getCreatedAt(), e.getLastLoginAt(), e.getLoginVersion());
     }
 
     private static UserJpaEntity toEntity(User u) {
         return new UserJpaEntity(u.getId(), u.getUsername(), u.getPasswordHash(), u.getDisplayName(),
-                u.isEnabled(), u.isAdmin(), u.getCreatedAt(), u.getLastLoginAt());
+                u.isEnabled(), u.isAdmin(), u.getCreatedAt(), u.getLastLoginAt(), u.getLoginVersion());
     }
 }

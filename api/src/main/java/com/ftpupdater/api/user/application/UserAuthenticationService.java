@@ -60,9 +60,9 @@ class UserAuthenticationService implements UserAuthentication {
             return Optional.empty();
         }
 
-        user.recordLogin(Instant.now());
-        saveUserPort.save(user);
+        saveUserPort.saveLastLogin(user.getId(), Instant.now());
         log.info("로그인 성공: {} ({})", user.getUsername(), user.getDisplayName());
-        return Optional.of(new AuthenticatedUser(user.getId(), user.getUsername(), user.getDisplayName(), user.isAdmin()));
+        return Optional.of(new AuthenticatedUser(user.getId(), user.getUsername(), user.getDisplayName(),
+                user.isAdmin(), user.getLoginVersion()));
     }
 }

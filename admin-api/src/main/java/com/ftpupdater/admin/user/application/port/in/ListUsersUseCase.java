@@ -12,8 +12,9 @@ public interface ListUsersUseCase {
     /**
      * 아이디 순서로 한 쪽을 돌려줍니다.
      *
-     * @param afterUsername 이 아이디 다음부터. 첫 쪽이면 null
+     * @param fromUsername  이 아이디부터(포함). 처음부터 보려면 null
+     * @param afterUsername 이 아이디 다음부터. 첫 쪽이면 null. 있으면 fromUsername 은 보지 않음
      * @param size          가져올 수
      */
-    List<UserAccount> listUsers(String afterUsername, int size);
+    List<UserAccount> listUsers(String fromUsername, String afterUsername, int size);
 }

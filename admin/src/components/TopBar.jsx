@@ -1,6 +1,6 @@
-// 모든 화면 맨 위의 줄: 제목, 화면 바꾸기 단추([기록] [저장소 점검]), 로그인한 사람, [로그아웃]
+// 모든 화면 맨 위의 줄: 제목, 화면 바꾸기 단추([기록] [저장소 점검] [사용자]), 로그인한 사람, [로그아웃]
 //
-// 화면 바꾸기는 App.jsx 가 합니다. 여기서는 누른 단추의 이름('records' 또는 'storage-scans')만 알려줍니다.
+// 화면 바꾸기는 App.jsx 가 합니다. 여기서는 누른 단추의 이름('records', 'storage-scans', 'users')만 알려줍니다.
 export default function TopBar({ title, currentPage, onNavigate, user, onLogout }) {
   return (
     <header className="top-bar">
@@ -11,6 +11,8 @@ export default function TopBar({ title, currentPage, onNavigate, user, onLogout 
                   onClick={() => onNavigate('records')}>기록</button>
           <button className={currentPage === 'storage-scans' ? 'menu-button current' : 'menu-button'}
                   onClick={() => onNavigate('storage-scans')}>저장소 점검</button>
+          <button className={currentPage === 'users' ? 'menu-button current' : 'menu-button'}
+                  onClick={() => onNavigate('users')}>사용자</button>
         </nav>
       </div>
       <div>

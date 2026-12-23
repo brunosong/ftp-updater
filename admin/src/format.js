@@ -125,3 +125,18 @@ export function mismatchKindLabel(kind) {
 export function formatCount(number) {
   return number.toLocaleString('ko-KR');
 }
+
+// ═════════════════════ 사용자 ═════════════════════
+
+const USER_CHANGE_LABELS = {
+  CREATE: '계정 만듦',
+  CREATE_ADMIN: '관리자 계정 만듦',
+  DISABLE: '비활성화',
+  ENABLE: '다시 활성화',
+  RESET_PASSWORD: '비밀번호 초기화',
+};
+
+/** 계정을 어떻게 바꿨는지(DISABLE 등)를 한국어로 */
+export function userChangeLabel(action) {
+  return USER_CHANGE_LABELS[action] || action;
+}

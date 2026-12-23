@@ -48,6 +48,7 @@ class JwtTokenIssuer implements TokenIssuer {
                 .claim("uid", user.id())
                 .claim("name", user.displayName())
                 .claim("roles", rolesOf(user))
+                .claim("ver", user.loginVersion()) // 로그인 번호. 비활성화·비밀번호 초기화 뒤에는 안 맞아서 거부됨
                 .build();
 
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();

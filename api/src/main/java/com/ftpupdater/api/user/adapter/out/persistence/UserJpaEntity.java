@@ -42,12 +42,16 @@ class UserJpaEntity {
 
     private Instant lastLoginAt;
 
+    /** 로그인 번호. 관리자 서버가 비활성화·비밀번호 초기화를 할 때 1 올립니다. */
+    @Column(nullable = false)
+    private int loginVersion;
+
     protected UserJpaEntity() {
         // JPA용 기본 생성자
     }
 
     UserJpaEntity(Long id, String username, String passwordHash, String displayName,
-                  boolean enabled, boolean admin, Instant createdAt, Instant lastLoginAt) {
+                  boolean enabled, boolean admin, Instant createdAt, Instant lastLoginAt, int loginVersion) {
         this.id = id;
         this.username = username;
         this.passwordHash = passwordHash;
@@ -56,6 +60,7 @@ class UserJpaEntity {
         this.admin = admin;
         this.createdAt = createdAt;
         this.lastLoginAt = lastLoginAt;
+        this.loginVersion = loginVersion;
     }
 
     Long getId() { return id; }
@@ -66,4 +71,5 @@ class UserJpaEntity {
     boolean isAdmin() { return admin; }
     Instant getCreatedAt() { return createdAt; }
     Instant getLastLoginAt() { return lastLoginAt; }
+    int getLoginVersion() { return loginVersion; }
 }

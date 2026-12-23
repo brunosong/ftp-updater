@@ -1,12 +1,16 @@
 package com.ftpupdater.admin.auth.config;
 
+import com.ftpupdater.admin.user.LoginCheck;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
@@ -68,9 +72,9 @@ class SecurityConfig {
         return source;
     }
 
-    /** 요청에 붙어 온 토큰을 검사하는 도구 (서명, 만료 시간, 발급자 확인) */
+    /** 요청에 붙어 온 토큰을 검사하는 도구 (서명, 만료 시간, 발급자, 그리고 계정이 아직 살아 있는지) */
     @Bean
-    JwtDecoder jwtDecoder(JwtProperties properties) {
+    JwtDecoder jwtDecoder(JwtProperties properties, LoginCheck loginCheck) {
         byte[] bytes = Base64.getDecoder().decode(properties.secret());
         if (bytes.length < 32) {
             throw new IllegalStateException("app.jwt.secret 은 Base64로 32바이트 이상이어야 합니다.");
@@ -80,7 +84,9 @@ class SecurityConfig {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(properties.issuer()));
+        // 값싼 확인(만료·발급자)을 먼저 하고, DB 를 보는 확인은 마지막에 합니다. 서명은 그보다 먼저 확인됩니다.
+        OAuth2TokenValidator<Jwt> expiryAndIssuer = JwtValidators.createDefaultWithIssuer(properties.issuer());
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(expiryAndIssuer, new LoginStillValidValidator(loginCheck)));
         return decoder;
     }
 }

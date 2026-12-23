@@ -18,10 +18,11 @@ public class User {
     private final boolean enabled;
     private boolean admin;
     private final Instant createdAt;
-    private Instant lastLoginAt;
+    private final Instant lastLoginAt;
+    private final int loginVersion; // 로그인 번호. 토큰의 번호와 다르면 그 토큰은 못 씀 (LoginCheck)
 
     private User(Long id, String username, String passwordHash, String displayName,
-                 boolean enabled, boolean admin, Instant createdAt, Instant lastLoginAt) {
+                 boolean enabled, boolean admin, Instant createdAt, Instant lastLoginAt, int loginVersion) {
         this.id = id;
         this.username = username;
         this.passwordHash = passwordHash;
@@ -30,26 +31,23 @@ public class User {
         this.admin = admin;
         this.createdAt = createdAt;
         this.lastLoginAt = lastLoginAt;
+        this.loginVersion = loginVersion;
     }
 
     /** 새 사용자를 만듭니다. (아직 저장 전이라 id 는 없습니다) */
     public static User create(String username, String passwordHash, String displayName, boolean admin, Instant now) {
-        return new User(null, username, passwordHash, displayName, true, admin, now, null);
+        return new User(null, username, passwordHash, displayName, true, admin, now, null, 0);
     }
 
     /** DB에서 읽어온 값으로 사용자를 다시 만듭니다. */
     public static User restore(Long id, String username, String passwordHash, String displayName,
-                               boolean enabled, boolean admin, Instant createdAt, Instant lastLoginAt) {
-        return new User(id, username, passwordHash, displayName, enabled, admin, createdAt, lastLoginAt);
+                               boolean enabled, boolean admin, Instant createdAt, Instant lastLoginAt, int loginVersion) {
+        return new User(id, username, passwordHash, displayName, enabled, admin, createdAt, lastLoginAt, loginVersion);
     }
 
     /** 업무 규칙: 비활성 계정은 로그인할 수 없습니다. */
     public boolean canLogIn() {
         return enabled;
-    }
-
-    public void recordLogin(Instant at) {
-        this.lastLoginAt = at;
     }
 
     /** 관리자로 정합니다. */
@@ -65,4 +63,5 @@ public class User {
     public boolean isAdmin() { return admin; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getLastLoginAt() { return lastLoginAt; }
+    public int getLoginVersion() { return loginVersion; }
 }

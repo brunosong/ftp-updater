@@ -319,3 +319,51 @@ select {
   font-size: 12px;
   color: #555;
 }
+
+
+/* ═════════════ 사용자 화면 (pages/UsersPage.jsx) ═════════════ */
+.new-user-form {
+  margin-top: 10px;
+}
+
+.search-form .check-label {
+  flex-direction: row;
+  align-items: center;
+  padding-bottom: 7px;
+}
+
+.user-status {
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.user-enabled {
+  background: #e3f2e5;
+  color: #2e7d32;
+}
+
+.user-disabled {
+  background: #eceef1;
+  color: #555;
+}
+
+/* 방금 만든 임시 비밀번호 (한 번만 보여줌) */
+.issued-password {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid #e6b800;
+  border-radius: 6px;
+  background: #fffbe6;
+}
+
+.issued-password p {
+  margin: 0 0 8px;
+}
+
+.issued-password code {
+  padding: 2px 8px;
+  background: white;
+  font-size: 16px;
+  user-select: all;
+}

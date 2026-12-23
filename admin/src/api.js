@@ -8,12 +8,17 @@
 //   startStorageScan(종류)    저장소 점검 시작 ('IMPORT' 초기 가져오기, 'RECONCILE' 대사)
 //   getStorageScans()         최근 저장소 점검 작업들 (진행 상황)
 //   getStorageMismatches(…)   점검에서 찾은 어긋난 곳
+//   getUsers(…)               사용자 목록
+//   createUser(…) disableUser(번호) enableUser(번호) resetPassword(번호)   계정 바꾸기
+//   getUserChanges(…)         한 사람의 계정 변경 기록
 //
 // 로그인 토큰은 브라우저 탭을 닫으면 사라지는 곳(sessionStorage)에 둡니다.
-// 서버 주소: 개발 중에는 vite.config.js 의 proxy 가 "/api/..." 요청을 API 서버로 넘겨줍니다.
-//           배포할 때 API 서버 주소가 다르면 .env 파일에 VITE_API_URL=https://... 을 적습니다.
+// 서버는 둘입니다. 사용자 관리는 관리자 서버(admin-api), 나머지는 API 서버(api).
+// 서버 주소: 개발 중에는 vite.config.js 의 proxy 가 "/api/..." 요청을 알맞은 서버로 넘겨줍니다.
+//           배포할 때 서버 주소가 다르면 .env 파일에 VITE_API_URL=https://..., VITE_ADMIN_API_URL=https://... 을 적습니다.
 
 const API_URL = import.meta.env.VITE_API_URL || '';
+const ADMIN_API_URL = import.meta.env.VITE_ADMIN_API_URL || '';
 const TOKEN_KEY = 'ftpupdater-admin-token';
 
 // ═════════════════════ 로그인 ═════════════════════
@@ -44,7 +49,7 @@ export async function login(username, password) {
 
 /** 저장된 토큰의 주인. 관리자가 아니거나 토큰이 만료됐으면 오류. */
 export async function getMe() {
-  const me = await getWithToken('/api/auth/me');
+  const me = await getWithToken(API_URL + '/api/auth/me');
   if (!me.admin) {
     throw new Error('관리자 계정만 들어올 수 있습니다.');
   }
@@ -72,7 +77,7 @@ export async function searchRecords(conditions, lastRecord) {
     }
   }
   addNextPage(query, lastRecord);
-  return await getWithToken('/api/admin/records?' + query.toString());
+  return await getWithToken(API_URL + '/api/admin/records?' + query.toString());
 }
 
 /** 파일 하나에 모두가 한 일. 기간 없이 최근 것부터. 이 폴더에서 옮겨 나간 기록도 나옵니다. */
@@ -82,7 +87,7 @@ export async function getFileHistory(folderPath, fileName, lastRecord, size) {
   query.append('fileName', fileName);
   query.append('size', size);
   addNextPage(query, lastRecord);
-  return await getWithToken('/api/admin/records/file?' + query.toString());
+  return await getWithToken(API_URL + '/api/admin/records/file?' + query.toString());
 }
 
 /** 이 기록 다음부터 달라고 붙입니다. 시각은 서버가 준 글자를 그대로 돌려보냅니다. */
@@ -102,12 +107,12 @@ function addNextPage(query, lastRecord) {
  * 같은 범위에 진행 중인 작업이 있으면 오류. ("누가"는 서버가 로그인 토큰에서 꺼냄)
  */
 export async function startStorageScan(kind, folderPath) {
-  return await postWithToken('/api/admin/storage-scans', { kind: kind, folderPath: folderPath });
+  return await postWithToken(API_URL + '/api/admin/storage-scans', { kind: kind, folderPath: folderPath });
 }
 
 /** 최근 저장소 점검 작업들 (최근 것부터) */
 export async function getStorageScans() {
-  return await getWithToken('/api/admin/storage-scans');
+  return await getWithToken(API_URL + '/api/admin/storage-scans');
 }
 
 /** 점검 scanId 에서 찾은 어긋난 곳. 번호순으로 size 개. afterId 가 있으면 그 번호 다음부터 */
@@ -117,22 +122,72 @@ export async function getStorageMismatches(scanId, afterId, size) {
   if (afterId !== null) {
     query.append('afterId', afterId);
   }
-  return await getWithToken('/api/admin/storage-scans/' + scanId + '/mismatches?' + query.toString());
+  return await getWithToken(API_URL + '/api/admin/storage-scans/' + scanId + '/mismatches?' + query.toString());
+}
+
+// ═════════════════════ 사용자 (관리자 서버) ═════════════════════
+
+const USERS_URL = ADMIN_API_URL + '/api/admin/users';
+
+/**
+ * 사용자 목록 (아이디 순서로 size 명).
+ * fromUsername: 이 아이디부터. 비우면 처음부터 / afterUsername: 다음 쪽을 볼 때 지금 표의 마지막 아이디. 첫 쪽이면 null
+ */
+export async function getUsers(fromUsername, afterUsername, size) {
+  const query = new URLSearchParams();
+  query.append('size', size);
+  if (fromUsername !== '') {
+    query.append('fromUsername', fromUsername);
+  }
+  if (afterUsername !== null) {
+    query.append('afterUsername', afterUsername);
+  }
+  return await getWithToken(USERS_URL + '?' + query.toString());
+}
+
+/** 계정 추가. { user, temporaryPassword } 를 돌려줍니다. 임시 비밀번호는 이때만 볼 수 있습니다. */
+export async function createUser(username, displayName, admin) {
+  return await postWithToken(USERS_URL, { username: username, displayName: displayName, admin: admin });
+}
+
+/** 비활성화. 그 사람이 지금 로그인해 있어도 바로 막힙니다. 바뀐 사용자를 돌려줍니다. */
+export async function disableUser(userId) {
+  return await postWithToken(USERS_URL + '/' + userId + '/disable', {});
+}
+
+/** 다시 활성화. 바뀐 사용자를 돌려줍니다. */
+export async function enableUser(userId) {
+  return await postWithToken(USERS_URL + '/' + userId + '/enable', {});
+}
+
+/** 비밀번호 초기화. { user, temporaryPassword } 를 돌려줍니다. */
+export async function resetPassword(userId) {
+  return await postWithToken(USERS_URL + '/' + userId + '/reset-password', {});
+}
+
+/** 한 사람의 계정 변경 기록. 최근 것부터 size 개. beforeId 가 있으면 그 번호보다 앞의 것 */
+export async function getUserChanges(userId, beforeId, size) {
+  const query = new URLSearchParams();
+  query.append('size', size);
+  if (beforeId !== null) {
+    query.append('beforeId', beforeId);
+  }
+  return await getWithToken(USERS_URL + '/' + userId + '/changes?' + query.toString());
 }
 
 // ═════════════════════ 공통 ═════════════════════
 
 /** 로그인 토큰을 붙여서 GET 요청을 보내고, 응답 JSON 을 돌려줍니다. */
-async function getWithToken(path) {
-  const response = await fetch(API_URL + path, {
+async function getWithToken(url) {
+  const response = await fetch(url, {
     headers: { Authorization: 'Bearer ' + sessionStorage.getItem(TOKEN_KEY) },
   });
   return await readBody(response);
 }
 
 /** 로그인 토큰을 붙여서 POST 요청(JSON)을 보내고, 응답 JSON 을 돌려줍니다. */
-async function postWithToken(path, body) {
-  const response = await fetch(API_URL + path, {
+async function postWithToken(url, body) {
+  const response = await fetch(url, {
     method: 'POST',
     headers: {
       Authorization: 'Bearer ' + sessionStorage.getItem(TOKEN_KEY),

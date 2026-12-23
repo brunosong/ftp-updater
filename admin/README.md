@@ -1,6 +1,6 @@
 # FTP Updater 관리자 페이지
 
-누가 · 언제 · 어떤 파일을 올리고 / 내려받고 / 지웠는지 검색해서 보고, 저장소와 파일 목록이 맞는지 점검하는 웹 페이지입니다. (관리자 계정만)
+누가 · 언제 · 어떤 파일을 올리고 / 내려받고 / 지웠는지 검색해서 보고, 저장소와 파일 목록이 맞는지 점검하고, 계정을 관리하는 웹 페이지입니다. (관리자 계정만)
 React 로 만들었고, React 를 몰라도 찾아갈 수 있게 아주 단순하게 나눴습니다.
 
 ## 실행
@@ -10,7 +10,7 @@ React 로 만들었고, React 를 몰라도 찾아갈 수 있게 아주 단순�
 npm install
 
 # 개발 서버 → http://localhost:18091
-#   API 서버(http://localhost:18090)가 먼저 켜져 있어야 합니다.
+#   API 서버(http://localhost:18090)가 먼저 켜져 있어야 합니다. [사용자] 화면은 관리자 서버(http://localhost:18092)도 필요합니다.
 npm run dev
 
 # 배포용 파일 만들기 → dist/ 폴더 (아무 웹 서버에 올리면 됨)
@@ -22,24 +22,28 @@ npm run build
 ```
 admin/
 ├─ index.html              브라우저가 처음 여는 파일. 건드릴 일 거의 없음
-├─ vite.config.js          개발 서버 설정 (포트 18091, /api 요청을 API 서버로 넘김)
+├─ vite.config.js          개발 서버 설정 (포트 18091, /api 요청을 두 서버로 나눠 넘김)
 ├─ package.json            쓰는 라이브러리 목록 (react, vite)
 └─ src/
    ├─ main.jsx             시작점. 건드릴 일 거의 없음
-   ├─ App.jsx              ★ 어떤 화면을 보여줄지 정함 (로그인 전 → 로그인 화면, 후 → 기록 / 저장소 점검)
-   ├─ api.js               ★ 서버 호출은 전부 여기 (로그인, 기록 검색, 저장소 점검)
+   ├─ App.jsx              ★ 어떤 화면을 보여줄지 정함 (로그인 전 → 로그인 화면, 후 → 기록 / 저장소 점검 / 사용자)
+   ├─ api.js               ★ 서버 호출은 전부 여기 (로그인, 기록 검색, 저장소 점검, 사용자)
    ├─ format.js            날짜·파일 크기·작업 이름·점검 상태를 한국어 글자로
    ├─ styles.css           ★ 모양(색, 글꼴, 배치)은 전부 여기
    ├─ pages/               화면 하나 = 파일 하나
    │  ├─ LoginPage.jsx     로그인 화면
    │  ├─ RecordsPage.jsx   기록 화면 (검색 → 표 → 더 보기)
-   │  └─ StorageScanPage.jsx  저장소 점검 화면 (초기 가져오기·대사 시작 → 작업 표 → 어긋난 곳)
+   │  ├─ StorageScanPage.jsx  저장소 점검 화면 (초기 가져오기·대사 시작 → 작업 표 → 어긋난 곳)
+   │  └─ UsersPage.jsx     사용자 화면 (계정 추가·비활성화·비밀번호 초기화 → 변경 기록)
    └─ components/          화면 안의 조각
-      ├─ TopBar.jsx        맨 위 줄 (제목, [기록] [저장소 점검] 단추, 로그아웃)
+      ├─ TopBar.jsx        맨 위 줄 (제목, [기록] [저장소 점검] [사용자] 단추, 로그아웃)
       ├─ SearchForm.jsx    검색 조건 칸들
       ├─ RecordTable.jsx   기록 표
       ├─ ScanTable.jsx     저장소 점검 작업 표
-      └─ MismatchTable.jsx 점검에서 찾은 어긋난 곳 표
+      ├─ MismatchTable.jsx 점검에서 찾은 어긋난 곳 표
+      ├─ NewUserForm.jsx   새 계정 칸
+      ├─ UserTable.jsx     사용자 표
+      └─ UserChangeTable.jsx  계정 변경 기록 표
 ```
 
 | 하고 싶은 일 | 열 파일 |
@@ -58,6 +62,6 @@ admin/
 
 ## 보안
 
-- 관리자 계정만 들어올 수 있습니다. 화면에서도 막지만, 진짜로 막는 곳은 API 서버입니다. (`/api/admin/**` 은 관리자 토큰만)
+- 관리자 계정만 들어올 수 있습니다. 화면에서도 막지만, 진짜로 막는 곳은 두 서버입니다. (`/api/admin/**` 은 관리자 토큰만)
 - 로그인 토큰은 브라우저 탭을 닫으면 사라지는 곳(sessionStorage)에 둡니다.
-- 배포할 때 이 페이지를 API 와 다른 주소에 올리면, API 설정 `app.admin-page.allowed-origins` (환경변수 `ADMIN_PAGE_ORIGINS`)에 그 주소를 넣어야 합니다.
+- 배포할 때 이 페이지를 서버와 다른 주소에 올리면, 두 서버의 설정 `app.admin-page.allowed-origins` (환경변수 `ADMIN_PAGE_ORIGINS`)에 그 주소를 넣어야 합니다.

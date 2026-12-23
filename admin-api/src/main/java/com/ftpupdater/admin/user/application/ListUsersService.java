@@ -21,10 +21,13 @@ class ListUsersService implements ListUsersUseCase {
     }
 
     @Override
-    public List<UserAccount> listUsers(String afterUsername, int size) {
-        if (afterUsername == null) {
-            return loadUserAccountPort.findFirstPage(size);
+    public List<UserAccount> listUsers(String fromUsername, String afterUsername, int size) {
+        if (afterUsername != null) {
+            return loadUserAccountPort.findNextPage(afterUsername, size);
         }
-        return loadUserAccountPort.findNextPage(afterUsername, size);
+        if (fromUsername != null) {
+            return loadUserAccountPort.findPageFrom(fromUsername, size);
+        }
+        return loadUserAccountPort.findFirstPage(size);
     }
 }

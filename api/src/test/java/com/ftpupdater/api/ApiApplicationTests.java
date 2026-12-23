@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -29,6 +30,9 @@ class ApiApplicationTests {
 
 	@Autowired
 	private WebApplicationContext context;
+
+	@Autowired
+	private JdbcTemplate jdbc;
 
 	private MockMvc mvc;
 
@@ -111,5 +115,34 @@ class ApiApplicationTests {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.username").value("admin"))
 				.andExpect(jsonPath("$.admin").value(true));
+	}
+
+	/** 관리자 서버가 비활성화할 때와 같은 변경을 DB 에 직접 합니다. */
+	@Test
+	void 비활성화하면_이미_받은_토큰도_바로_막힌다() throws Exception {
+		jdbc.update("INSERT INTO app_user (username, password_hash, display_name, enabled, admin, created_at) "
+				+ "SELECT 'leaver', password_hash, '퇴사자', true, false, now() FROM app_user WHERE username = 'admin'");
+		try {
+			String token = logIn("leaver");
+			mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+
+			jdbc.update("UPDATE app_user SET enabled = false, login_version = login_version + 1 WHERE username = 'leaver'");
+			mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
+
+			// 다시 활성화해도 예전 토큰은 살아나지 않고, 새로 로그인해야 함
+			jdbc.update("UPDATE app_user SET enabled = true WHERE username = 'leaver'");
+			mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
+			mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + logIn("leaver"))).andExpect(status().isOk());
+		} finally {
+			jdbc.update("DELETE FROM app_user WHERE username = 'leaver'");
+		}
+	}
+
+	private String logIn(String username) throws Exception {
+		MvcResult login = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"username\":\"" + username + "\",\"password\":\"test-password\"}"))
+				.andExpect(status().isOk())
+				.andReturn();
+		return login.getResponse().getContentAsString().replaceAll(".*\"accessToken\":\"([^\"]+)\".*", "$1");
 	}
 }
