@@ -6,14 +6,14 @@
 
 ## 1. 언제 쓰나
 
-| 설정 (`app.storage`) | 올리기 | 내려받기 | 트랜스코딩 |
+| 설정과 접속 | 올리기 | 내려받기 | 트랜스코딩 |
 |---|---|---|---|
 | `type: sftp` | 앱 → API → NAS(SFTP) | NAS → API → 앱 | 없음 |
-| `type: s3`, `upload-via: direct` (기본) | 앱 → 저장소로 바로 | 저장소 → 앱 바로 | 안 됨 |
-| **`type: s3`, `upload-via: ftp`** | **앱 → API → 업체 FTP** | **저장소 → 앱 바로** | **됨 (업체가 함)** |
+| `type: s3`, 사용자가 **일반** 접속 | 앱 → 저장소로 바로 | 저장소 → 앱 바로 | 안 됨 |
+| **`type: s3`, 사용자가 트랜스코딩 접속** (`app.ftp.enabled: true`) | **앱 → API → 업체 FTP** | **저장소 → 앱 바로** | **됨 (업체가 함)** |
 
-- 사용자는 차이를 모른다. 같은 [올리기] 버튼이고, 앱이 서버에 물어서 길을 고른다.
-- 모든 파일이 FTP 로 간다. 동영상만 골라 보내지 않는다.
+- 사용자가 접속(일반/트랜스코딩)을 고른다. 트랜스코딩을 고른 파일만 이 길로 간다. (`접속 고르기 방식.md`, D39)
+- [올리기] 버튼은 같고, 앱이 접속을 서버에 알리면 서버가 길을 답한다.
 - 지우기·옮기기는 S3 로 한다.
 - SFTP 와 FTP 는 이름만 비슷한 **다른 프로토콜**이다. 그래서 NAS 용 SFTP 코드를 쓰지 못하고 따로 만들었다.
 
@@ -47,7 +47,7 @@ sequenceDiagram
     participant S3 as 저장소 (S3)
     participant DB as DB
 
-    PC->>API: POST /api/uploads {폴더, 이름, 크기}
+    PC->>API: POST /api/uploads {폴더, 이름, 크기, mode: TRANSCODING}
     API-->>PC: {direct: false} (서버로 보내세요)
     PC->>API: PUT /api/files (파일 내용)
     API->>DB: 같은 파일이 있나 (NEW / OVERWRITE)
@@ -117,7 +117,7 @@ kim 이 `홍보.mp4` 를 `/영상/2026` 폴더에 올린다. (`base-path` 비움
 
 | 이름 | 환경변수 | 기본 | 뜻 |
 |---|---|---|---|
-| `app.storage.upload-via` | `UPLOAD_VIA` | `direct` | `ftp` 면 이 방식 |
+| `app.ftp.enabled` | `FTP_ENABLED` | `false` | `true` 면 트랜스코딩 접속을 쓸 수 있음 |
 | `app.ftp.host` / `port` | `FTP_HOST` / `FTP_PORT` | — / 21 | 업체 FTP 주소 |
 | `app.ftp.username` / `password` | `FTP_USERNAME` / `FTP_PASSWORD` | — | 비밀값. Git 에 넣지 않음 |
 | `app.ftp.base-path` | `FTP_BASE_PATH` | (비움) | FTP 안에서 올릴 맨 위 폴더 |
@@ -134,10 +134,10 @@ kim 이 `홍보.mp4` 를 `/영상/2026` 폴더에 올린다. (`base-path` 비움
 
 1. `dev/ftp/ftp-users.json.example` 을 `ftp-users.json` 으로 복사하고 `<...>` 를 채운다. (Git 제외)
 2. `docker compose -f dev/ftp/docker-compose.yml up -d`
-3. `application-local.yaml` 에 `app.storage.upload-via: ftp` 와 `app.ftp` 를 넣는다. (견본 `application-local.yaml.example`)
-4. API 서버를 다시 켠다. 로그에 `올리기는 FTP 로 보냅니다: 127.0.0.1:2121` 이 나온다.
+3. `application-local.yaml` 에 `app.ftp` 를 넣고 `enabled: true` 로 한다. (견본 `application-local.yaml.example`)
+4. API 서버를 다시 켠다. 로그에 `트랜스코딩 접속은 FTP 로 보냅니다: 127.0.0.1:2121` 이 나온다.
 
-되돌리려면 `upload-via: direct`.
+끄려면 `enabled: false`. 그러면 일반 접속만 고를 수 있다.
 
 ## 9. 관련 코드
 

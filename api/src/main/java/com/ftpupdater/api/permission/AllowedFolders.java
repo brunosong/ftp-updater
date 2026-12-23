@@ -1,5 +1,7 @@
 package com.ftpupdater.api.permission;
 
+import com.ftpupdater.api.common.request.UploadMode;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -26,6 +28,30 @@ public final class AllowedFolders {
             }
         }
         return false;
+    }
+
+    /**
+     * folderPath 에 mode 접속으로 올려도 되나.
+     * 폴더와 접속을 "같은 그룹"이 함께 허용해야 합니다. (영상팀 그룹의 트랜스코딩으로 문서팀 폴더에 올리지 못하게)
+     */
+    public boolean allowsUpload(String folderPath, UploadMode mode) {
+        for (AllowedFolder folder : folders) {
+            if (isSameOrInside(folderPath, folder.folderPath()) && folder.allowsUpload(mode)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 폴더 하나에서라도 쓸 수 있는 접속들. 올릴 수 있는 폴더가 없으면 빈 목록 */
+    public List<UploadMode> uploadModes() {
+        List<UploadMode> modes = new ArrayList<>();
+        for (UploadMode mode : UploadMode.values()) {
+            if (folders.stream().anyMatch(folder -> folder.allowsUpload(mode))) {
+                modes.add(mode);
+            }
+        }
+        return modes;
     }
 
     /** 허용된 폴더로 가려면 지나가야 하는 폴더인가 (트리에서 보여줘야 함) */

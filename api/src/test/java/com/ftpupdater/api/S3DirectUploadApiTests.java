@@ -110,7 +110,7 @@ class S3DirectUploadApiTests {
 
     /** 올리기 시작 → (업로드 번호, 허가증 주소) */
     private String[] start(String username, String fileName, long fileSize) throws Exception {
-        String body = "{\"folderPath\":\"" + folder + "\",\"fileName\":\"" + fileName + "\",\"fileSize\":" + fileSize + "}";
+        String body = "{\"folderPath\":\"" + folder + "\",\"fileName\":\"" + fileName + "\",\"fileSize\":" + fileSize + ",\"mode\":\"NORMAL\"}";
         String response = mvc.perform(post("/api/uploads").with(loggedInAs(username))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())

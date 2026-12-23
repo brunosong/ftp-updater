@@ -8,7 +8,7 @@ namespace FtpUpdater.Client
     /// 메인 화면. 파일질라 같은 파일 전송 프로그램에서 가장 흔한 배치입니다.
     ///
     ///   맨 위    : 메뉴 (파일 / 서버 / 전송 / 보기 / 도움말)
-    ///   그 아래  : 툴바 (올리기, 내려받기, 전송 시작/멈춤, 새로고침, 폴더 갱신, 업로드 기록, 계정)
+    ///   그 아래  : 툴바 (올리기, 내려받기, 전송 시작/멈춤, 새로고침, 폴더 갱신, 업로드 기록, 접속 고르기, 계정)
     ///   왼쪽     : 내 PC   (위: 폴더 트리 / 아래: 파일 목록)
     ///   오른쪽   : 서버    (위: 폴더 트리 / 아래: 파일 목록)
     ///   아래     : 전송 창 (전송 대기열 / 끝난 전송 / 작업 메시지)
@@ -69,6 +69,10 @@ namespace FtpUpdater.Client
         private int _loadedFileCount;  // 지금 폴더에서 불러온 파일 수
         private Rectangle _remoteDragBox = Rectangle.Empty;
 
+        // ── 접속 (올리는 길) ──
+        private readonly List<string> _uploadModes; // 고를 수 있는 접속. 툴바 "접속" 칸의 줄과 같은 순서
+        private string? _uploadMode;                // 지금 고른 접속. 올릴 권한이 없으면 null
+
         // ── 전송 상태 ──
         private bool _isTransferring;  // 지금 전송 중인지
         private bool _stopRequested;   // [멈춤]을 눌렀는지
@@ -76,10 +80,12 @@ namespace FtpUpdater.Client
         /// <summary>로그아웃으로 닫았는지. Program.cs 가 보고 로그인 창을 다시 띄웁니다.</summary>
         public bool LogoutRequested { get; private set; }
 
-        public Form1(ApiClient api)
+        public Form1(ApiClient api, List<string> uploadModes, string? selectedUploadMode)
         {
             InitializeComponent();
             _api = api;
+            _uploadModes = uploadModes;
+            _uploadMode = selectedUploadMode;
             _preferences = UserPreferences.Load();
         }
 
@@ -94,6 +100,8 @@ namespace FtpUpdater.Client
             tbAccount.Text = userText;
             lblStatusServer.Text = "서버 " + _api.BaseUrl;
 
+            ShowUploadModes();
+
             // 내 PC 쪽: 폴더 트리와, 지난번에 보던 폴더
             LoadLocalTree();
             ShowLocalFolder(GetStartLocalFolder());
@@ -102,6 +110,46 @@ namespace FtpUpdater.Client
             await LoadRemoteTreeAsync();
 
             AddLog("로그인: " + userText + "  ·  파일을 오른쪽 서버 목록으로 끌어다 놓으면 올라갑니다.");
+        }
+
+        // ═════════════════════════ 접속 (일반 / 트랜스코딩) ═════════════════════════
+
+        /// <summary>툴바의 "접속" 칸에 고를 수 있는 접속을 넣고, 로그인 창에서 고른 것을 골라 둡니다.</summary>
+        private void ShowUploadModes()
+        {
+            foreach (string mode in _uploadModes)
+            {
+                tbUploadMode.Items.Add(DisplayText.UploadMode(mode));
+            }
+            if (_uploadMode == null)
+            {
+                tbUploadMode.Items.Add("올리기 안 됨");
+                tbUploadMode.SelectedIndex = 0;
+            }
+            else
+            {
+                tbUploadMode.SelectedIndex = _uploadModes.IndexOf(_uploadMode);
+            }
+            tbUploadMode.Enabled = _uploadModes.Count > 1; // 하나뿐이면 고를 것이 없음
+        }
+
+        /// <summary>접속을 바꿨을 때. 이미 대기열에 넣은 파일은 넣을 때의 접속으로 올라갑니다.</summary>
+        private void tbUploadMode_SelectedIndexChanged(object? sender, EventArgs e)
+        {
+            if (_uploadModes.Count == 0)
+            {
+                return;
+            }
+            string selectedMode = _uploadModes[tbUploadMode.SelectedIndex];
+            if (selectedMode == _uploadMode)
+            {
+                return; // 화면이 열리면서 처음 골라진 것
+            }
+
+            _uploadMode = selectedMode;
+            _preferences.LastUploadMode = selectedMode;
+            _preferences.Save();
+            AddLog("접속을 \"" + DisplayText.UploadMode(selectedMode) + "\"(으)로 바꿨습니다. 지금부터 넣는 파일에 적용됩니다.");
         }
 
         /// <summary>전송 중에 창을 닫으려 하면 한 번 물어봅니다.</summary>
@@ -1066,13 +1114,20 @@ namespace FtpUpdater.Client
         /// </summary>
         private void AddUploadsToQueue(string[] localPaths, string remoteFolderPath)
         {
+            if (_uploadMode == null)
+            {
+                MessageBox.Show(this, "파일을 올릴 권한이 없습니다. 관리자에게 요청하세요.", "알림",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
             int countBefore = gridQueue.RowCount;
 
             foreach (string path in localPaths)
             {
                 if (File.Exists(path))
                 {
-                    AddUploadRow(path, remoteFolderPath);
+                    AddUploadRow(path, remoteFolderPath, _uploadMode);
                     continue;
                 }
                 if (!Directory.Exists(path))
@@ -1086,7 +1141,7 @@ namespace FtpUpdater.Client
                     AddLog("드라이브 전체(" + path + ")는 올릴 수 없습니다. 폴더를 골라 주세요.");
                     continue;
                 }
-                AddFolderUploadRows(path, CombineRemotePath(remoteFolderPath, folderName));
+                AddFolderUploadRows(path, CombineRemotePath(remoteFolderPath, folderName), _uploadMode);
             }
 
             int addedCount = gridQueue.RowCount - countBefore;
@@ -1099,7 +1154,7 @@ namespace FtpUpdater.Client
         }
 
         /// <summary>폴더 안의 파일(숨김 파일 제외)을 하위 폴더까지 모두 대기열에 넣습니다.</summary>
-        private void AddFolderUploadRows(string localFolder, string remoteFolder)
+        private void AddFolderUploadRows(string localFolder, string remoteFolder, string uploadMode)
         {
             string[] files;
             string[] subFolders;
@@ -1118,22 +1173,24 @@ namespace FtpUpdater.Client
             {
                 if (!IsHidden(file))
                 {
-                    AddUploadRow(file, remoteFolder);
+                    AddUploadRow(file, remoteFolder, uploadMode);
                 }
             }
             foreach (string subFolder in subFolders)
             {
                 if (!IsHidden(subFolder))
                 {
-                    AddFolderUploadRows(subFolder, CombineRemotePath(remoteFolder, Path.GetFileName(subFolder)));
+                    AddFolderUploadRows(subFolder, CombineRemotePath(remoteFolder, Path.GetFileName(subFolder)), uploadMode);
                 }
             }
         }
 
-        private void AddUploadRow(string localPath, string remoteFolder)
+        /// <summary>접속은 줄의 Tag 에 붙여 둡니다. 기다리는 동안 접속을 바꿔도 이 파일은 넣을 때의 접속으로 올라갑니다.</summary>
+        private void AddUploadRow(string localPath, string remoteFolder, string uploadMode)
         {
             string size = DisplayText.FileSize(new FileInfo(localPath).Length);
-            gridQueue.Rows.Add(DirectionUpload, localPath, remoteFolder, size, StatusWaiting);
+            int rowIndex = gridQueue.Rows.Add(DirectionUpload, DisplayText.UploadMode(uploadMode), localPath, remoteFolder, size, StatusWaiting);
+            gridQueue.Rows[rowIndex].Tag = uploadMode;
         }
 
         // ═════════════════════════ 내려받기: 전송 대기열에 넣기 ═════════════════════════
@@ -1206,7 +1263,7 @@ namespace FtpUpdater.Client
                     continue;
                 }
                 string size = DisplayText.FileSize(file.FileSize);
-                gridQueue.Rows.Add(DirectionDownload, localPath, file.FolderPath, size, StatusWaiting);
+                gridQueue.Rows.Add(DirectionDownload, "-", localPath, file.FolderPath, size, StatusWaiting);
                 addedCount++;
             }
 
@@ -1531,20 +1588,21 @@ namespace FtpUpdater.Client
 
         /// <summary>
         /// 파일 하나를 올립니다.
-        /// 서버(API)로 파일을 보내면, 서버가 저장소(SFTP)에 저장하고 목록과 기록을 남깁니다. (ApiClient.UploadFileAsync)
-        /// 서버가 저장을 끝낸 뒤에 응답하므로, 성공 응답을 받았으면 저장이 끝난 것입니다.
+        /// 일반 접속이면 저장소로 바로, 트랜스코딩 접속이면 서버를 거쳐 업체 FTP 로 갑니다. (ApiClient.UploadFileAsync)
+        /// 서버가 확인하고 기록을 남긴 뒤에 응답하므로, 성공 응답을 받았으면 저장이 끝난 것입니다.
         /// </summary>
         private async Task<TransferResult> UploadOneFileAsync(DataGridViewRow row)
         {
             string localPath = Convert.ToString(row.Cells[colQueueLocal.Index].Value) ?? "";
             string folderPath = Convert.ToString(row.Cells[colQueueRemote.Index].Value) ?? "/";
+            string uploadMode = (string)row.Tag!;
 
             SetQueueStatus(row, TransferProgress.StagePreparing);
             var progress = new Progress<TransferProgress>(value => ShowFileProgress(row, value));
             UploadResult result;
             try
             {
-                result = await _api.UploadFileAsync(localPath, folderPath, progress);
+                result = await _api.UploadFileAsync(localPath, folderPath, uploadMode, progress);
             }
             catch (ApiException ex)
             {
@@ -1598,6 +1656,7 @@ namespace FtpUpdater.Client
         private void MoveQueueRowToDone(DataGridViewRow queueRow, TransferResult result)
         {
             string direction = Convert.ToString(queueRow.Cells[colQueueDirection.Index].Value) ?? "";
+            string modeText = Convert.ToString(queueRow.Cells[colQueueMode.Index].Value) ?? "";
             string localPath = Convert.ToString(queueRow.Cells[colQueueLocal.Index].Value) ?? "";
             string remoteFolder = Convert.ToString(queueRow.Cells[colQueueRemote.Index].Value) ?? "";
             string size = Convert.ToString(queueRow.Cells[colQueueSize.Index].Value) ?? "";
@@ -1618,7 +1677,8 @@ namespace FtpUpdater.Client
                 AddLog("실패: " + Path.GetFileName(localPath) + " - " + result.Message);
             }
 
-            int rowIndex = gridDone.Rows.Add(time, direction, localPath, remoteFolder, size, resultText, reasonText);
+            int rowIndex = gridDone.Rows.Add(time, direction, modeText, localPath, remoteFolder, size, resultText, reasonText);
+            gridDone.Rows[rowIndex].Tag = queueRow.Tag; // 올리기의 접속 (다시 시도할 때 같은 접속으로)
             if (!result.Success)
             {
                 gridDone.Rows[rowIndex].DefaultCellStyle.ForeColor = _failedRowColor;
@@ -1658,11 +1718,11 @@ namespace FtpUpdater.Client
 
                 if (direction == DirectionDownload)
                 {
-                    gridQueue.Rows.Add(DirectionDownload, localPath, remoteFolder, size, StatusWaiting);
+                    gridQueue.Rows.Add(DirectionDownload, "-", localPath, remoteFolder, size, StatusWaiting);
                 }
                 else if (File.Exists(localPath))
                 {
-                    AddUploadRow(localPath, remoteFolder);
+                    AddUploadRow(localPath, remoteFolder, (string)row.Tag!);
                 }
             }
 
@@ -2023,6 +2083,9 @@ namespace FtpUpdater.Client
                 + "  · 서버 목록의 폴더 줄이나 서버 트리의 폴더 위에 놓으면 그 폴더에 올라갑니다.\n"
                 + "  · 내 PC 목록에서 파일을 두 번 누르거나, 오른쪽 클릭 → [서버에 올리기] 해도 됩니다.\n"
                 + "  · 툴바의 [파일 올리기] / [폴더 올리기] 로 골라서 올릴 수도 있습니다.\n\n"
+                + "■ 접속 (오른쪽 위)\n"
+                + "  · 일반: 저장소로 바로 올립니다. 동영상이 변환되지 않습니다.\n"
+                + "  · 트랜스코딩: 동영상을 변환해야 할 때 고릅니다. 어느 쪽으로 올려도 같은 폴더에 보입니다.\n\n"
                 + "■ 파일 내려받기\n"
                 + "  · 오른쪽(서버) 목록의 파일을 왼쪽(내 PC) 목록으로 끌어다 놓으세요.\n"
                 + "  · 서버 목록에서 파일을 두 번 누르거나 [내려받기] 하면 왼쪽에 열린 내 PC 폴더로 받습니다.\n\n"

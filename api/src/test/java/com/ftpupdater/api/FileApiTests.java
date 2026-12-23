@@ -124,7 +124,7 @@ class FileApiTests {
 
     @Test
     void 올리면_SFTP에_저장되고_목록과_기록에_남는다() throws Exception {
-        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+        mvc.perform(put("/api/files").param("mode", "NORMAL").with(loggedInAs("kim"))
                         .param("folderPath", folder + "/banner").param("fileName", "main 1.txt")
                         .header("X-Client-Version", "1.2.3")
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("배너 내용")))
@@ -158,12 +158,12 @@ class FileApiTests {
 
     @Test
     void 같은_이름으로_다시_올리면_덮어쓰고_OVERWRITE로_기록한다() throws Exception {
-        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+        mvc.perform(put("/api/files").param("mode", "NORMAL").with(loggedInAs("kim"))
                         .param("folderPath", folder).param("fileName", "a.txt")
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("처음")))
                 .andExpect(jsonPath("$.action").value("NEW"));
 
-        mvc.perform(put("/api/files").with(loggedInAs("lee"))
+        mvc.perform(put("/api/files").param("mode", "NORMAL").with(loggedInAs("lee"))
                         .param("folderPath", folder).param("fileName", "a.txt")
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("바뀐 내용")))
                 .andExpect(status().isOk())
@@ -177,13 +177,13 @@ class FileApiTests {
 
     @Test
     void 경로를_빠져나가는_폴더나_이름은_거부한다() throws Exception {
-        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+        mvc.perform(put("/api/files").param("mode", "NORMAL").with(loggedInAs("kim"))
                         .param("folderPath", "/images/../..").param("fileName", "a.txt")
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("x")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
 
-        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+        mvc.perform(put("/api/files").param("mode", "NORMAL").with(loggedInAs("kim"))
                         .param("folderPath", folder).param("fileName", "..")
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("x")))
                 .andExpect(status().isBadRequest());
@@ -191,7 +191,7 @@ class FileApiTests {
 
     @Test
     void 로그인하지_않으면_올릴_수_없다() throws Exception {
-        mvc.perform(put("/api/files")
+        mvc.perform(put("/api/files").param("mode", "NORMAL")
                         .param("folderPath", folder).param("fileName", "a.txt")
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("x")))
                 .andExpect(status().isUnauthorized());
@@ -203,7 +203,7 @@ class FileApiTests {
 
     @Test
     void 올린_파일을_같은_내용으로_내려받고_기록에_남는다() throws Exception {
-        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+        mvc.perform(put("/api/files").param("mode", "NORMAL").with(loggedInAs("kim"))
                         .param("folderPath", folder).param("fileName", "report 1.txt")
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("내려받을 내용")))
                 .andExpect(status().isOk());
@@ -233,7 +233,7 @@ class FileApiTests {
 
     @Test
     void 지우면_SFTP와_목록에서_사라지고_누가_지웠는지_기록한다() throws Exception {
-        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+        mvc.perform(put("/api/files").param("mode", "NORMAL").with(loggedInAs("kim"))
                         .param("folderPath", folder).param("fileName", "old.txt")
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("지울 파일")))
                 .andExpect(status().isOk());
@@ -325,11 +325,11 @@ class FileApiTests {
 
     @Test
     void 기록을_사람과_파일_이름으로_찾을_수_있다() throws Exception {
-        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+        mvc.perform(put("/api/files").param("mode", "NORMAL").with(loggedInAs("kim"))
                         .param("folderPath", folder).param("fileName", "kim_file.txt")
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("1")))
                 .andExpect(status().isOk());
-        mvc.perform(put("/api/files").with(loggedInAs("lee"))
+        mvc.perform(put("/api/files").param("mode", "NORMAL").with(loggedInAs("lee"))
                         .param("folderPath", folder).param("fileName", "lee_file.txt")
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("2")))
                 .andExpect(status().isOk());
@@ -347,11 +347,11 @@ class FileApiTests {
 
     @Test
     void 일반_사용자는_다른_사람_아이디를_보내도_자기_기록만_본다() throws Exception {
-        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+        mvc.perform(put("/api/files").param("mode", "NORMAL").with(loggedInAs("kim"))
                         .param("folderPath", folder).param("fileName", "kim_file.txt")
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("1")))
                 .andExpect(status().isOk());
-        mvc.perform(put("/api/files").with(loggedInAs("lee"))
+        mvc.perform(put("/api/files").param("mode", "NORMAL").with(loggedInAs("lee"))
                         .param("folderPath", folder).param("fileName", "lee_file.txt")
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("2")))
                 .andExpect(status().isOk());
@@ -374,7 +374,7 @@ class FileApiTests {
 
     @Test
     void 저장소에서_파일이_사라졌으면_내려받기는_502이고_기록을_남기지_않는다() throws Exception {
-        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+        mvc.perform(put("/api/files").param("mode", "NORMAL").with(loggedInAs("kim"))
                         .param("folderPath", folder).param("fileName", "gone.txt")
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("곧 사라짐")))
                 .andExpect(status().isOk());
@@ -394,7 +394,7 @@ class FileApiTests {
 
     @Test
     void 관리자는_누가_내려받았는지만_골라_볼_수_있다() throws Exception {
-        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+        mvc.perform(put("/api/files").param("mode", "NORMAL").with(loggedInAs("kim"))
                         .param("folderPath", folder).param("fileName", "secret.txt")
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("비밀 문서")))
                 .andExpect(status().isOk());
@@ -429,7 +429,7 @@ class FileApiTests {
 
     /** 테스트 폴더에 파일 하나를 올립니다. */
     private void uploadFile(String folderPath, String fileName, String text) throws Exception {
-        mvc.perform(put("/api/files").with(loggedInAs("kim"))
+        mvc.perform(put("/api/files").param("mode", "NORMAL").with(loggedInAs("kim"))
                         .param("folderPath", folderPath).param("fileName", fileName)
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes(text)))
                 .andExpect(status().isOk());
@@ -681,11 +681,11 @@ class FileApiTests {
         mvc.perform(post("/api/downloads").with(loggedInAs("guest")).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"folderPath\":\"" + secret + "\",\"fileName\":\"a.txt\"}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(put("/api/files").with(loggedInAs("guest")).param("folderPath", secret).param("fileName", "a.txt")
+        mvc.perform(put("/api/files").param("mode", "NORMAL").with(loggedInAs("guest")).param("folderPath", secret).param("fileName", "a.txt")
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("덮어쓰기")))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/uploads").with(loggedInAs("guest")).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"folderPath\":\"" + secret + "\",\"fileName\":\"b.txt\",\"fileSize\":1}"))
+                        .content("{\"folderPath\":\"" + secret + "\",\"fileName\":\"b.txt\",\"fileSize\":1,\"mode\":\"NORMAL\"}"))
                 .andExpect(status().isForbidden());
         mvc.perform(delete("/api/files").with(loggedInAs("guest")).param("folderPath", secret).param("fileName", "a.txt"))
                 .andExpect(status().isForbidden());
@@ -710,7 +710,7 @@ class FileApiTests {
 
         mvc.perform(get("/api/files/content").with(loggedInAs("viewer")).param("folderPath", team + "/배너").param("fileName", "a.txt"))
                 .andExpect(status().isOk());
-        mvc.perform(put("/api/files").with(loggedInAs("viewer")).param("folderPath", team).param("fileName", "c.txt")
+        mvc.perform(put("/api/files").param("mode", "NORMAL").with(loggedInAs("viewer")).param("folderPath", team).param("fileName", "c.txt")
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("c")))
                 .andExpect(status().isForbidden());
         mvc.perform(delete("/api/files").with(loggedInAs("viewer")).param("folderPath", team + "/배너").param("fileName", "a.txt"))
@@ -728,7 +728,7 @@ class FileApiTests {
     }
 
     private void uploadAs(String username, String folderPath, String fileName) throws Exception {
-        mvc.perform(put("/api/files").with(loggedInAs(username)).param("folderPath", folderPath).param("fileName", fileName)
+        mvc.perform(put("/api/files").param("mode", "NORMAL").with(loggedInAs(username)).param("folderPath", folderPath).param("fileName", fileName)
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("내용")))
                 .andExpect(status().isOk());
     }

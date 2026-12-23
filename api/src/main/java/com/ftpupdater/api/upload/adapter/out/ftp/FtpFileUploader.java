@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * [출력 어댑터] 받은 파일을 업체 FTP 업로드 서버로 보냅니다. (Apache Commons Net 라이브러리 사용)
- * app.storage.upload-via 가 ftp 일 때만 만들어집니다.
+ * app.ftp.enabled 가 true 일 때만 만들어집니다. 사용자가 트랜스코딩 접속을 고른 올리기만 이 길로 옵니다.
  *
  * 순서:
  *   1) 사용자에게서 받는 파일을 이 서버의 디스크에 끝까지 받아 둡니다.
@@ -47,7 +47,7 @@ import java.util.concurrent.TimeUnit;
  * 비밀번호는 로그에 남기지 않습니다.
  */
 @Component
-@ConditionalOnProperty(name = "app.storage.upload-via", havingValue = "ftp")
+@ConditionalOnProperty(name = "app.ftp.enabled", havingValue = "true")
 class FtpFileUploader implements RelayUploadPort {
 
     private static final Logger log = LoggerFactory.getLogger(FtpFileUploader.class);
@@ -68,13 +68,13 @@ class FtpFileUploader implements RelayUploadPort {
         this.tempFolder = Files.createDirectories(Path.of(properties.tempFolder()));
         this.turns = new Semaphore(properties.maxConnections(), true); // true: 먼저 기다린 순서대로
         deleteLeftoverFiles();
-        log.info("올리기는 FTP 로 보냅니다: {}:{}", properties.host(), properties.port());
+        log.info("트랜스코딩 접속은 FTP 로 보냅니다: {}:{}", properties.host(), properties.port());
     }
 
     /** 설정이 빠졌거나 맞지 않으면 서버가 켜질 때 바로 알려 줍니다. */
     private static void checkConfigured(FtpProperties properties, String storageType) {
         if (!"s3".equals(storageType)) {
-            throw new IllegalStateException("FTP 로 올리기(app.storage.upload-via: ftp)는 app.storage.type 이 s3 일 때만 쓸 수 있습니다.");
+            throw new IllegalStateException("트랜스코딩 접속(app.ftp.enabled: true)은 app.storage.type 이 s3 일 때만 쓸 수 있습니다.");
         }
         if (isBlank(properties.host()) || isBlank(properties.username()) || isBlank(properties.password())) {
             throw new IllegalStateException("FTP 설정이 없습니다. (app.ftp.host, app.ftp.username, app.ftp.password)");

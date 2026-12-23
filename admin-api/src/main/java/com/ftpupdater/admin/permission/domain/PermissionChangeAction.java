@@ -4,6 +4,8 @@ package com.ftpupdater.admin.permission.domain;
 public enum PermissionChangeAction {
     CREATE_GROUP,
     DELETE_GROUP,
+    /** 올릴 때 쓸 수 있는 접속(일반/트랜스코딩)을 바꿈 */
+    CHANGE_UPLOAD_MODE,
     /** 그룹에 사람을 넣음 */
     ADD_MEMBER,
     /** 그룹에서 사람을 뺌 */

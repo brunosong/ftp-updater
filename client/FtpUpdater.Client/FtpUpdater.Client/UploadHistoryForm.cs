@@ -167,7 +167,7 @@ namespace FtpUpdater.Client
         {
             int rowIndex = gridRecords.Rows.Add(
                 DisplayText.DateTime(record.RecordedAt),
-                DisplayText.FileAction(record.Action),
+                ActionText(record),
                 record.FileName,
                 DisplayText.FileSize(record.FileSize),
                 FolderText(record),
@@ -215,6 +215,17 @@ namespace FtpUpdater.Client
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
+        /// <summary>작업. 올리기면 어느 접속으로 올렸는지도. 예: "새로 올림 (트랜스코딩)"</summary>
+        private static string ActionText(FileRecord record)
+        {
+            string text = DisplayText.FileAction(record.Action);
+            if (record.UploadMode != null)
+            {
+                text += " (" + DisplayText.UploadMode(record.UploadMode) + ")";
+            }
+            return text;
+        }
+
         private static string MakeDetailText(FileRecord record)
         {
             return
@@ -222,7 +233,7 @@ namespace FtpUpdater.Client
                 "[언제]  " + DisplayText.DateTime(record.RecordedAt) + "\n" +
                 "[무엇을]  " + record.FileName + "  (" + DisplayText.FileSize(record.FileSize) + ", " + record.FileSize.ToString("N0") + " 바이트)\n" +
                 "[어디에]  " + FolderText(record) + "\n" +
-                "[어떻게]  " + DisplayText.FileAction(record.Action) + ", 접속 IP " + record.ClientIp + ", 프로그램 버전 " + record.ClientVersion;
+                "[어떻게]  " + ActionText(record) + ", 접속 IP " + record.ClientIp + ", 프로그램 버전 " + record.ClientVersion;
         }
     }
 }

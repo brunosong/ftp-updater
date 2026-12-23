@@ -161,7 +161,7 @@ class S3FileStorage implements FileStoragePort, DirectUploadPort, DirectDownload
     /** S3 저장소는 서버로 받아서 저장하는 중계 올리기를 하지 않습니다. 앱은 직접 올리기를 씁니다. */
     @Override
     public long save(String folderPath, String fileName, InputStream content) {
-        throw new FileStorageException("S3 저장소는 직접 올리기(POST /api/uploads) 또는 FTP 올리기(app.storage.upload-via: ftp)로만 올릴 수 있습니다.");
+        throw new FileStorageException("S3 저장소는 직접 올리기(POST /api/uploads) 또는 트랜스코딩 접속로만 올릴 수 있습니다.");
     }
 
     /** 파일 내용을 저장소에서 읽는 대로 out 으로 흘려보냅니다. (메모리에 다 올리지 않음) */

@@ -30,6 +30,7 @@ import java.util.List;
  *   GET  /api/admin/permission-groups?afterName=&size=                그룹 목록
  *   POST /api/admin/permission-groups                                 만들기 {"name"}
  *   POST /api/admin/permission-groups/{id}/delete                     지우기 (사람이 없을 때만)
+ *   POST /api/admin/permission-groups/{id}/upload-modes               올릴 때 쓸 수 있는 접속 {"allowNormal","allowTranscoding"}
  *   GET  /api/admin/permission-groups/{id}/members?afterUsername=     그룹의 사람
  *   POST /api/admin/permission-groups/{id}/members                    넣기 {"username"}
  *   POST /api/admin/permission-groups/{id}/members/remove             빼기 {"username"}
@@ -70,6 +71,14 @@ class PermissionController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void deleteGroup(@AuthenticationPrincipal Jwt jwt, HttpServletRequest httpRequest, @PathVariable long groupId) {
         manage.deleteGroup(OperatorReader.read(jwt, httpRequest), groupId);
+    }
+
+    @PostMapping(GROUPS + "/{groupId}/upload-modes")
+    PermissionGroup changeUploadModes(@AuthenticationPrincipal Jwt jwt, HttpServletRequest httpRequest,
+                                      @PathVariable long groupId,
+                                      @RequestBody @Valid PermissionRequests.UploadModes request) {
+        return manage.changeUploadModes(OperatorReader.read(jwt, httpRequest), groupId,
+                request.allowNormal(), request.allowTranscoding());
     }
 
     // ───────── 사람 ─────────

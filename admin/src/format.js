@@ -75,6 +75,17 @@ export function actionLabel(action) {
   return action;
 }
 
+/** 어느 접속으로 올렸는지. 올리기가 아니거나 옛 기록이면 빈 글자 */
+export function uploadModeLabel(uploadMode) {
+  if (uploadMode === 'NORMAL') {
+    return '일반';
+  }
+  if (uploadMode === 'TRANSCODING') {
+    return '트랜스코딩';
+  }
+  return '';
+}
+
 // ═════════════════════ 저장소 점검 ═════════════════════
 
 const SCAN_KIND_LABELS = {
@@ -148,6 +159,7 @@ export function userChangeLabel(action) {
 const PERMISSION_CHANGE_LABELS = {
   CREATE_GROUP: '그룹 만듦',
   DELETE_GROUP: '그룹 지움',
+  CHANGE_UPLOAD_MODE: '접속 바꿈',
   ADD_MEMBER: '사람 넣음',
   REMOVE_MEMBER: '사람 뺌',
   ALLOW_FOLDER: '폴더 허용',

@@ -10,11 +10,14 @@ import com.ftpupdater.admin.permission.domain.PermissionGroup;
  */
 public interface ManagePermissionUseCase {
 
-    /** 같은 이름이 있으면 PermissionConflictException */
+    /** 새 그룹은 일반 접속만 됩니다. 같은 이름이 있으면 PermissionConflictException */
     PermissionGroup createGroup(Operator operator, String name);
 
     /** 사람이 남아 있으면 PermissionConflictException (여러 명이 한꺼번에 막히는 실수를 막음) */
     void deleteGroup(Operator operator, long groupId);
+
+    /** 이 그룹의 폴더에 올릴 때 쓸 수 있는 접속을 정합니다. 바뀐 그룹을 돌려줍니다. */
+    PermissionGroup changeUploadModes(Operator operator, long groupId, boolean allowNormal, boolean allowTranscoding);
 
     /** 없는 아이디면 PermissionNotFoundException */
     void addMember(Operator operator, long groupId, String username);

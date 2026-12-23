@@ -21,7 +21,8 @@ class PermissionChangePersistenceAdapter implements PermissionChangePort {
             row.getString("changed_by_username"), row.getString("changed_by_name"), row.getString("client_ip"),
             PermissionChangeAction.valueOf(row.getString("action")), row.getLong("group_id"), row.getString("group_name"),
             row.getString("target_username"), row.getString("folder_path"),
-            row.getObject("can_upload", Boolean.class), row.getObject("can_change", Boolean.class));
+            row.getObject("can_upload", Boolean.class), row.getObject("can_change", Boolean.class),
+            row.getObject("allow_normal", Boolean.class), row.getObject("allow_transcoding", Boolean.class));
 
     private final JdbcTemplate jdbc;
 
@@ -33,11 +34,13 @@ class PermissionChangePersistenceAdapter implements PermissionChangePort {
     public void save(PermissionChange change) {
         jdbc.update("""
                 INSERT INTO permission_change_record (changed_at, changed_by_username, changed_by_name, client_ip, action,
-                                                      group_id, group_name, target_username, folder_path, can_upload, can_change)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                                      group_id, group_name, target_username, folder_path, can_upload, can_change,
+                                                      allow_normal, allow_transcoding)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, Timestamp.from(change.changedAt()), change.changedByUsername(), change.changedByName(),
                 change.clientIp(), change.action().name(), change.groupId(), change.groupName(),
-                change.targetUsername(), change.folderPath(), change.canUpload(), change.canChange());
+                change.targetUsername(), change.folderPath(), change.canUpload(), change.canChange(),
+                change.allowNormal(), change.allowTranscoding());
     }
 
     @Override

@@ -57,6 +57,20 @@ class ManagePermissionService implements ManagePermissionUseCase {
         recordChange(operator, PermissionChangeAction.DELETE_GROUP, group, null, null, null, null);
     }
 
+    @Override
+    @Transactional
+    public PermissionGroup changeUploadModes(Operator operator, long groupId, boolean allowNormal, boolean allowTranscoding) {
+        PermissionGroup group = lockGroup(groupId);
+        if (group.allowNormal() == allowNormal && group.allowTranscoding() == allowTranscoding) {
+            return group; // 이미 그대로임
+        }
+        groupPort.saveUploadModes(groupId, allowNormal, allowTranscoding);
+        save(new PermissionChange(null, Instant.now(), operator.username(), operator.displayName(), operator.clientIp(),
+                PermissionChangeAction.CHANGE_UPLOAD_MODE, group.id(), group.name(), null, null, null, null,
+                allowNormal, allowTranscoding));
+        return new PermissionGroup(group.id(), group.name(), group.createdAt(), allowNormal, allowTranscoding);
+    }
+
     // ───────── 사람 ─────────
 
     @Override
@@ -118,9 +132,14 @@ class ManagePermissionService implements ManagePermissionUseCase {
 
     private void recordChange(Operator operator, PermissionChangeAction action, PermissionGroup group,
                               String targetUsername, String folderPath, Boolean canUpload, Boolean canChange) {
-        changePort.save(new PermissionChange(null, Instant.now(), operator.username(), operator.displayName(),
-                operator.clientIp(), action, group.id(), group.name(), targetUsername, folderPath, canUpload, canChange));
-        log.info("권한 변경: {} 이(가) 그룹 {} 에 {} (사람 {}, 폴더 {})",
-                operator.username(), group.name(), action, targetUsername, folderPath);
+        save(new PermissionChange(null, Instant.now(), operator.username(), operator.displayName(),
+                operator.clientIp(), action, group.id(), group.name(), targetUsername, folderPath, canUpload, canChange,
+                null, null));
+    }
+
+    private void save(PermissionChange change) {
+        changePort.save(change);
+        log.info("권한 변경: {} 이(가) 그룹 {} 에 {} (사람 {}, 폴더 {})", change.changedByUsername(), change.groupName(),
+                change.action(), change.targetUsername(), change.folderPath());
     }
 }

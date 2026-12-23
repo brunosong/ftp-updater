@@ -1,5 +1,6 @@
 package com.ftpupdater.api.permission.application;
 
+import com.ftpupdater.api.common.request.UploadMode;
 import com.ftpupdater.api.permission.AllowedFolders;
 import com.ftpupdater.api.permission.FolderAccess;
 import com.ftpupdater.api.permission.FolderAccessDeniedException;
@@ -30,6 +31,19 @@ class FolderAccessService implements FolderAccess {
             log.warn("폴더 권한 없음: {} 이(가) {} 에서 {}", username, folderPath, action);
             throw new FolderAccessDeniedException(folderPath, action);
         }
+    }
+
+    @Override
+    public void checkUpload(String username, String folderPath, UploadMode mode) {
+        AllowedFolders allowedFolders = allowedFoldersOf(username);
+        if (allowedFolders.allowsUpload(folderPath, mode)) {
+            return;
+        }
+        log.warn("폴더 권한 없음: {} 이(가) {} 에 {} 접속으로 올리기", username, folderPath, mode);
+        if (allowedFolders.allows(folderPath, FolderAction.UPLOAD)) {
+            throw new FolderAccessDeniedException(folderPath, mode); // 폴더는 되는데 고른 접속이 안 됨
+        }
+        throw new FolderAccessDeniedException(folderPath, FolderAction.UPLOAD);
     }
 
     @Override

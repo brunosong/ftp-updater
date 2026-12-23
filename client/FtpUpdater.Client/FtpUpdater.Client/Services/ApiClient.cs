@@ -10,9 +10,10 @@ namespace FtpUpdater.Client.Services
     /// Java API 서버와 통신하는 클래스. 서버 호출은 전부 여기에 모읍니다.
     ///
     ///   - 목록    : GET    /api/folders, /api/files     (서버 DB 에서 읽음)
-    ///   - 올리기  : POST   /api/uploads 로 먼저 물어봄. 서버의 저장소에 따라 둘 중 하나
-    ///               · S3  : 받은 허가증 주소로 저장소에 직접 PUT → POST /api/uploads/{번호}/complete
-    ///               · SFTP: PUT /api/files?folderPath=&amp;fileName=  요청 본문이 파일 내용 (서버가 중계)
+    ///   - 접속    : GET    /api/upload-modes            (내가 고를 수 있는 접속: 일반, 트랜스코딩)
+    ///   - 올리기  : POST   /api/uploads 로 먼저 물어봄. 접속과 서버의 저장소에 따라 둘 중 하나
+    ///               · 일반 (S3) : 받은 허가증 주소로 저장소에 직접 PUT → POST /api/uploads/{번호}/complete
+    ///               · 트랜스코딩, 또는 저장소가 SFTP: PUT /api/files?folderPath=&amp;fileName=&amp;mode=  요청 본문이 파일 내용 (서버가 중계)
     ///   - 내려받기: GET    /api/files/content?...       응답 본문이 파일 내용
     ///   - 삭제    : DELETE /api/files?...
     ///   - 폴더 갱신: POST /api/folders/import  저장소에 직접 넣어서 목록에 안 보이는 파일을 보이게 (S3 만)
@@ -110,6 +111,13 @@ namespace FtpUpdater.Client.Services
 
         // ═════════════════════════ 올리기 ═════════════════════════
 
+        /// <summary>내가 고를 수 있는 접속 (UploadMode 의 값들). 관리자가 허용한 것만 옵니다. 올릴 권한이 없으면 빈 목록</summary>
+        public async Task<List<string>> GetUploadModesAsync()
+        {
+            HttpResponseMessage response = await GetAsync("/api/upload-modes");
+            return await ReadBodyAsync<List<string>>(response);
+        }
+
         /// <summary>
         /// 내 PC 의 파일(localPath)을 서버의 folderPath 폴더에 올립니다. 이름은 내 PC 의 파일 이름 그대로입니다.
         /// 같은 이름 파일이 서버에 있으면 덮어씁니다.
@@ -120,7 +128,7 @@ namespace FtpUpdater.Client.Services
         ///   2) 서버가 직접 올리라고 하면(저장소가 S3) 받은 주소로 저장소에 바로 보내고, 서버에 "다 올렸어요"를 알립니다.
         ///      파일 내용이 서버를 지나가지 않습니다.
         ///   3) 아니면 서버로 보냅니다. 서버가 저장소(SFTP)나 업체 FTP 서버에 넣어 줍니다.
-        ///      (트랜스코딩은 FTP 로 올려야 되므로, 저장소가 S3 여도 서버 설정에 따라 이 길로 올 수 있음)
+        ///      (트랜스코딩은 업체 FTP 로 올려야 되므로, 접속(uploadMode)이 트랜스코딩이면 언제나 이 길)
         ///
         /// 진행 상황은 progress 로 알립니다: "준비 중" → "보내는 중"(보낸 바이트) → "마무리 중".
         /// 단계마다 걸린 시간도 재서 돌려줍니다. 느릴 때 파일 보내기가 느린지, 앞뒤 준비가 느린지 보려고.
@@ -128,7 +136,8 @@ namespace FtpUpdater.Client.Services
         /// 성공하면 서버가 남긴 기록(Action: NEW 또는 OVERWRITE)과 걸린 시간을 돌려줍니다.
         /// 서버나 저장소가 거부하면 ApiException, 내 PC 의 파일을 열 수 없으면 IOException / UnauthorizedAccessException
         /// </summary>
-        public async Task<UploadResult> UploadFileAsync(string localPath, string folderPath, IProgress<TransferProgress>? progress)
+        public async Task<UploadResult> UploadFileAsync(string localPath, string folderPath, string uploadMode,
+            IProgress<TransferProgress>? progress)
         {
             string fileName = Path.GetFileName(localPath);
             long fileSize = new FileInfo(localPath).Length;
@@ -137,7 +146,7 @@ namespace FtpUpdater.Client.Services
 
             // 1) 올릴래요
             ReportStage(progress, TransferProgress.StagePreparing, 0, fileSize);
-            StartUploadResponse started = await StartUploadAsync(folderPath, fileName, fileSize);
+            StartUploadResponse started = await StartUploadAsync(folderPath, fileName, fileSize, uploadMode);
             result.PrepareTime = stopwatch.Elapsed;
 
             // 보낸 바이트 수를 받으면 "보내는 중" 진행 상황으로 바꿔서 알림
@@ -148,7 +157,7 @@ namespace FtpUpdater.Client.Services
             if (!started.Direct)
             {
                 stopwatch.Restart();
-                result.Record = await UploadThroughServerAsync(localPath, folderPath, fileName, sentBytes);
+                result.Record = await UploadThroughServerAsync(localPath, folderPath, fileName, uploadMode, sentBytes);
                 result.SendTime = stopwatch.Elapsed;
                 return result;
             }
@@ -193,12 +202,13 @@ namespace FtpUpdater.Client.Services
         }
 
         /// <summary>서버에 올리기를 시작한다고 알립니다. 저장소가 S3 이면 허가증 주소를 받습니다.</summary>
-        private async Task<StartUploadResponse> StartUploadAsync(string folderPath, string fileName, long fileSize)
+        private async Task<StartUploadResponse> StartUploadAsync(string folderPath, string fileName, long fileSize, string uploadMode)
         {
             var body = new StartUploadRequest();
             body.FolderPath = folderPath;
             body.FileName = fileName;
             body.FileSize = fileSize;
+            body.Mode = uploadMode;
 
             var request = new HttpRequestMessage(HttpMethod.Post, "/api/uploads");
             request.Content = JsonContent.Create(body);
@@ -260,11 +270,13 @@ namespace FtpUpdater.Client.Services
         }
 
         /// <summary>파일을 서버로 보냅니다. 서버가 받아서 저장소(SFTP)나 업체 FTP 서버에 넣습니다. (중계)</summary>
-        private async Task<FileRecord> UploadThroughServerAsync(string localPath, string folderPath, string fileName, IProgress<long> sentBytes)
+        private async Task<FileRecord> UploadThroughServerAsync(string localPath, string folderPath, string fileName,
+            string uploadMode, IProgress<long> sentBytes)
         {
             var query = new List<string>();
             AddQuery(query, "folderPath", folderPath);
             AddQuery(query, "fileName", fileName);
+            AddQuery(query, "mode", uploadMode);
 
             using (FileStream file = File.OpenRead(localPath))
             {
@@ -745,6 +757,7 @@ namespace FtpUpdater.Client.Services
     /// <summary>올리기 시작 요청 (보내는 것)</summary>
     public class StartUploadRequest
     {
+        public string Mode { get; set; } = "";       // 접속: UploadMode 의 값
         public string FolderPath { get; set; } = "";
         public string FileName { get; set; } = "";
         public long FileSize { get; set; }
@@ -873,6 +886,9 @@ namespace FtpUpdater.Client.Services
         // 옮기기만: 원래 있던 폴더, 한 번에 옮긴 파일들의 작업 번호 (다른 작업은 null)
         public string? FromFolderPath { get; set; }
         public string? MoveId { get; set; }
+
+        // 올리기만: 어느 접속으로 올렸는지 (UploadMode 의 값. 다른 작업과 옛 기록은 null)
+        public string? UploadMode { get; set; }
     }
 
     /// <summary>서버의 오류 응답</summary>

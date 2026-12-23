@@ -31,6 +31,7 @@
 | [docs/관리자 서버 방식.md](docs/관리자%20서버%20방식.md) | **관리자 서버**(`admin-api/`): 관리자만 쓰는 기능, api 와 나눠 맡은 일, 토큰 확인 |
 | [docs/계정 관리 방식.md](docs/계정%20관리%20방식.md) | **계정 관리**: 추가·비활성화·비밀번호 초기화, 받은 토큰을 바로 막는 방법, 계정 변경 기록 |
 | [docs/폴더 권한 방식.md](docs/폴더%20권한%20방식.md) | **폴더 권한**: 그룹에 허용한 폴더만 쓰기, 요청마다 확인, 관리자 정하기·빼기, 권한 변경 기록 |
+| [docs/접속 고르기 방식.md](docs/접속%20고르기%20방식.md) | **접속 고르기**: 일반(저장소로 바로) / 트랜스코딩(업체 FTP). 고르는 때, 그룹마다 허용, 기록에 남기기 |
 | [docs/설계-결정-기록.md](docs/설계-결정-기록.md) | **왜 이렇게 만들었나**: 결정과 버린 대안, 타임라인, 문제 해결 기록 |
 | [docs/파일-전송-구조.md](docs/파일-전송-구조.md) | 1단계 중계 방식에서 API 부하 줄이기, "NAS 계정을 건네주면?"·SFTP 프록시·NAS 감사 로그 비교, 발레 키(Valet Key) 패턴의 계보 → 2단계 S3 직접 업로드(Presigned URL) |
 | [docs/대용량-준비.md](docs/대용량-준비.md) | 표마다 1억 줄 대비 체크리스트와 설정값 |
@@ -462,7 +463,7 @@ cp src/main/resources/application-local.yaml.example src/main/resources/applicat
 # 2) 서버 실행 (http://localhost:18090)
 ./gradlew bootRun
 
-# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 파일 API(올리기·목록·내려받기·삭제·옮기기·기록) + SFTP + 기록 파티션 + 폴더 권한, 72개)
+# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 파일 API(올리기·목록·내려받기·삭제·옮기기·기록) + SFTP + 기록 파티션 + 폴더 권한, 75개)
 #   도커 DB 가 켜져 있어야 합니다. 테스트 DB 를 비우고 Flyway 로 다시 만든 뒤 검사합니다.
 #   가짜 SFTP 서버를 직접 띄워서 실제 저장까지 확인합니다.
 ./gradlew test
@@ -523,8 +524,8 @@ curl -X POST http://localhost:18090/api/auth/login \
 # 토큰으로 내 정보 보기
 curl http://localhost:18090/api/auth/me -H "Authorization: Bearer <받은 토큰>"
 
-# 올리기 (내 PC 의 a.txt 를 서버 /test 폴더에)
-curl -X PUT "http://localhost:18090/api/files?folderPath=/test&fileName=a.txt" \
+# 올리기 (내 PC 의 a.txt 를 서버 /test 폴더에. 트랜스코딩 접속. 저장소가 SFTP 이면 mode=NORMAL)
+curl -X PUT "http://localhost:18090/api/files?folderPath=/test&fileName=a.txt&mode=TRANSCODING" \
      -H "Authorization: Bearer <받은 토큰>" \
      -H "Content-Type: application/octet-stream" --data-binary @a.txt
 
@@ -539,9 +540,10 @@ curl "http://localhost:18090/api/files/content?folderPath=/test&fileName=a.txt" 
 | GET | `/api/auth/me` | 로그인한 사용자 정보 | ✓ |
 | GET | `/api/folders?parentPath=/` | 하위 폴더 목록 (DB, 파일 수·하위 폴더 여부 포함) | ✓ |
 | GET | `/api/files?folderPath=&afterName=&size=` | 파일 목록 (DB, 이름순, 최대 500건씩, 올린 사람 포함) | ✓ |
-| POST | `/api/uploads` (JSON `folderPath`, `fileName`, `fileSize`) | 올리기 시작. S3 이면 `direct: true` + 허가증 주소(15분), SFTP 이거나 `upload-via: ftp` 이면 `direct: false` | ✓ |
+| POST | `/api/uploads` (JSON `folderPath`, `fileName`, `fileSize`, `mode`) | 올리기 시작. 일반 접속(`NORMAL`)이고 S3 이면 `direct: true` + 허가증 주소(15분), SFTP 이거나 트랜스코딩 접속(`TRANSCODING`)이면 `direct: false` | ✓ |
+| GET | `/api/upload-modes` | 내가 고를 수 있는 접속 | ✓ |
 | POST | `/api/uploads/{uploadId}/complete` | 저장소에 직접 다 올렸음 → 서버가 저장소에서 확인, 진짜 자리로 옮기고 목록 갱신, 기록 | ✓ |
-| PUT | `/api/files?folderPath=&fileName=` | 올리기 (SFTP 또는 업체 FTP 로 중계). 본문 = 파일 내용 (`application/octet-stream`) → 저장, 목록 갱신, 기록 | ✓ |
+| PUT | `/api/files?folderPath=&fileName=&mode=` | 올리기 (SFTP 또는 업체 FTP 로 중계). 본문 = 파일 내용 (`application/octet-stream`) → 저장, 목록 갱신, 기록 | ✓ |
 | POST | `/api/downloads` (JSON `folderPath`, `fileName`) | 내려받기 시작. S3 이면 기록 후 `direct: true` + 허가증 주소(5분), SFTP 이면 `direct: false` + 크기. 목록에 없으면 404 | ✓ |
 | GET | `/api/files/content?folderPath=&fileName=` | 내려받기 (SFTP 중계, 예전 프로그램). 응답 본문 = 파일 내용 → 기록 | ✓ |
 | DELETE | `/api/files?folderPath=&fileName=` | 지우기 → 목록에서 빼고 기록 | ✓ |
@@ -647,6 +649,7 @@ ftp-updater/
 - [x] 관리자 서버 `admin-api/` — [docs/관리자 서버 방식.md](docs/관리자%20서버%20방식.md)
 - [x] **계정 관리** (추가·비활성화·비밀번호 초기화, 받은 토큰 바로 막기, 변경 기록) — [docs/계정 관리 방식.md](docs/계정%20관리%20방식.md)
 - [ ] 본인이 비밀번호 바꾸기 (첫 로그인 때 꼭)
+- [x] **접속 고르기** (일반: S3 바로 / 트랜스코딩: 업체 FTP) — [docs/접속 고르기 방식.md](docs/접속%20고르기%20방식.md)
 - [x] **그룹과 폴더별 권한** (허용한 폴더만, 변경 기록, 관리자 정하기) — [docs/폴더 권한 방식.md](docs/폴더%20권한%20방식.md)
 - [x] 개발 DB를 운영과 같은 PostgreSQL 17 로 (도커)
 - [ ] 운영 DB 연결

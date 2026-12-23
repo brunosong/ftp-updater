@@ -46,6 +46,7 @@ admin/
       ├─ UserTable.jsx     사용자 표
       ├─ UserChangeTable.jsx  계정 변경 기록 표
       ├─ GroupList.jsx     권한 그룹 목록, 새 그룹 칸
+      ├─ GroupUploadModes.jsx  그룹이 올릴 때 쓸 수 있는 접속 (일반/트랜스코딩)
       ├─ GroupFolders.jsx  그룹이 쓸 수 있는 폴더
       ├─ GroupMembers.jsx  그룹의 사람
       └─ PermissionChangeTable.jsx  권한 변경 기록 표

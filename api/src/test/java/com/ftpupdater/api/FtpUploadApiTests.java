@@ -1,6 +1,7 @@
 package com.ftpupdater.api;
 
 import com.ftpupdater.api.common.request.Requester;
+import com.ftpupdater.api.common.request.UploadMode;
 import com.ftpupdater.api.file.FileStorageException;
 import com.ftpupdater.api.upload.application.port.in.UploadFileUseCase;
 import com.jayway.jsonpath.JsonPath;
@@ -16,6 +17,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
@@ -38,8 +40,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -51,7 +55,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 필요한 것: 도커 ftpupdater-ftp (dev/ftp/docker-compose.yml) 와 brunosong-seaweedfs, application-local.yaml 의 S3 키.
  * 없으면 이 테스트는 건너뜁니다.
  */
-@SpringBootTest(properties = {"app.storage.type=s3", "app.storage.upload-via=ftp",
+@SpringBootTest(properties = {"app.storage.type=s3", "app.ftp.enabled=true",
         "app.ftp.result-check-interval=100ms"})
 @ActiveProfiles("test")
 @EnabledIf("canRun")
@@ -122,7 +126,7 @@ class FtpUploadApiTests {
     }
 
     private void uploadAndExpect(String username, String fileName, byte[] content, String action) throws Exception {
-        mvc.perform(put("/api/files").with(loggedInAs(username))
+        mvc.perform(put("/api/files").param("mode", "TRANSCODING").with(loggedInAs(username))
                         .param("folderPath", folder).param("fileName", fileName)
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(content))
                 .andExpect(status().isOk())
@@ -167,7 +171,7 @@ class FtpUploadApiTests {
     @Test
     void FTP_로_올리고_기록된_파일을_S3_주소로_그대로_받는다() throws Exception {
         // 앱이 "올릴래요"를 물으면 서버로 보내라고 답함
-        String startBody = "{\"folderPath\":\"" + folder + "\",\"fileName\":\"영상 1.mp4\",\"fileSize\":4}";
+        String startBody = "{\"folderPath\":\"" + folder + "\",\"fileName\":\"영상 1.mp4\",\"fileSize\":4,\"mode\":\"TRANSCODING\"}";
         mvc.perform(post("/api/uploads").with(loggedInAs("kim"))
                         .contentType(MediaType.APPLICATION_JSON).content(startBody))
                 .andExpect(status().isOk())
@@ -189,7 +193,7 @@ class FtpUploadApiTests {
         uploadAndExpect("kim", "a.txt", bytes("원래 내용"), "NEW");
 
         Requester lee = new Requester("lee", "lee님", "127.0.0.1", "test");
-        assertThatThrownBy(() -> uploadFileUseCase.upload(lee, folder, "a.txt", brokenAfter("잘린")))
+        assertThatThrownBy(() -> uploadFileUseCase.upload(lee, UploadMode.TRANSCODING, folder, "a.txt", brokenAfter("잘린")))
                 .isInstanceOf(FileStorageException.class);
 
         assertThat(downloadDirect("a.txt")).isEqualTo(bytes("원래 내용"));
@@ -213,7 +217,7 @@ class FtpUploadApiTests {
         ftpProxy.behave(TestFtpProxy.Behavior.REFUSE_UPLOAD);
 
         // "원래 내용"과 "바꾼 내용"은 크기가 같음
-        mvc.perform(put("/api/files").with(loggedInAs("lee"))
+        mvc.perform(put("/api/files").param("mode", "TRANSCODING").with(loggedInAs("lee"))
                         .param("folderPath", folder).param("fileName", "a.txt")
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("바꾼 내용")))
                 .andExpect(status().isBadGateway());
@@ -226,12 +230,49 @@ class FtpUploadApiTests {
     void 이름에_줄바꿈을_넣어_FTP_명령을_끼워_넣을_수_없다() throws Exception {
         uploadAndExpect("kim", "a.txt", bytes("원래 내용"), "NEW");
 
-        mvc.perform(put("/api/files").with(loggedInAs("lee"))
+        mvc.perform(put("/api/files").param("mode", "TRANSCODING").with(loggedInAs("lee"))
                         .param("folderPath", folder).param("fileName", "b.txt\r\nDELE a.txt")
                         .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("내용")))
                 .andExpect(status().is5xxServerError());
 
         assertThat(downloadDirect("a.txt")).isEqualTo(bytes("원래 내용"));
         assertThat(uploadRecordCount()).isEqualTo(1);
+    }
+
+    @Test
+    void 같은_서버에서_고른_접속으로_올라가고_어느_접속인지_기록한다() throws Exception {
+        mvc.perform(get("/api/upload-modes").with(loggedInAs("kim")))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[\"NORMAL\",\"TRANSCODING\"]"));
+
+        // 일반: 저장소로 바로 보내라고 답함
+        startUpload("kim", "NORMAL").andExpect(status().isOk()).andExpect(jsonPath("$.direct").value(true));
+
+        // 트랜스코딩: 서버를 거쳐 FTP 로
+        uploadAndExpect("kim", "a.mp4", bytes("영상"), "NEW");
+        assertThat(jdbc.queryForObject("select upload_mode from file_record where folder_path = ?", String.class, folder))
+                .isEqualTo("TRANSCODING");
+    }
+
+    @Test
+    void 일반_접속만_허용된_사람은_트랜스코딩으로_올리지_못한다() throws Exception {
+        TestPermissions.allow(jdbc, "normalonly", folder, true, false);
+        TestPermissions.allowUploadModes(jdbc, "normalonly", true, false);
+
+        mvc.perform(get("/api/upload-modes").with(loggedInAs("normalonly")))
+                .andExpect(content().json("[\"NORMAL\"]"));
+        startUpload("normalonly", "TRANSCODING").andExpect(status().isForbidden());
+        mvc.perform(put("/api/files").param("mode", "TRANSCODING").with(loggedInAs("normalonly"))
+                        .param("folderPath", folder).param("fileName", "a.mp4")
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("영상")))
+                .andExpect(status().isForbidden());
+        assertThat(uploadRecordCount()).isZero();
+        startUpload("normalonly", "NORMAL").andExpect(status().isOk());
+    }
+
+    private ResultActions startUpload(String username, String mode) throws Exception {
+        String body = "{\"folderPath\":\"" + folder + "\",\"fileName\":\"a.mp4\",\"fileSize\":4,\"mode\":\"" + mode + "\"}";
+        return mvc.perform(post("/api/uploads").with(loggedInAs(username))
+                .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 }

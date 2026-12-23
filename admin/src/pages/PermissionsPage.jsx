@@ -2,7 +2,8 @@
 //
 //   맨 위   : 제목, 화면 바꾸기, [로그아웃]                       (components/TopBar.jsx)
 //   왼쪽    : 그룹 목록, 새 그룹 칸, [더 보기]                    (components/GroupList.jsx)
-//   오른쪽  : 고른 그룹의 폴더 표                                 (components/GroupFolders.jsx)
+//   오른쪽  : 올릴 때 쓸 수 있는 접속 (일반/트랜스코딩)            (components/GroupUploadModes.jsx)
+//             고른 그룹의 폴더 표                                 (components/GroupFolders.jsx)
 //             고른 그룹의 사람 표                                 (components/GroupMembers.jsx)
 //   맨 아래 : 권한 변경 기록 (그룹을 골랐으면 그 그룹 것만)       (components/PermissionChangeTable.jsx)
 //
@@ -10,11 +11,12 @@
 // 바꾸면 그 사람의 다음 요청부터 바로 적용됩니다. (다시 로그인하지 않아도 됨)
 import { useEffect, useState } from 'react';
 import {
-  addGroupMember, allowGroupFolder, createGroup, deleteGroup, disallowGroupFolder,
+  addGroupMember, allowGroupFolder, changeGroupUploadModes, createGroup, deleteGroup, disallowGroupFolder,
   getGroupFolders, getGroupMembers, getGroups, getPermissionChanges, removeGroupMember,
 } from '../api.js';
 import TopBar from '../components/TopBar.jsx';
 import GroupList from '../components/GroupList.jsx';
+import GroupUploadModes from '../components/GroupUploadModes.jsx';
 import GroupFolders from '../components/GroupFolders.jsx';
 import GroupMembers from '../components/GroupMembers.jsx';
 import PermissionChangeTable from '../components/PermissionChangeTable.jsx';
@@ -142,7 +144,16 @@ export default function PermissionsPage({ user, onLogout, onNavigate }) {
     });
   }
 
-  // ───────── 폴더와 사람 ─────────
+  // ───────── 접속, 폴더, 사람 ─────────
+
+  function handleChangeUploadModes(allowNormal, allowTranscoding) {
+    run(async () => {
+      const changed = await changeGroupUploadModes(selectedGroup.id, allowNormal, allowTranscoding);
+      setSelectedGroup(changed);
+      setGroups(groups.map((group) => (group.id === changed.id ? changed : group)));
+      await loadChanges(changed);
+    });
+  }
 
   async function handleAllowFolder(folderPath, canUpload, canChange) {
     return await run(async () => {
@@ -206,6 +217,7 @@ export default function PermissionsPage({ user, onLogout, onNavigate }) {
               {selectedGroup.name}
               <button className="link-button" disabled={loading} onClick={handleDeleteGroup}>그룹 지우기</button>
             </h2>
+            <GroupUploadModes group={selectedGroup} loading={loading} onChange={handleChangeUploadModes} />
             {/* key: 다른 그룹을 고르면 입력 칸을 비움 */}
             <GroupFolders key={'folders-' + selectedGroup.id} folders={folders} loading={loading}
                           hasMore={hasMoreFolders} onLoadMore={() => run(loadMoreFolders)}

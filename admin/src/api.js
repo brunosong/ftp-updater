@@ -13,6 +13,7 @@
 //   changeAdmin(번호, 관리자인지)   관리자로 정하기, 빼기
 //   getUserChanges(…)         한 사람의 계정 변경 기록
 //   getGroups(…) createGroup(…) deleteGroup(…)                          권한 그룹
+//   changeGroupUploadModes(…)  그룹이 쓸 수 있는 접속 (일반/트랜스코딩)
 //   getGroupFolders(…) allowGroupFolder(…) disallowGroupFolder(…)       그룹이 쓸 수 있는 폴더
 //   getGroupMembers(…) addGroupMember(…) removeGroupMember(…)           그룹의 사람
 //   getPermissionChanges(…)   권한 변경 기록
@@ -202,6 +203,12 @@ function pageUrl(url, size, lastName, lastValue) {
 /** 그룹 목록 (이름순). afterName: 다음 쪽을 볼 때 지금 목록의 마지막 이름. 첫 쪽이면 null */
 export async function getGroups(afterName, size) {
   return await getWithToken(pageUrl(GROUPS_URL, size, 'afterName', afterName));
+}
+
+/** 그룹의 폴더에 올릴 때 쓸 수 있는 접속(일반/트랜스코딩) 정하기. 바뀐 그룹을 돌려줍니다. */
+export async function changeGroupUploadModes(groupId, allowNormal, allowTranscoding) {
+  const body = { allowNormal: allowNormal, allowTranscoding: allowTranscoding };
+  return await postWithToken(GROUPS_URL + '/' + groupId + '/upload-modes', body);
 }
 
 /** 그룹 만들기. 만든 그룹 { id, name } 을 돌려줍니다. */

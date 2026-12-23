@@ -11,8 +11,11 @@ import java.time.Instant;
  * @param folderPath     폴더를 허용하고 뺄 때만
  * @param canUpload      폴더를 허용하거나 바꿀 때 그 뒤의 값
  * @param canChange      폴더를 허용하거나 바꿀 때 그 뒤의 값
+ * @param allowNormal    접속을 바꿀 때만 그 뒤의 값
+ * @param allowTranscoding 접속을 바꿀 때만 그 뒤의 값
  */
 public record PermissionChange(Long id, Instant changedAt, String changedByUsername, String changedByName,
                                String clientIp, PermissionChangeAction action, long groupId, String groupName,
-                               String targetUsername, String folderPath, Boolean canUpload, Boolean canChange) {
+                               String targetUsername, String folderPath, Boolean canUpload, Boolean canChange,
+                               Boolean allowNormal, Boolean allowTranscoding) {
 }

@@ -1,5 +1,6 @@
 package com.ftpupdater.api.upload.application.port.in;
 
+import com.ftpupdater.api.common.request.UploadMode;
 import com.ftpupdater.api.common.request.Requester;
 import com.ftpupdater.api.record.FileRecord;
 import java.io.InputStream;
@@ -12,5 +13,5 @@ import java.io.InputStream;
 public interface UploadFileUseCase {
 
     /** @return 남긴 기록 (action 이 NEW 또는 OVERWRITE) */
-    FileRecord upload(Requester requester, String folderPath, String fileName, InputStream content);
+    FileRecord upload(Requester requester, UploadMode mode, String folderPath, String fileName, InputStream content);
 }

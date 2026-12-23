@@ -73,6 +73,10 @@ class PermissionApiTests {
         call(GROUPS, "{\"name\":\"디자인팀\"}").andExpect(status().isConflict());
         String group = GROUPS + "/" + jdbc.queryForObject("SELECT id FROM user_group", Long.class);
 
+        String bothModes = "{\"allowNormal\":true,\"allowTranscoding\":true}"; // 새 그룹은 일반만 됨
+        call(group + "/upload-modes", bothModes).andExpect(status().isOk()).andExpect(jsonPath("$.allowTranscoding").value(true));
+        call(group + "/upload-modes", bothModes).andExpect(status().isOk()); // 그대로 → 기록 없음
+
         call(group + "/members", "{\"username\":\"kim\"}").andExpect(status().isNoContent());
         call(group + "/members", "{\"username\":\"kim\"}").andExpect(status().isNoContent()); // 이미 있음 → 기록 없음
         call(group + "/members", "{\"username\":\"nobody\"}").andExpect(status().isNotFound());
@@ -96,7 +100,7 @@ class PermissionApiTests {
         // 그룹을 지운 뒤에도 기록은 남음
         List<String> changes = jdbc.queryForList("SELECT concat_ws(' ', changed_by_username, action, target_username, folder_path) "
                 + "FROM permission_change_record WHERE group_name = '디자인팀' ORDER BY id", String.class);
-        assertThat(changes).containsExactly("admin CREATE_GROUP", "admin ADD_MEMBER kim", "admin ALLOW_FOLDER /images",
+        assertThat(changes).containsExactly("admin CREATE_GROUP", "admin CHANGE_UPLOAD_MODE", "admin ADD_MEMBER kim", "admin ALLOW_FOLDER /images",
                 "admin CHANGE_FOLDER /images", "admin DISALLOW_FOLDER /images", "admin REMOVE_MEMBER kim", "admin DELETE_GROUP");
         mvc.perform(get("/api/admin/permission-changes").header("Authorization", adminToken()).param("size", "2"))
                 .andExpect(status().isOk())

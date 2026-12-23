@@ -1,6 +1,7 @@
 package com.ftpupdater.api.upload.application;
 
-import com.ftpupdater.api.permission.FolderAction;
+import com.ftpupdater.api.upload.application.port.in.UploadModeNotSupportedException;
+import com.ftpupdater.api.common.request.UploadMode;
 import com.ftpupdater.api.permission.FolderAccess;
 import com.ftpupdater.api.common.request.Requester;
 import com.ftpupdater.api.file.DirectUploadPort;
@@ -41,8 +42,8 @@ import java.util.UUID;
  *   - "누가"는 토큰에서, "언제"는 서버 시각입니다. 완료는 시작한 사람만 할 수 있습니다.
  *
  * 저장소가 SFTP 이면 DirectUploadPort 가 없습니다(Optional 이 비어 있음). 그때 start 는 "중계로 올리세요" 를 돌려줍니다.
- * 저장소가 S3 여도 올리기를 FTP 로 하는 설정(app.storage.upload-via: ftp)이면 마찬가지입니다. (RelayUploadPort 가 있음)
- * 트랜스코딩은 FTP 로 올린 파일만 되기 때문입니다.
+ * 저장소가 S3 여도 트랜스코딩 접속이면 마찬가지입니다. 트랜스코딩은 업체 FTP 로 올린 파일만 되기 때문입니다.
+ * 그래서 이 길로 끝까지 올라온 파일은 언제나 일반 접속입니다.
  */
 @Service
 class DirectUploadService implements DirectUploadUseCase {
@@ -84,9 +85,15 @@ class DirectUploadService implements DirectUploadUseCase {
     // ═════════════════════════ 1) 시작: 주소 발급 ═════════════════════════
 
     @Override
-    public StartedUpload start(Requester requester, String folderPath, String fileName, long fileSize) {
-        folderAccess.check(requester.username(), folderPath, FolderAction.UPLOAD); // 중계로 보내라고 답할 때도 먼저
-        if (directUploadPort.isEmpty() || relayUploadPort.isPresent()) {
+    public StartedUpload start(Requester requester, UploadMode mode, String folderPath, String fileName, long fileSize) {
+        folderAccess.checkUpload(requester.username(), folderPath, mode); // 중계로 보내라고 답할 때도 먼저
+        if (mode == UploadMode.TRANSCODING) {
+            if (relayUploadPort.isEmpty()) {
+                throw new UploadModeNotSupportedException(); // 파일을 다 보낸 뒤가 아니라 시작할 때 알려 줌
+            }
+            return StartedUpload.relayOnly();
+        }
+        if (directUploadPort.isEmpty()) {
             return StartedUpload.relayOnly();
         }
         if (fileSize > MAX_FILE_SIZE) {
@@ -127,7 +134,7 @@ class DirectUploadService implements DirectUploadUseCase {
             log.warn("남의 올리기 완료 시도 {}: {} (시작한 사람 {})", uploadId, requester.username(), pending.username());
             throw new UploadNotYoursException(uploadId);
         }
-        folderAccess.check(requester.username(), pending.folderPath(), FolderAction.UPLOAD);
+        folderAccess.checkUpload(requester.username(), pending.folderPath(), UploadMode.NORMAL);
 
         // 2) 저장소에 직접 확인
         checkReceived(storage, pending);
@@ -148,7 +155,7 @@ class DirectUploadService implements DirectUploadUseCase {
         Instant completedAt = Instant.now();
         fileCatalog.saveFile(new StoredFile(pending.folderPath(), pending.fileName(), pending.fileSize(),
                 completedAt, requester.displayName()));
-        FileRecord record = FileRecord.create(requester.username(), requester.displayName(), action,
+        FileRecord record = FileRecord.createUpload(requester.username(), requester.displayName(), action, UploadMode.NORMAL,
                 pending.folderPath(), pending.fileName(), pending.fileSize(),
                 requester.clientIp(), requester.clientVersion(), completedAt);
         FileRecord saved = fileRecorder.save(record);

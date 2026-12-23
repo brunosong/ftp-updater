@@ -43,7 +43,7 @@ class FileRecordPersistenceAdapter implements SaveFileRecordPort, LoadFileRecord
                 record.username(), record.displayName(), record.action(),
                 record.folderPath(), record.fileName(), record.fileSize(),
                 record.clientIp(), record.clientVersion(), record.recordedAt(),
-                record.fromFolderPath(), record.moveId());
+                record.fromFolderPath(), record.moveId(), record.uploadMode());
         return toDomain(repository.save(entity));
     }
 
@@ -158,6 +158,6 @@ class FileRecordPersistenceAdapter implements SaveFileRecordPort, LoadFileRecord
         return new FileRecord(e.getId(), e.getUsername(), e.getDisplayName(), e.getAction(),
                 e.getFolderPath(), e.getFileName(), e.getFileSize(),
                 e.getClientIp(), e.getClientVersion(), e.getRecordedAt(),
-                e.getFromFolderPath(), e.getMoveId());
+                e.getFromFolderPath(), e.getMoveId(), e.getUploadMode());
     }
 }

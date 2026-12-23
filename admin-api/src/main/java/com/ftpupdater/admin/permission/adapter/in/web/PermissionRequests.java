@@ -22,6 +22,10 @@ final class PermissionRequests {
             String name) {
     }
 
+    /** 둘 다 적어야 합니다. 하나가 빠졌을 때 "막음"으로 짐작하지 않게 */
+    record UploadModes(@NotNull Boolean allowNormal, @NotNull Boolean allowTranscoding) {
+    }
+
     record Member(@NotBlank(message = "아이디를 입력하세요.") String username) {
     }
 

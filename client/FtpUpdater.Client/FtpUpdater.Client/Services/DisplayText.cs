@@ -49,6 +49,20 @@ namespace FtpUpdater.Client.Services
             return action;
         }
 
+        /// <summary>접속 값(NORMAL, TRANSCODING)을 한국어로 바꿉니다. 모르면(옛 기록 등) "-"</summary>
+        public static string UploadMode(string? mode)
+        {
+            if (mode == Services.UploadMode.Normal)
+            {
+                return "일반";
+            }
+            if (mode == Services.UploadMode.Transcoding)
+            {
+                return "트랜스코딩";
+            }
+            return "-";
+        }
+
         /// <summary>서버 시각을 내 PC 시간대로 바꿔서 "2026-12-15 14:03:21" 모양으로 보여줍니다.</summary>
         public static string DateTime(DateTimeOffset time)
         {

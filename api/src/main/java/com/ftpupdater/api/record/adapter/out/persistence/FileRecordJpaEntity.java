@@ -1,5 +1,6 @@
 package com.ftpupdater.api.record.adapter.out.persistence;
 
+import com.ftpupdater.api.common.request.UploadMode;
 import com.ftpupdater.api.record.FileAction;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -71,6 +72,11 @@ class FileRecordJpaEntity {
     @Column(length = 36)
     private String moveId;
 
+    /** 올리기만: 어느 접속으로 올렸는지 (다른 작업과 옛 기록은 비어 있음) */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private UploadMode uploadMode;
+
     protected FileRecordJpaEntity() {
         // JPA용 기본 생성자
     }
@@ -78,7 +84,7 @@ class FileRecordJpaEntity {
     FileRecordJpaEntity(String username, String displayName, FileAction action,
                         String folderPath, String fileName, long fileSize,
                         String clientIp, String clientVersion, Instant recordedAt,
-                        String fromFolderPath, String moveId) {
+                        String fromFolderPath, String moveId, UploadMode uploadMode) {
         this.username = username;
         this.displayName = displayName;
         this.action = action;
@@ -90,6 +96,7 @@ class FileRecordJpaEntity {
         this.recordedAt = recordedAt;
         this.fromFolderPath = fromFolderPath;
         this.moveId = moveId;
+        this.uploadMode = uploadMode;
     }
 
     Long getId() { return id; }
@@ -104,4 +111,5 @@ class FileRecordJpaEntity {
     Instant getRecordedAt() { return recordedAt; }
     String getFromFolderPath() { return fromFolderPath; }
     String getMoveId() { return moveId; }
+    UploadMode getUploadMode() { return uploadMode; }
 }

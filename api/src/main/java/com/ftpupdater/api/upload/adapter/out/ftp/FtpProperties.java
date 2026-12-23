@@ -5,7 +5,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import java.time.Duration;
 
 /**
- * 업체 FTP 업로드 서버 설정 (application.yml 의 app.ftp). app.storage.upload-via 가 ftp 일 때만 씁니다.
+ * 업체 FTP 업로드 서버 설정 (application.yml 의 app.ftp). enabled(기본 false)가 true 일 때만 씁니다.
  * 비밀번호는 application-local.yaml 이나 환경변수(FTP_PASSWORD)에만 넣습니다.
  *
  * @param host           FTP 서버 주소

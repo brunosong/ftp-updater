@@ -6,9 +6,9 @@ import java.io.InputStream;
  * [출력 포트] 올리기만 저장소가 아닌 다른 길로 보내는 일 (업체 FTP 업로드 서버, adapter/out/ftp).
  *
  * 왜 따로 있나: 업체는 FTP 로 올린 파일만 트랜스코딩(동영상 변환)을 해 줍니다. S3 로 바로 넣으면 변환되지 않습니다.
- * 그래서 올리기는 FTP 로, 내려받기·지우기·옮기기는 S3 로 합니다. FTP 로 올린 파일은 S3 저장소에서도 보입니다.
+ * 그래서 트랜스코딩 접속의 올리기는 FTP 로, 내려받기·지우기·옮기기는 S3 로 합니다. FTP 로 올린 파일은 S3 저장소에서도 보입니다.
  *
- * 설정 app.storage.upload-via 가 ftp 가 아니면 이 포트를 구현한 것이 없습니다.
+ * 설정 app.ftp.enabled 가 true 가 아니면 이 포트를 구현한 것이 없습니다.
  */
 public interface RelayUploadPort {
 

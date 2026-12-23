@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
  *   (앱이 받은 주소로 저장소에 직접 PUT)
  *   POST /api/uploads/{uploadId}/complete    다 올렸음. 서버가 저장소에서 확인하고 기록 → 남긴 기록
  *
- * 저장소가 SFTP 이거나 올리기를 FTP 로 하는 설정이면 시작 응답이 direct: false 입니다. 그때 앱은 예전처럼 PUT /api/files 로 보냅니다.
+ * 트랜스코딩 접속이거나 저장소가 SFTP 이면 시작 응답이 direct: false 입니다. 그때 앱은 예전처럼 PUT /api/files 로 보냅니다.
  *
  * "누가"는 토큰(jwt)에서, "어디서"는 접속 IP에서 꺼냅니다. 클라이언트가 보낸 값을 믿지 않습니다.
  */
@@ -46,7 +46,7 @@ class DirectUploadController {
             @RequestHeader(value = ClientVersionHeader.NAME, required = false) String clientVersion,
             HttpServletRequest httpRequest) {
         Requester requester = RequesterReader.read(jwt, clientVersion, httpRequest);
-        StartedUpload started = directUploadUseCase.start(requester, request.folderPath(), request.fileName(),
+        StartedUpload started = directUploadUseCase.start(requester, request.mode(), request.folderPath(), request.fileName(),
                 request.fileSize());
         return StartUploadResponse.from(started);
     }

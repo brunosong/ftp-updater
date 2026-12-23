@@ -39,11 +39,10 @@ app:
   # 저장소 종류: sftp (위의 NAS) 또는 s3 (아래의 오브젝트 스토리지)
   storage:
     type: sftp
-    # 올리는 길 (s3 일 때만): direct(저장소로 바로) 또는 ftp(아래의 FTP 서버로. 트랜스코딩이 되는 길)
-    upload-via: direct
 
-  # FTP 접속 정보 (upload-via 가 ftp 일 때). 개발 PC 는 도커 SFTPGo (dev/ftp/docker-compose.yml)
+  # FTP 접속 정보 = 트랜스코딩 접속 (enabled 가 true 이고 storage.type 이 s3 일 때). 개발 PC 는 도커 SFTPGo (dev/ftp/docker-compose.yml)
   ftp:
+    enabled: false
     host: 127.0.0.1
     port: 2121
     username: ftpupdater

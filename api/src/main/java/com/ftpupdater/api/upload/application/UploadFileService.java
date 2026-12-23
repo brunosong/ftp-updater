@@ -1,6 +1,7 @@
 package com.ftpupdater.api.upload.application;
 
-import com.ftpupdater.api.permission.FolderAction;
+import com.ftpupdater.api.upload.application.port.in.UploadModeNotSupportedException;
+import com.ftpupdater.api.common.request.UploadMode;
 import com.ftpupdater.api.permission.FolderAccess;
 import com.ftpupdater.api.common.request.Requester;
 import com.ftpupdater.api.file.FileCatalog;
@@ -22,9 +23,9 @@ import java.util.Optional;
 /**
  * [유스케이스 구현] 파일 올리기.
  *
- * 순서: (맨 먼저 올릴 권한이 있는지 확인)
+ * 순서: (맨 먼저 이 폴더에 이 접속으로 올릴 권한이 있는지 확인)
  *   1) 목록(DB)에 같은 파일이 있는지 봅니다. → 있으면 "덮어씀", 없으면 "새로 올림"
- *   2) 받은 내용을 저장합니다. 올리기를 FTP 로 하는 설정이면 FTP 서버로, 아니면 저장소(SFTP)로.
+ *   2) 받은 내용을 저장합니다. 트랜스코딩 접속이면 업체 FTP 서버로, 일반 접속이면 저장소(SFTP)로.
  *   3) 목록(DB)에 파일을 넣거나 고칩니다.
  *   4) 기록을 남깁니다.
  *
@@ -37,7 +38,7 @@ class UploadFileService implements UploadFileUseCase {
     private static final Logger log = LoggerFactory.getLogger(UploadFileService.class);
 
     private final StorageContentPort storageContent;
-    private final Optional<RelayUploadPort> relayUploadPort; // app.storage.upload-via 가 ftp 일 때만 있음
+    private final Optional<RelayUploadPort> relayUploadPort; // 업체 FTP 를 설정했을 때만 있음 (app.ftp.enabled)
     private final FileCatalog fileCatalog;
     private final FileRecorder fileRecorder;
     private final FolderAccess folderAccess;
@@ -52,8 +53,8 @@ class UploadFileService implements UploadFileUseCase {
     }
 
     @Override
-    public FileRecord upload(Requester requester, String folderPath, String fileName, InputStream content) {
-        folderAccess.check(requester.username(), folderPath, FolderAction.UPLOAD);
+    public FileRecord upload(Requester requester, UploadMode mode, String folderPath, String fileName, InputStream content) {
+        folderAccess.checkUpload(requester.username(), folderPath, mode);
 
         // 1) 새로 올림인지 덮어씀인지
         FileAction action = FileAction.NEW;
@@ -62,25 +63,26 @@ class UploadFileService implements UploadFileUseCase {
         }
 
         // 2) 저장
-        long fileSize = save(folderPath, fileName, content);
+        long fileSize = save(mode, folderPath, fileName, content);
         Instant now = Instant.now();
 
         // 3) 목록 고치기
         fileCatalog.saveFile(new StoredFile(folderPath, fileName, fileSize, now, requester.displayName()));
 
         // 4) 기록
-        FileRecord record = FileRecord.create(requester.username(), requester.displayName(), action,
+        FileRecord record = FileRecord.createUpload(requester.username(), requester.displayName(), action, mode,
                 folderPath, fileName, fileSize, requester.clientIp(), requester.clientVersion(), now);
         FileRecord saved = fileRecorder.save(record);
 
-        log.info("올리기 #{} ({}): {} → {}/{} ({}바이트)", saved.id(), action, requester.username(),
+        log.info("올리기 #{} ({}, {}): {} → {}/{} ({}바이트)", saved.id(), action, mode, requester.username(),
                 folderPath, fileName, fileSize);
         return saved;
     }
 
-    private long save(String folderPath, String fileName, InputStream content) {
-        if (relayUploadPort.isPresent()) {
-            return relayUploadPort.get().save(folderPath, fileName, content);
+    private long save(UploadMode mode, String folderPath, String fileName, InputStream content) {
+        if (mode == UploadMode.TRANSCODING) {
+            RelayUploadPort ftp = relayUploadPort.orElseThrow(UploadModeNotSupportedException::new);
+            return ftp.save(folderPath, fileName, content);
         }
         return storageContent.save(folderPath, fileName, content);
     }

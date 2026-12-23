@@ -1,5 +1,6 @@
 package com.ftpupdater.api.upload.adapter.in.web;
 
+import com.ftpupdater.api.common.request.UploadMode;
 import com.ftpupdater.api.common.request.ClientVersionHeader;
 import com.ftpupdater.api.common.request.Requester;
 import com.ftpupdater.api.common.request.RequesterReader;
@@ -22,9 +23,9 @@ import java.io.InputStream;
 /**
  * [입력 어댑터] 서버를 거쳐 올리기(중계) HTTP API. 로그인(토큰)이 필요합니다.
  *
- *   PUT /api/files?folderPath=&fileName=    요청 본문(body)이 파일 그 자체 (application/octet-stream)
+ *   PUT /api/files?folderPath=&fileName=&mode=    요청 본문(body)이 파일 그 자체 (application/octet-stream)
  *
- * 저장소가 SFTP 이거나 올리기를 FTP 로 하는 설정일 때 씁니다. S3 로 바로 올리기는 DirectUploadController.
+ * 트랜스코딩 접속이거나 저장소가 SFTP 일 때 씁니다. S3 로 바로 올리기는 DirectUploadController.
  */
 @RestController
 class RelayUploadController {
@@ -46,11 +47,12 @@ class RelayUploadController {
             String folderPath,
             @RequestParam @Pattern(regexp = FilePathRules.FILE_NAME, message = FilePathRules.FILE_NAME_MESSAGE)
             String fileName,
+            @RequestParam UploadMode mode,
             @RequestHeader(value = ClientVersionHeader.NAME, required = false) String clientVersion,
             HttpServletRequest httpRequest,
             InputStream content) {
         Requester requester = RequesterReader.read(jwt, clientVersion, httpRequest);
-        FileRecord record = uploadFileUseCase.upload(requester, folderPath, fileName, content);
+        FileRecord record = uploadFileUseCase.upload(requester, mode, folderPath, fileName, content);
         return FileRecordResponse.from(record);
     }
 }

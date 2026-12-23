@@ -28,6 +28,8 @@ namespace FtpUpdater.Client
                 // 1) 로그인 창. 로그인하지 않고 닫으면 프로그램 끝.
                 var loginForm = new LoginForm(api);
                 DialogResult loginResult = loginForm.ShowDialog();
+                List<string> uploadModes = loginForm.UploadModes;
+                string? selectedUploadMode = loginForm.SelectedUploadMode;
                 loginForm.Dispose();
                 if (loginResult != DialogResult.OK)
                 {
@@ -35,7 +37,7 @@ namespace FtpUpdater.Client
                 }
 
                 // 2) 메인 화면. 창이 닫힐 때까지 여기서 기다립니다.
-                var mainForm = new Form1(api);
+                var mainForm = new Form1(api, uploadModes, selectedUploadMode);
                 Application.Run(mainForm);
 
                 // 3) X 버튼으로 닫았으면 프로그램 끝. 로그아웃으로 닫았으면 다시 로그인 창으로.

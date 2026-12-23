@@ -39,6 +39,9 @@ function targetText(change) {
   if (change.targetUsername !== null) {
     return change.targetUsername;
   }
+  if (change.action === 'CHANGE_UPLOAD_MODE') {
+    return '일반 ' + (change.allowNormal ? '됨' : '안 됨') + ', 트랜스코딩 ' + (change.allowTranscoding ? '됨' : '안 됨');
+  }
   if (change.folderPath === null) {
     return '-';
   }

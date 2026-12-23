@@ -13,7 +13,7 @@ import java.util.Optional;
  */
 public interface PermissionGroupPort {
 
-    /** 같은 이름이 있으면 빈 값 */
+    /** 일반 접속만 허용한 그룹을 넣습니다. 같은 이름이 있으면 빈 값 */
     Optional<PermissionGroup> insertGroup(String name, Instant createdAt);
 
     /**
@@ -23,6 +23,8 @@ public interface PermissionGroupPort {
     Optional<PermissionGroup> lockGroup(long groupId);
 
     void deleteGroup(long groupId);
+
+    void saveUploadModes(long groupId, boolean allowNormal, boolean allowTranscoding);
 
     boolean hasMembers(long groupId);
 

@@ -81,6 +81,8 @@
             tbSync = new ToolStripButton();
             tbHistory = new ToolStripButton();
             tbAccount = new ToolStripDropDownButton();
+            tbUploadMode = new ToolStripComboBox();
+            tbUploadModeLabel = new ToolStripLabel();
             menuUserName = new ToolStripMenuItem();
             menuAccountSeparator = new ToolStripSeparator();
             menuLogout = new ToolStripMenuItem();
@@ -132,6 +134,7 @@
             tabQueue = new TabPage();
             gridQueue = new DataGridView();
             colQueueDirection = new DataGridViewTextBoxColumn();
+            colQueueMode = new DataGridViewTextBoxColumn();
             colQueueLocal = new DataGridViewTextBoxColumn();
             colQueueRemote = new DataGridViewTextBoxColumn();
             colQueueSize = new DataGridViewTextBoxColumn();
@@ -143,6 +146,7 @@
             gridDone = new DataGridView();
             colDoneTime = new DataGridViewTextBoxColumn();
             colDoneDirection = new DataGridViewTextBoxColumn();
+            colDoneMode = new DataGridViewTextBoxColumn();
             colDoneLocal = new DataGridViewTextBoxColumn();
             colDoneRemote = new DataGridViewTextBoxColumn();
             colDoneSize = new DataGridViewTextBoxColumn();
@@ -402,7 +406,7 @@
             // 
             toolMain.GripStyle = ToolStripGripStyle.Hidden;
             toolMain.ImageScalingSize = new Size(24, 24);
-            toolMain.Items.AddRange(new ToolStripItem[] { tbUploadFiles, tbUploadFolder, tbDownload, tbSeparator1, tbStartTransfer, tbStopTransfer, tbSeparator2, tbRefresh, tbSync, tbHistory, tbAccount });
+            toolMain.Items.AddRange(new ToolStripItem[] { tbUploadFiles, tbUploadFolder, tbDownload, tbSeparator1, tbStartTransfer, tbStopTransfer, tbSeparator2, tbRefresh, tbSync, tbHistory, tbAccount, tbUploadMode, tbUploadModeLabel });
             toolMain.Location = new Point(0, 24);
             toolMain.BackColor = Color.FromArgb(22, 24, 29);
             toolMain.Name = "toolMain";
@@ -551,6 +555,28 @@
             tbAccount.Overflow = ToolStripItemOverflow.Never;
             tbAccount.Size = new Size(56, 20);
             tbAccount.Text = "사용자";
+            // 
+            // tbUploadMode
+            // 
+            tbUploadMode.Alignment = ToolStripItemAlignment.Right;
+            tbUploadMode.BackColor = Color.FromArgb(43, 48, 57);
+            tbUploadMode.DropDownStyle = ComboBoxStyle.DropDownList;
+            tbUploadMode.FlatStyle = FlatStyle.Flat;
+            tbUploadMode.ForeColor = Color.FromArgb(218, 222, 230);
+            tbUploadMode.Name = "tbUploadMode";
+            tbUploadMode.Overflow = ToolStripItemOverflow.Never;
+            tbUploadMode.Size = new Size(110, 23);
+            tbUploadMode.ToolTipText = "올리는 길을 고릅니다. 트랜스코딩으로 올려야 동영상이 변환됩니다. 이미 대기열에 넣은 파일은 바뀌지 않습니다.";
+            tbUploadMode.SelectedIndexChanged += tbUploadMode_SelectedIndexChanged;
+            // 
+            // tbUploadModeLabel
+            // 
+            tbUploadModeLabel.Alignment = ToolStripItemAlignment.Right;
+            tbUploadModeLabel.ForeColor = Color.FromArgb(139, 147, 161);
+            tbUploadModeLabel.Name = "tbUploadModeLabel";
+            tbUploadModeLabel.Overflow = ToolStripItemOverflow.Never;
+            tbUploadModeLabel.Size = new Size(31, 20);
+            tbUploadModeLabel.Text = "접속";
             // 
             // menuUserName
             // 
@@ -1198,7 +1224,7 @@
             gridQueue.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle7;
             gridQueue.ColumnHeadersHeight = 32;
             gridQueue.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            gridQueue.Columns.AddRange(new DataGridViewColumn[] { colQueueDirection, colQueueLocal, colQueueRemote, colQueueSize, colQueueStatus });
+            gridQueue.Columns.AddRange(new DataGridViewColumn[] { colQueueDirection, colQueueMode, colQueueLocal, colQueueRemote, colQueueSize, colQueueStatus });
             gridQueue.ContextMenuStrip = queueMenu;
             dataGridViewCellStyle9.Alignment = DataGridViewContentAlignment.MiddleLeft;
             dataGridViewCellStyle9.BackColor = Color.FromArgb(31, 34, 40);
@@ -1234,6 +1260,15 @@
             colQueueDirection.ReadOnly = true;
             colQueueDirection.SortMode = DataGridViewColumnSortMode.NotSortable;
             colQueueDirection.Width = 80;
+            // 
+            // colQueueMode
+            // 
+            colQueueMode.HeaderText = "접속";
+            colQueueMode.MinimumWidth = 8;
+            colQueueMode.Name = "colQueueMode";
+            colQueueMode.ReadOnly = true;
+            colQueueMode.SortMode = DataGridViewColumnSortMode.NotSortable;
+            colQueueMode.Width = 90;
             // 
             // colQueueLocal
             // 
@@ -1324,7 +1359,7 @@
             gridDone.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle10;
             gridDone.ColumnHeadersHeight = 32;
             gridDone.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            gridDone.Columns.AddRange(new DataGridViewColumn[] { colDoneTime, colDoneDirection, colDoneLocal, colDoneRemote, colDoneSize, colDoneResult, colDoneReason });
+            gridDone.Columns.AddRange(new DataGridViewColumn[] { colDoneTime, colDoneDirection, colDoneMode, colDoneLocal, colDoneRemote, colDoneSize, colDoneResult, colDoneReason });
             gridDone.ContextMenuStrip = doneMenu;
             dataGridViewCellStyle12.Alignment = DataGridViewContentAlignment.MiddleLeft;
             dataGridViewCellStyle12.BackColor = Color.FromArgb(31, 34, 40);
@@ -1367,6 +1402,15 @@
             colDoneDirection.ReadOnly = true;
             colDoneDirection.SortMode = DataGridViewColumnSortMode.NotSortable;
             colDoneDirection.Width = 80;
+            // 
+            // colDoneMode
+            // 
+            colDoneMode.HeaderText = "접속";
+            colDoneMode.MinimumWidth = 8;
+            colDoneMode.Name = "colDoneMode";
+            colDoneMode.ReadOnly = true;
+            colDoneMode.SortMode = DataGridViewColumnSortMode.NotSortable;
+            colDoneMode.Width = 90;
             // 
             // colDoneLocal
             // 
@@ -1608,6 +1652,8 @@
         private ToolStripButton tbSync;
         private ToolStripButton tbHistory;
         private ToolStripDropDownButton tbAccount;
+        private ToolStripComboBox tbUploadMode;
+        private ToolStripLabel tbUploadModeLabel;
         private ToolStripMenuItem menuUserName;
         private ToolStripSeparator menuAccountSeparator;
         private ToolStripMenuItem menuLogout;
@@ -1663,6 +1709,7 @@
         private TabPage tabQueue;
         private DataGridView gridQueue;
         private DataGridViewTextBoxColumn colQueueDirection;
+        private DataGridViewTextBoxColumn colQueueMode;
         private DataGridViewTextBoxColumn colQueueLocal;
         private DataGridViewTextBoxColumn colQueueRemote;
         private DataGridViewTextBoxColumn colQueueSize;
@@ -1674,6 +1721,7 @@
         private DataGridView gridDone;
         private DataGridViewTextBoxColumn colDoneTime;
         private DataGridViewTextBoxColumn colDoneDirection;
+        private DataGridViewTextBoxColumn colDoneMode;
         private DataGridViewTextBoxColumn colDoneLocal;
         private DataGridViewTextBoxColumn colDoneRemote;
         private DataGridViewTextBoxColumn colDoneSize;

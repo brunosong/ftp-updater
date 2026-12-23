@@ -15,6 +15,9 @@ namespace FtpUpdater.Client.Services
         /// <summary>메인 화면 "내 PC" 쪽에서 마지막으로 보던 폴더 (다음에 켤 때 그 폴더부터 보여줌)</summary>
         public string? LastLocalFolder { get; set; }
 
+        /// <summary>마지막으로 고른 접속 (UploadMode 의 값). 다음 로그인 창에 골라져 있음</summary>
+        public string? LastUploadMode { get; set; }
+
         private static string GetFilePath()
         {
             string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);

@@ -21,7 +21,8 @@ import java.util.Optional;
 class PermissionGroupPersistenceAdapter implements PermissionGroupPort {
 
     private static final RowMapper<PermissionGroup> GROUP = (row, rowNumber) ->
-            new PermissionGroup(row.getLong("id"), row.getString("name"), row.getTimestamp("created_at").toInstant());
+            new PermissionGroup(row.getLong("id"), row.getString("name"), row.getTimestamp("created_at").toInstant(),
+                    row.getBoolean("allow_normal"), row.getBoolean("allow_transcoding"));
 
     private static final RowMapper<GroupMember> MEMBER = (row, rowNumber) ->
             new GroupMember(row.getString("username"), row.getString("display_name"), row.getBoolean("enabled"));
@@ -48,13 +49,13 @@ class PermissionGroupPersistenceAdapter implements PermissionGroupPort {
 
     @Override
     public Optional<PermissionGroup> insertGroup(String name, Instant createdAt) {
-        return jdbc.query("INSERT INTO user_group (name, created_at) VALUES (?, ?) ON CONFLICT (name) DO NOTHING "
-                + "RETURNING id, name, created_at", GROUP, name, Timestamp.from(createdAt)).stream().findFirst();
+        return jdbc.query("INSERT INTO user_group (name, created_at, allow_normal, allow_transcoding) VALUES (?, ?, true, false) "
+                + "ON CONFLICT (name) DO NOTHING RETURNING *", GROUP, name, Timestamp.from(createdAt)).stream().findFirst();
     }
 
     @Override
     public Optional<PermissionGroup> lockGroup(long groupId) {
-        return jdbc.query("SELECT id, name, created_at FROM user_group WHERE id = ? FOR UPDATE", GROUP, groupId)
+        return jdbc.query("SELECT * FROM user_group WHERE id = ? FOR UPDATE", GROUP, groupId)
                 .stream().findFirst();
     }
 
@@ -65,9 +66,15 @@ class PermissionGroupPersistenceAdapter implements PermissionGroupPort {
     }
 
     @Override
+    public void saveUploadModes(long groupId, boolean allowNormal, boolean allowTranscoding) {
+        jdbc.update("UPDATE user_group SET allow_normal = ?, allow_transcoding = ? WHERE id = ?",
+                allowNormal, allowTranscoding, groupId);
+    }
+
+    @Override
     public List<PermissionGroup> findGroups(String afterName, int size) {
         String after = afterName == null ? "" : afterName; // 이름은 비어 있을 수 없어서 "" 다음은 처음부터
-        return jdbc.query("SELECT id, name, created_at FROM user_group WHERE name > ? ORDER BY name LIMIT ?",
+        return jdbc.query("SELECT * FROM user_group WHERE name > ? ORDER BY name LIMIT ?",
                 GROUP, after, size);
     }
 

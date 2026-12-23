@@ -1,5 +1,6 @@
 package com.ftpupdater.api.upload.adapter.in.web;
 
+import com.ftpupdater.api.upload.application.port.in.UploadModeNotSupportedException;
 import com.ftpupdater.api.common.web.ApiError;
 import com.ftpupdater.api.upload.application.port.in.FileTooLargeException;
 import com.ftpupdater.api.upload.application.port.in.UploadNotFoundException;
@@ -46,6 +47,13 @@ class UploadExceptionHandler {
     @ResponseStatus(HttpStatus.CONFLICT)
     ApiError handleUploadNotReceived(UploadNotReceivedException e) {
         return new ApiError("UPLOAD_NOT_RECEIVED", e.getMessage());
+    }
+
+    /** 트랜스코딩 접속을 골랐는데 서버에 설정이 없음 → 409 */
+    @ExceptionHandler(UploadModeNotSupportedException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    ApiError handleUploadModeNotSupported(UploadModeNotSupportedException e) {
+        return new ApiError("UPLOAD_MODE_NOT_SUPPORTED", e.getMessage());
     }
 
     /** 한 번에 올릴 수 있는 크기보다 큼 → 413 */

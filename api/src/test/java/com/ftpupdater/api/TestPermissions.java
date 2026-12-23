@@ -21,12 +21,18 @@ final class TestPermissions {
     static void allow(JdbcTemplate jdbc, String username, String folderPath, boolean canUpload, boolean canChange) {
         jdbc.update("INSERT INTO app_user (username, password_hash, display_name, enabled, admin, created_at) "
                 + "VALUES (?, 'hash', ?, true, false, now()) ON CONFLICT DO NOTHING", username, username + "님");
-        jdbc.update("INSERT INTO user_group (name, created_at) VALUES (?, now()) ON CONFLICT DO NOTHING", "test-" + username);
+        jdbc.update("INSERT INTO user_group (name, created_at, allow_normal, allow_transcoding) VALUES (?, now(), true, true) ON CONFLICT DO NOTHING", "test-" + username);
         long groupId = jdbc.queryForObject("SELECT id FROM user_group WHERE name = ?", Long.class, "test-" + username);
         jdbc.update("INSERT INTO user_group_member (group_id, username) VALUES (?, ?) ON CONFLICT DO NOTHING", groupId, username);
         jdbc.update("INSERT INTO folder_permission (group_id, folder_path, can_upload, can_change) VALUES (?, ?, ?, ?) "
                 + "ON CONFLICT (group_id, folder_path) DO UPDATE SET can_upload = excluded.can_upload, can_change = excluded.can_change",
                 groupId, folderPath, canUpload, canChange);
+    }
+
+    /** 이 사람이 올릴 때 쓸 수 있는 접속을 정합니다. (allow 를 먼저 부른 뒤에) */
+    static void allowUploadModes(JdbcTemplate jdbc, String username, boolean allowNormal, boolean allowTranscoding) {
+        jdbc.update("UPDATE user_group SET allow_normal = ?, allow_transcoding = ? WHERE name = ?",
+                allowNormal, allowTranscoding, "test-" + username);
     }
 
     /** 이 사람에게 허용한 폴더를 모두 뺍니다. */
