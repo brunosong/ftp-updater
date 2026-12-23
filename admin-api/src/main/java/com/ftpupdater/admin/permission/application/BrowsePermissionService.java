@@ -1,6 +1,7 @@
 package com.ftpupdater.admin.permission.application;
 
 import com.ftpupdater.admin.permission.application.port.in.BrowsePermissionUseCase;
+import com.ftpupdater.admin.permission.application.port.in.PermissionNotFoundException;
 import com.ftpupdater.admin.permission.application.port.out.FolderPermissionPort;
 import com.ftpupdater.admin.permission.application.port.out.PermissionChangePort;
 import com.ftpupdater.admin.permission.application.port.out.PermissionGroupPort;
@@ -36,6 +37,12 @@ class BrowsePermissionService implements BrowsePermissionUseCase {
     }
 
     @Override
+    public PermissionGroup getGroup(long groupId) {
+        return groupPort.findGroup(groupId)
+                .orElseThrow(() -> new PermissionNotFoundException("그룹을 찾을 수 없습니다. (번호 " + groupId + ")"));
+    }
+
+    @Override
     public List<PermissionGroup> listGroupsOfUser(String username, String afterName, int size) {
         return groupPort.findGroupsOfUser(username, afterName, size);
     }
@@ -53,6 +60,12 @@ class BrowsePermissionService implements BrowsePermissionUseCase {
     @Override
     public List<FolderPermission> listPermissions(String afterName, int size) {
         return permissionPort.findPermissions(afterName, size);
+    }
+
+    @Override
+    public FolderPermission getPermission(long permissionId) {
+        return permissionPort.findPermission(permissionId)
+                .orElseThrow(() -> new PermissionNotFoundException("폴더 권한을 찾을 수 없습니다. (번호 " + permissionId + ")"));
     }
 
     @Override

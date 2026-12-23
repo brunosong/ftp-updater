@@ -8,14 +8,14 @@
 //   startStorageScan(종류)    저장소 점검 시작 ('IMPORT' 초기 가져오기, 'RECONCILE' 대사)
 //   getStorageScans()         최근 저장소 점검 작업들 (진행 상황)
 //   getStorageMismatches(…)   점검에서 찾은 어긋난 곳
-//   getUsers(…)               사용자 목록
+//   getUsers(…) getUser(아이디)   사용자 목록, 한 사람
 //   createUser(…) disableUser(번호) enableUser(번호) resetPassword(번호)   계정 바꾸기
 //   changeAdmin(번호, 관리자인지)   관리자로 정하기, 빼기
 //   getUserChanges(…)         한 사람의 계정 변경 기록
-//   getGroups(…) createGroup(…) renameGroup(…) deleteGroup(…)            사용자 그룹
+//   getGroups(…) getGroup(번호) createGroup(…) renameGroup(…) deleteGroup(…)            사용자 그룹
 //   getGroupMembers(…) addGroupMember(…) removeGroupMember(…)            그룹의 사람
 //   getPermissionsOfGroup(…) grantPermission(…) revokePermission(…)      그룹이 가진 폴더 권한
-//   getPermissions(…) createPermission(…) renamePermission(…) deletePermission(…)   폴더 권한
+//   getPermissions(…) getPermission(번호) createPermission(…) renamePermission(…) deletePermission(…)   폴더 권한
 //   getPermissionFolders(…) savePermissionFolder(…) removePermissionFolder(…)       권한에 든 폴더
 //   changeUploadModes(…)      권한의 접속 (일반/트랜스코딩)
 //   getChildFolders(…)        권한에 넣을 폴더를 고를 때 보여줄 폴더
@@ -154,6 +154,15 @@ export async function getUsers(fromUsername, afterUsername, size) {
   return await getWithToken(USERS_URL + '?' + query.toString());
 }
 
+/** 아이디로 한 사람. 없으면 오류 */
+export async function getUser(username) {
+  const found = await getUsers(username, null, 1); // 이 아이디부터 한 명
+  if (found.length === 0 || found[0].username !== username) {
+    throw new Error('없는 사용자입니다: ' + username);
+  }
+  return found[0];
+}
+
 /** 계정 추가. { user, temporaryPassword } 를 돌려줍니다. 임시 비밀번호는 이때만 볼 수 있습니다. */
 export async function createUser(username, displayName, admin) {
   return await postWithToken(USERS_URL, { username: username, displayName: displayName, admin: admin });
@@ -209,6 +218,11 @@ export async function getGroups(afterName, size) {
   return await getWithToken(pageUrl(GROUPS_URL, size, 'afterName', afterName));
 }
 
+/** 그룹 하나. 없으면 오류 */
+export async function getGroup(groupId) {
+  return await getWithToken(GROUPS_URL + '/' + groupId);
+}
+
 /** 그룹 만들기. 만든 그룹 { id, name } 을 돌려줍니다. */
 export async function createGroup(name) {
   return await postWithToken(GROUPS_URL, { name: name });
@@ -261,6 +275,11 @@ export async function revokePermission(groupId, permissionId) {
 /** 폴더 권한 목록 (이름순) */
 export async function getPermissions(afterName, size) {
   return await getWithToken(pageUrl(PERMISSIONS_URL, size, 'afterName', afterName));
+}
+
+/** 폴더 권한 하나. 없으면 오류 */
+export async function getPermission(permissionId) {
+  return await getWithToken(PERMISSIONS_URL + '/' + permissionId);
 }
 
 /** 폴더 권한 만들기. 만든 권한 { id, name, allowNormal, allowTranscoding } 을 돌려줍니다. */

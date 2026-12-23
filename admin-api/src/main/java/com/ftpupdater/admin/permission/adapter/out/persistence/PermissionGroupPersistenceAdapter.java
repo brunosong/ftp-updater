@@ -42,6 +42,11 @@ class PermissionGroupPersistenceAdapter implements PermissionGroupPort {
     }
 
     @Override
+    public Optional<PermissionGroup> findGroup(long groupId) {
+        return jdbc.query("SELECT * FROM user_group WHERE id = ?", GROUP, groupId).stream().findFirst();
+    }
+
+    @Override
     public Optional<PermissionGroup> lockGroup(long groupId) {
         return jdbc.query("SELECT * FROM user_group WHERE id = ? FOR UPDATE", GROUP, groupId)
                 .stream().findFirst();

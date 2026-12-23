@@ -27,6 +27,7 @@ import java.util.List;
  * [입력 어댑터] 사용자 그룹 API. 관리자 토큰만 들어올 수 있습니다. (SecurityConfig 가 모든 주소를 막음)
  *
  *   GET  /api/admin/permission-groups?afterName=&size=                그룹 목록
+ *   GET  /api/admin/permission-groups/{id}                            그룹 하나
  *   POST /api/admin/permission-groups                                 만들기 {"name"}
  *   POST /api/admin/permission-groups/{id}/rename                     이름 바꾸기 {"name"}
  *   POST /api/admin/permission-groups/{id}/delete                     지우기 (사람이 없을 때만)
@@ -57,6 +58,11 @@ class GroupController {
     List<PermissionGroup> listGroups(@RequestParam(required = false) String afterName,
                                      @RequestParam(defaultValue = "100") @Min(1) @Max(200) int size) {
         return browse.listGroups(afterName, size);
+    }
+
+    @GetMapping(GROUPS + "/{groupId}")
+    PermissionGroup getGroup(@PathVariable long groupId) {
+        return browse.getGroup(groupId);
     }
 
     @PostMapping(GROUPS)

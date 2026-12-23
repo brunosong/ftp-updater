@@ -16,6 +16,8 @@ public interface PermissionGroupPort {
     /** 같은 이름이 있으면 빈 값 */
     Optional<PermissionGroup> insertGroup(String name, Instant createdAt);
 
+    Optional<PermissionGroup> findGroup(long groupId);
+
     /**
      * 그룹을 찾고, 트랜잭션이 끝날 때까지 다른 관리자가 이 그룹을 바꾸지 못하게 잠급니다.
      * (둘이 동시에 바꿔도 하나씩 차례로 되어 기록이 실제와 어긋나지 않음)

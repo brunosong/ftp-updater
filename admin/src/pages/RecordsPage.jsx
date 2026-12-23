@@ -8,6 +8,8 @@
 // 기록은 한 번에 100건씩 불러옵니다. [더 보기]를 누르면 이어서 그다음 100건을 붙입니다.
 import { useState } from 'react';
 import { getFileHistory, searchRecords } from '../api.js';
+import { findMenuItem } from '../menu.js';
+import PageHeader from '../components/PageHeader.jsx';
 import SearchForm from '../components/SearchForm.jsx';
 import RecordTable from '../components/RecordTable.jsx';
 
@@ -76,6 +78,7 @@ export default function RecordsPage() {
 
   return (
     <>
+      <PageHeader menuItem={findMenuItem('records')} />
       <SearchForm onSearch={search} disabled={loading} />
 
       {historyFile !== null && (

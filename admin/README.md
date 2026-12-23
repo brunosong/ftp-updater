@@ -26,9 +26,10 @@ admin/
 ├─ package.json            쓰는 라이브러리 목록 (react, vite)
 └─ src/
    ├─ main.jsx             시작점. 건드릴 일 거의 없음
-   ├─ App.jsx              ★ 어떤 화면을 보여줄지 정함 (로그인 전 → 로그인 화면, 후 → 메뉴 + 고른 화면)
+   ├─ App.jsx              ★ 어떤 화면을 보여줄지 정함 (로그인 전 → 로그인 화면, 후 → 위쪽 막대 + 메뉴 + 고른 화면)
    ├─ menu.js              ★ 왼쪽 메뉴에 무엇이 나오는지 (이름, 그림, 설명)
    ├─ api.js               ★ 서버 호출은 전부 여기 (로그인, 기록 검색, 저장소 점검, 사용자, 권한)
+   ├─ useServerWork.js     서버를 부르는 동안의 '하는 중'과 오류 글자 (목록·상세 화면이 같이 씀)
    ├─ format.js            날짜·파일 크기·작업 이름·점검 상태를 한국어 글자로
    ├─ styles.css           ★ 모양(색, 글꼴, 배치)은 전부 여기
    ├─ pages/               화면 하나 = 파일 하나
@@ -36,12 +37,16 @@ admin/
    │  ├─ HomePage.jsx      대시보드 (숫자 카드, 최근 파일 작업, 최근 그룹·권한 변경)
    │  ├─ RecordsPage.jsx   파일 기록 화면 (검색 → 표 → 더 보기)
    │  ├─ StorageScanPage.jsx  저장소 점검 화면 (초기 가져오기·대사 시작 → 작업 표 → 어긋난 곳)
-   │  ├─ UsersPage.jsx     사용자 화면 (계정 추가·비활성화·관리자 정하기·비밀번호 초기화 → 변경 기록)
-   │  ├─ GroupsPage.jsx    사용자 그룹 화면 (탭: 그룹 만들기, 변경 기록. 고른 그룹 안의 탭: 폴더 권한 고르기, 사람 넣기)
-   │  └─ PermissionsPage.jsx  폴더 권한 화면 (탭: 권한 만들기와 폴더·접속 정하기, 변경 기록)
+   │  ├─ UsersPage.jsx     사용자 목록 (아이디 찾기, 사용자 생성)
+   │  ├─ UserDetailPage.jsx  사용자 한 명 (비밀번호 초기화·비활성화·관리자 정하기. 탭: 그룹, 계정 변경 기록)
+   │  ├─ GroupsPage.jsx    사용자 그룹 목록 (그룹 생성, 모든 변경 기록)
+   │  ├─ GroupDetailPage.jsx  그룹 하나 (이름 바꾸기·삭제. 탭: 폴더 권한, 사용자, 변경 기록)
+   │  ├─ PermissionsPage.jsx  폴더 권한 목록 (권한 생성, 모든 변경 기록)
+   │  └─ PermissionDetailPage.jsx  권한 하나 (이름 바꾸기·삭제. 탭: 폴더, 접속, 가진 그룹, 변경 기록)
    └─ components/          화면 안의 조각
       ├─ SideMenu.jsx      왼쪽 메뉴
-      ├─ PageHeader.jsx    화면 윗줄 (제목, 설명, 로그인한 사람, 로그아웃)
+      ├─ TopBar.jsx        맨 위 어두운 막대 (로그인한 사람, 로그아웃)
+      ├─ PageHeader.jsx    지금 위치, 제목, 제목 오른쪽 단추
       ├─ Tabs.jsx          화면 위쪽의 탭
       ├─ Icon.jsx          메뉴 앞의 작은 그림
       ├─ SummaryCard.jsx   대시보드의 숫자 카드
@@ -51,21 +56,22 @@ admin/
       ├─ RecordTable.jsx   기록 표
       ├─ ScanTable.jsx     저장소 점검 작업 표
       ├─ MismatchTable.jsx 점검에서 찾은 어긋난 곳 표
-      ├─ NewUserForm.jsx   새 계정 칸
-      ├─ UserTable.jsx     사용자 표
-      ├─ UserGroups.jsx    한 사람이 속할 그룹을 체크로 고르는 칸
-      ├─ UserChangeTable.jsx  계정 변경 기록 표
-      ├─ NameList.jsx      왼쪽의 이름 목록과 새로 만드는 칸 (사용자 그룹·폴더 권한 화면이 같이 씀)
-      ├─ GroupPermissions.jsx  그룹이 가진 폴더 권한
-      ├─ PermissionPicker.jsx  그룹이 가질 폴더 권한을 체크로 고르는 칸
-      ├─ GroupMembers.jsx  그룹의 사람
-      ├─ UserPicker.jsx    그룹에 넣을 사용자를 고르는 칸
-      ├─ PermissionFolders.jsx  폴더 권한에 든 폴더 표
-      ├─ PermissionFolderForm.jsx  폴더를 추가하고 수정하는 칸
+      ├─ Panel.jsx         흰 상자 (제목, 개수, 오른쪽 단추들)
+      ├─ SummaryBox.jsx    상세 화면의 [요약] 상자
+      ├─ SelectTable.jsx   줄마다 체크 칸이 있는 표
+      ├─ AddPanel.jsx      목록에서 여러 개를 골라 넣는 칸 (그룹에 사용자·권한 넣기 등)
+      ├─ NamePanel.jsx     이름을 적는 칸 (만들기, 이름 바꾸기)
+      ├─ NewUserPanel.jsx  새 사용자 칸
+      ├─ ConfirmDialog.jsx 삭제·빼기 전에 한 번 더 묻는 창
+      ├─ IssuedPassword.jsx  방금 만든 임시 비밀번호 알림
+      ├─ UserStatus.jsx    계정 상태 표시 (사용 중 / 비활성)
+      ├─ PermissionFolderForm.jsx  권한에 폴더를 추가하고 수정하는 칸
       ├─ FolderPicker.jsx  서버의 폴더를 한 단계씩 열어 보며 고르는 목록
       ├─ PermissionUploadModes.jsx  권한의 접속 (일반/트랜스코딩)
-      ├─ ChangeHistory.jsx [변경 기록] 탭의 내용 (사용자 그룹·폴더 권한 화면이 같이 씀)
-      └─ PermissionChangeTable.jsx  그룹·권한 변경 기록 표
+      ├─ ChangeHistory.jsx 그룹·폴더 권한의 [변경 기록] 탭
+      ├─ PermissionChangeTable.jsx  그룹·권한 변경 기록 표
+      ├─ UserChangeHistory.jsx  사용자의 [계정 변경 기록] 탭
+      └─ UserChangeTable.jsx  계정 변경 기록 표
 ```
 
 | 하고 싶은 일 | 열 파일 |
@@ -76,6 +82,19 @@ admin/
 | 메뉴 이름이나 순서 바꾸기 | `menu.js` |
 | 서버 주소나 호출 방식 바꾸기 | `api.js` |
 | 새 화면 만들기 | `pages/` 에 파일을 만들고, `menu.js` 에 한 줄 더하고, `App.jsx` 의 `showPage` 에서 보여주기 |
+
+## 화면의 짜임새 (클라우드 콘솔 방식)
+
+AWS·NCP 같은 클라우드 콘솔처럼 **목록 → 상세** 두 단계입니다. 새 화면도 이 모양을 따릅니다.
+
+| 자리 | 하는 일 |
+|---|---|
+| 목록 화면 (`#groups`) | 표와 [생성] 단추. 이름을 누르면 상세로 간다 |
+| 상세 화면 (`#groups/3`) | 제목 오른쪽에 그것을 바꾸는 단추, [요약] 상자, 탭 |
+| 탭 안의 표 | 줄을 체크하고 표 위의 [빼기]·[수정]. 넣기는 [추가]를 눌러 오른쪽 칸에서 여러 개를 고름 |
+| 삭제·빼기 | 가운데 창에서 한 번 더 묻는다 |
+
+주소가 화면마다 달라서 새로고침, [뒤로], 주소를 복사해 다른 관리자에게 보내기가 모두 됩니다.
 
 ## React 를 처음 볼 때 알아 두면 좋은 것 세 가지
 

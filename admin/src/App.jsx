@@ -1,35 +1,35 @@
 // 전체 화면의 시작. 지금 어떤 화면을 보여줄지만 정합니다.
 //
 //   로그인 안 했음 → LoginPage (pages/LoginPage.jsx)
-//   로그인 했음    → 왼쪽 메뉴(components/SideMenu.jsx) + 윗줄(components/PageHeader.jsx) + 고른 화면(pages/)
+//   로그인 했음    → 위쪽 막대(components/TopBar.jsx) + 왼쪽 메뉴(components/SideMenu.jsx) + 고른 화면(pages/)
 //
 // 메뉴에 무엇이 있는지는 menu.js 에 있습니다.
-// 화면 이름은 주소 끝에 붙습니다. (예: /#users) 그래서 새로고침해도 보던 화면이 그대로 열리고, 브라우저의 [뒤로]도 됩니다.
+// 화면은 주소 끝으로 정합니다. 그래서 새로고침해도 보던 화면이 그대로 열리고, 브라우저의 [뒤로]도 됩니다.
+//   #groups    → 사용자 그룹 목록
+//   #groups/3  → 3번 그룹의 상세
 // 새로고침해도 로그인이 풀리지 않게, 처음 열 때 저장해 둔 로그인이 아직 쓸 만한지 서버에 물어봅니다.
 import { useEffect, useState } from 'react';
 import { getMe, hasSavedLogin, logout } from './api.js';
 import { findMenuItem } from './menu.js';
-import PageHeader from './components/PageHeader.jsx';
 import SideMenu from './components/SideMenu.jsx';
+import TopBar from './components/TopBar.jsx';
+import GroupDetailPage from './pages/GroupDetailPage.jsx';
 import GroupsPage from './pages/GroupsPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
+import PermissionDetailPage from './pages/PermissionDetailPage.jsx';
 import PermissionsPage from './pages/PermissionsPage.jsx';
 import RecordsPage from './pages/RecordsPage.jsx';
 import StorageScanPage from './pages/StorageScanPage.jsx';
+import UserDetailPage from './pages/UserDetailPage.jsx';
 import UsersPage from './pages/UsersPage.jsx';
 
 export default function App() {
   // 로그인한 사람 정보. null 이면 로그인 전
   const [user, setUser] = useState(null);
 
-  // 지금 고른 메뉴 (menu.js 의 한 줄)
-  const [menuItem, setMenuItem] = useState(readMenuItemFromAddress());
-
-  // 사용자 그룹 화면에서 고른 그룹과 폴더 권한 화면에서 고른 권한. null 이면 고르지 않음
-  // 두 화면이 서로의 것을 골라서 열 수 있고, 다른 화면에 갔다 와도 그대로이게 여기서 기억합니다.
-  const [selectedGroup, setSelectedGroup] = useState(null);
-  const [selectedPermission, setSelectedPermission] = useState(null);
+  // 지금 주소가 가리키는 곳 { menuId, detailId }
+  const [place, setPlace] = useState(readPlaceFromAddress());
 
   // 처음 열 때 저장된 로그인을 확인하는 중인지
   const [checking, setChecking] = useState(true);
@@ -39,9 +39,12 @@ export default function App() {
     checkSavedLogin();
   }, []);
 
-  // 메뉴를 누르거나 [뒤로]를 눌러 주소가 바뀌면 화면도 바꿉니다.
+  // 메뉴나 이름을 누르거나 [뒤로]를 눌러 주소가 바뀌면 화면도 바꿉니다.
   useEffect(() => {
-    const changePage = () => setMenuItem(readMenuItemFromAddress());
+    const changePage = () => {
+      setPlace(readPlaceFromAddress());
+      window.scrollTo(0, 0);
+    };
     window.addEventListener('hashchange', changePage);
     return () => window.removeEventListener('hashchange', changePage);
   }, []);
@@ -61,26 +64,24 @@ export default function App() {
   function handleLogout() {
     logout();
     setUser(null);
-    setSelectedGroup(null);
-    setSelectedPermission(null);
   }
 
-  /** 고른 메뉴에 맞는 화면 */
+  /** 주소에 맞는 화면. key: 다른 것의 상세로 가면 처음부터 다시 불러옴 */
   function showPage() {
-    if (menuItem.id === 'records') {
+    const { menuId, detailId } = place;
+    if (menuId === 'records') {
       return <RecordsPage />;
     }
-    if (menuItem.id === 'users') {
-      return <UsersPage user={user} />;
+    if (menuId === 'users') {
+      return detailId ? <UserDetailPage key={detailId} username={detailId} myUsername={user.username} /> : <UsersPage />;
     }
-    if (menuItem.id === 'groups') {
-      return <GroupsPage selectedGroup={selectedGroup} onSelectGroup={setSelectedGroup} onSelectPermission={setSelectedPermission} />;
+    if (menuId === 'groups') {
+      return detailId ? <GroupDetailPage key={detailId} groupId={Number(detailId)} /> : <GroupsPage />;
     }
-    if (menuItem.id === 'permissions') {
-      return <PermissionsPage selectedPermission={selectedPermission} onSelectPermission={setSelectedPermission}
-                              onSelectGroup={setSelectedGroup} />;
+    if (menuId === 'permissions') {
+      return detailId ? <PermissionDetailPage key={detailId} permissionId={Number(detailId)} /> : <PermissionsPage />;
     }
-    if (menuItem.id === 'storage-scans') {
+    if (menuId === 'storage-scans') {
       return <StorageScanPage />;
     }
     return <HomePage />;
@@ -95,17 +96,18 @@ export default function App() {
   }
 
   return (
-    <div className="app-layout">
-      <SideMenu currentId={menuItem.id} />
-      <div className="app-main">
-        <PageHeader menuItem={menuItem} user={user} onLogout={handleLogout} />
+    <>
+      <TopBar user={user} onLogout={handleLogout} />
+      <div className="app-layout">
+        <SideMenu currentId={place.menuId} />
         <main className="page-content">{showPage()}</main>
       </div>
-    </div>
+    </>
   );
 }
 
-/** 주소 끝의 이름(#users)으로 메뉴를 찾습니다. */
-function readMenuItemFromAddress() {
-  return findMenuItem(window.location.hash.replace('#', ''));
+/** 주소 끝의 '#groups/3' 을 { menuId: 'groups', detailId: '3' } 으로. 목록이면 detailId 는 없음(undefined) */
+function readPlaceFromAddress() {
+  const parts = window.location.hash.replace('#', '').split('/');
+  return { menuId: findMenuItem(parts[0]).id, detailId: parts[1] };
 }

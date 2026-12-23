@@ -25,7 +25,7 @@ export default function PermissionFolderForm({ folder, folders, saving, errorMes
       </div>
       {errorMessage && <p className="error-message">{errorMessage}</p>}
 
-      <form className="folder-form" onSubmit={handleSubmit}>
+      <form className="panel-form" onSubmit={handleSubmit}>
         <h3>폴더</h3>
         {folder && <p>{folder.folderPath} <span className="sub-text">(다른 폴더로 바꾸려면 빼고 새로 추가하세요)</span></p>}
         {folder === null && (
@@ -49,7 +49,7 @@ export default function PermissionFolderForm({ folder, folders, saving, errorMes
           </label>
         </div>
 
-        {alreadyIn && <p className="folder-missing">이미 이 권한에 든 폴더입니다. 표에서 [수정]을 누르세요.</p>}
+        {alreadyIn && <p className="folder-missing">이미 이 권한에 든 폴더입니다. 표에서 체크하고 [수정]을 누르세요.</p>}
         <button type="submit" disabled={saving || folderPath.trim() === '' || alreadyIn}>저장</button>
       </form>
     </section>

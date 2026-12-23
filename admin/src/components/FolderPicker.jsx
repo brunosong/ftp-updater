@@ -50,7 +50,7 @@ export default function FolderPicker({ onPick }) {
       {errorMessage && <p className="error-message">{errorMessage}</p>}
       {childPaths.length === 0 && !loading && <p className="help-text">아래 폴더가 없습니다.</p>}
       {childPaths.map((path) => (
-        <button type="button" key={path} className="name-button" disabled={loading} onClick={() => pick(path)}>
+        <button type="button" key={path} className="folder-name" disabled={loading} onClick={() => pick(path)}>
           {path.substring(path.lastIndexOf('/') + 1)}
         </button>
       ))}

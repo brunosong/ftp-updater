@@ -1,18 +1,22 @@
-// 화면 윗줄: 지금 화면의 제목과 설명, 로그인한 사람, [로그아웃]
-export default function PageHeader({ menuItem, user, onLogout }) {
+// 화면 맨 위: 지금 위치(예: 사용자 그룹 > 영상팀), 제목, 설명, 오른쪽에 단추들.
+//   menuItem : menu.js 의 한 줄
+//   name     : 상세 화면이면 고른 것의 이름. 목록 화면이면 넣지 않음
+//   children : 제목 오른쪽의 단추들
+export default function PageHeader({ menuItem, name, children }) {
   return (
     <header className="page-header">
-      <div>
-        <h1>{menuItem.label}</h1>
-        <p>{menuItem.description}</p>
+      <nav className="breadcrumb" aria-label="지금 위치">
+        <a href="#home">FTP Updater</a>
+        <span>&gt;</span>
+        {name ? <a href={'#' + menuItem.id}>{menuItem.label}</a> : <b>{menuItem.label}</b>}
+        {name && <span>&gt;</span>}
+        {name && <b>{name}</b>}
+      </nav>
+      <div className="page-header-title">
+        <h1>{name || menuItem.label}</h1>
+        <div className="actions">{children}</div>
       </div>
-      <div className="page-header-user">
-        <span>
-          <b>{user.displayName}</b>
-          <small>{user.username}</small>
-        </span>
-        <button className="secondary-button" onClick={onLogout}>로그아웃</button>
-      </div>
+      {!name && <p>{menuItem.description}</p>}
     </header>
   );
 }

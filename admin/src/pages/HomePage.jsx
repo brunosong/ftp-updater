@@ -9,6 +9,8 @@
 import { useEffect, useState } from 'react';
 import { getGroups, getPermissionChanges, getStorageScans, getUsers, searchRecords } from '../api.js';
 import { formatCount, formatDateTime, localDateText, localDateToUtc, scanStatusLabel } from '../format.js';
+import { findMenuItem } from '../menu.js';
+import PageHeader from '../components/PageHeader.jsx';
 import RecentPermissionChanges from '../components/RecentPermissionChanges.jsx';
 import RecentRecords from '../components/RecentRecords.jsx';
 import SummaryCard from '../components/SummaryCard.jsx';
@@ -48,6 +50,7 @@ export default function HomePage() {
 
   return (
     <>
+      <PageHeader menuItem={findMenuItem('home')} />
       {errorMessage && <p className="error-message">{errorMessage}</p>}
 
       <div className="summary-cards">

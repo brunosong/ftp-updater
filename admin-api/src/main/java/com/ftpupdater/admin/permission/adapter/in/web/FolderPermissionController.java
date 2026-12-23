@@ -27,6 +27,7 @@ import java.util.List;
  * [입력 어댑터] 폴더 권한 API. 관리자 토큰만 들어올 수 있습니다. (SecurityConfig 가 모든 주소를 막음)
  *
  *   GET  /api/admin/permissions?afterName=&size=             폴더 권한 목록
+ *   GET  /api/admin/permissions/{id}                         폴더 권한 하나
  *   POST /api/admin/permissions                              만들기 {"name"}
  *   POST /api/admin/permissions/{id}/rename                  이름 바꾸기 {"name"}
  *   POST /api/admin/permissions/{id}/delete                  지우기 (가진 그룹이 없을 때만)
@@ -56,6 +57,11 @@ class FolderPermissionController {
     List<FolderPermission> listPermissions(@RequestParam(required = false) String afterName,
                                            @RequestParam(defaultValue = "100") @Min(1) @Max(200) int size) {
         return browse.listPermissions(afterName, size);
+    }
+
+    @GetMapping(PERMISSIONS + "/{permissionId}")
+    FolderPermission getPermission(@PathVariable long permissionId) {
+        return browse.getPermission(permissionId);
     }
 
     @PostMapping(PERMISSIONS)

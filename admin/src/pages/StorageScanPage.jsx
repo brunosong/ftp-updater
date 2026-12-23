@@ -11,6 +11,8 @@
 // 점검은 서버가 뒤에서 조금씩 하므로(파일이 많으면 며칠) 이 화면은 10초마다 진행 상황을 다시 불러옵니다.
 import { useEffect, useState } from 'react';
 import { getStorageMismatches, getStorageScans, startStorageScan } from '../api.js';
+import { findMenuItem } from '../menu.js';
+import PageHeader from '../components/PageHeader.jsx';
 import ScanTable from '../components/ScanTable.jsx';
 import MismatchTable from '../components/MismatchTable.jsx';
 
@@ -99,6 +101,7 @@ export default function StorageScanPage() {
 
   return (
     <>
+      <PageHeader menuItem={findMenuItem('storage-scans')} />
       <section className="card scan-actions">
         <label className="field">
           폴더 (비우면 저장소 전체)

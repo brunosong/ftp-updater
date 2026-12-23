@@ -5,10 +5,6 @@ import Icon from './Icon.jsx';
 export default function SideMenu({ currentId }) {
   return (
     <aside className="side-menu">
-      <a className="side-menu-brand" href="#home">
-        FTP Updater
-        <span>관리자</span>
-      </a>
       <nav aria-label="메뉴">
         {MENU_GROUPS.map((group) => (
           <section key={group.title} className="side-menu-group">

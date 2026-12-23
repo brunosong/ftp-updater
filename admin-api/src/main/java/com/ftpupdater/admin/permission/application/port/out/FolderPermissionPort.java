@@ -15,6 +15,8 @@ public interface FolderPermissionPort {
     /** 일반 접속만 허용한 권한을 넣습니다. 같은 이름이 있으면 빈 값 */
     Optional<FolderPermission> insertPermission(String name, Instant createdAt);
 
+    Optional<FolderPermission> findPermission(long permissionId);
+
     /** 권한을 찾고, 트랜잭션이 끝날 때까지 다른 관리자가 이 권한을 바꾸지 못하게 잠급니다. */
     Optional<FolderPermission> lockPermission(long permissionId);
 

@@ -2,11 +2,11 @@
    자주 쓰는 색은 바로 아래에 이름을 붙여 뒀습니다. 여기만 바꾸면 전체가 바뀝니다. */
 
 :root {
-  --main-color: #2563eb;       /* 단추, 링크 */
-  --main-light: #eef4ff;       /* 고른 줄의 바탕 */
-  --menu-background: #1b2130;  /* 왼쪽 메뉴 바탕 */
-  --page-background: #f3f5f8;
-  --line: #e2e6ec;
+  --main-color: #0b63ce;       /* 단추, 링크 */
+  --main-light: #eef5ff;       /* 고른 줄의 바탕 */
+  --menu-background: #16202e;  /* 위쪽 막대, 로그인 화면 바탕 */
+  --page-background: #f4f5f7;
+  --line: #dfe3e8;
   --text: #1f2530;
   --text-weak: #667085;        /* 설명 글자 */
   --danger: #c62828;
@@ -65,6 +65,11 @@ select:focus-visible {
   border-color: #cbd2dc;
   background: white;
   color: var(--text);
+}
+
+.danger-fill-button {
+  border-color: var(--danger);
+  background: var(--danger);
 }
 
 .danger-button {
@@ -138,94 +143,121 @@ input[type='checkbox'] {
   font-size: 13px;
 }
 
-/* ═════════════ 전체 틀: 왼쪽 메뉴 + 오른쪽 화면 (App.jsx) ═════════════ */
+/* ═════════════ 전체 틀: 위쪽 막대 + 왼쪽 메뉴 + 화면 (App.jsx) ═════════════ */
+
+/* ── 위쪽 막대 (components/TopBar.jsx) ── */
+
+.top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 48px;
+  padding: 0 20px;
+  background: var(--menu-background);
+  color: #d7dde7;
+  font-size: 13px;
+}
+
+.top-bar-brand {
+  font-size: 15px;
+  font-weight: bold;
+  color: white;
+}
+
+.top-bar-brand span {
+  margin-left: 10px;
+  padding-left: 12px;
+  border-left: 1px solid #46526a;
+  font-size: 13px;
+  font-weight: normal;
+  color: #d7dde7;
+}
+
+.top-bar-user {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.top-bar-user button {
+  height: 28px;
+  border-color: #5a6780;
+  background: none;
+  font-size: 13px;
+}
 
 .app-layout {
   display: flex;
-  min-height: 100vh;
-}
-
-.app-main {
-  flex: 1;
-  min-width: 0; /* 넓은 표가 화면을 밀어내지 않고 카드 안에서 옆으로 움직이게 */
+  min-height: calc(100vh - 48px);
 }
 
 .page-content {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 16px;
-  padding: 20px 24px 32px;
+  min-width: 0; /* 넓은 표가 화면을 밀어내지 않고 상자 안에서 옆으로 움직이게 */
+  padding: 14px 28px 40px;
 }
 
 /* ── 왼쪽 메뉴 (components/SideMenu.jsx) ── */
 
 .side-menu {
   position: sticky;
-  top: 0;
+  top: 48px;
   flex-shrink: 0;
-  width: 220px;
-  height: 100vh;
-  padding: 0 12px;
+  width: 224px;
+  height: calc(100vh - 48px);
+  padding: 16px 0;
   overflow-y: auto;
-  background: var(--menu-background);
-}
-
-.side-menu-brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 72px;
-  padding: 0 10px;
-  font-size: 17px;
-  font-weight: bold;
-  color: white;
-}
-
-.side-menu-brand span {
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: var(--main-color);
-  font-size: 11px;
-  font-weight: normal;
+  border-right: 1px solid var(--line);
+  background: white;
 }
 
 .side-menu-group {
-  margin-bottom: 18px;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.side-menu-group:last-child {
+  border-bottom: none;
 }
 
 .side-menu-group h2 {
-  margin: 0 0 6px;
-  padding: 0 10px;
-  font-size: 12px;
-  font-weight: normal;
-  color: #8e99ae;
+  margin: 0 0 4px;
+  padding: 0 22px;
+  font-size: 13px;
 }
 
 .side-menu-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 40px;
-  margin-bottom: 2px;
-  padding: 0 10px;
-  border-radius: 6px;
-  color: #cfd6e4;
+  gap: 9px;
+  height: 34px;
+  padding: 0 19px;
+  border-left: 3px solid transparent;
+  color: #46505f;
 }
 
 .side-menu-item:hover {
-  background: #283145;
-  color: white;
+  color: var(--main-color);
 }
 
 .side-menu-item.current {
-  background: var(--main-color);
-  color: white;
+  border-left-color: var(--main-color);
+  background: var(--main-light);
+  color: var(--main-color);
+  font-weight: bold;
 }
 
 .icon {
   flex-shrink: 0;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.7;
@@ -233,45 +265,47 @@ input[type='checkbox'] {
   stroke-linejoin: round;
 }
 
-/* ── 화면 윗줄 (components/PageHeader.jsx) ── */
+/* ── 지금 위치, 제목, 단추 (components/PageHeader.jsx) ── */
 
-.page-header {
+.breadcrumb {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  min-height: 72px;
-  padding: 10px 24px;
-  border-bottom: 1px solid var(--line);
-  background: white;
-}
-
-.page-header h1 {
-  margin: 0;
-  font-size: 19px;
-}
-
-.page-header p {
-  margin: 3px 0 0;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
   font-size: 13px;
   color: var(--text-weak);
 }
 
-.page-header-user {
+.breadcrumb b {
+  font-weight: normal;
+}
+
+.page-header-title {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
   align-items: center;
-  gap: 14px;
-  white-space: nowrap;
+  gap: 10px;
+  min-height: 34px;
 }
 
-.page-header-user span {
-  display: flex;
-  flex-direction: column;
-  text-align: right;
+.page-header h1 {
+  margin: 0;
+  font-size: 22px;
+  overflow-wrap: anywhere;
 }
 
-.page-header-user small {
+.page-header p {
+  margin: 4px 0 0;
+  font-size: 13px;
   color: var(--text-weak);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 /* ═════════════ 흰 상자(카드) ═════════════ */
@@ -293,7 +327,9 @@ input[type='checkbox'] {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  margin-bottom: 12px;
+  margin: -16px -16px 14px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
 }
 
 .card-actions {
@@ -304,7 +340,49 @@ input[type='checkbox'] {
 
 .card-header h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
+}
+
+.card-header p {
+  margin: 3px 0 0;
+}
+
+.count {
+  font-weight: normal;
+  color: var(--text-weak);
+}
+
+/* 표 아래의 [더 보기] */
+.more-button {
+  margin-top: 12px;
+}
+
+/* 상세 화면의 [요약] (components/SummaryBox.jsx) */
+.summary-box {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  margin: 0;
+}
+
+.summary-box > div {
+  padding: 2px 16px;
+  border-left: 1px solid var(--line);
+}
+
+.summary-box > div:first-child {
+  padding-left: 0;
+  border-left: none;
+}
+
+.summary-box dt {
+  margin-bottom: 5px;
+  font-size: 13px;
+  color: var(--text-weak);
+}
+
+.summary-box dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .bottom-bar {
@@ -335,8 +413,7 @@ input[type='checkbox'] {
 .record-table th {
   background: #f7f8fa;
   font-size: 13px;
-  font-weight: normal;
-  color: var(--text-weak);
+  color: #46505f;
 }
 
 .record-table tbody tr:hover td {
@@ -352,6 +429,14 @@ input[type='checkbox'] {
   max-width: 480px;
   overflow-wrap: anywhere;
   white-space: normal;
+}
+
+.record-table .check-cell {
+  width: 34px;
+}
+
+.record-table .check-cell input {
+  display: block;
 }
 
 .record-table .selected-row td {
@@ -515,7 +600,7 @@ input[type='checkbox'] {
   gap: 16px;
 }
 
-/* ═════════════ 검색 칸 (components/SearchForm.jsx, NewUserForm.jsx) ═════════════ */
+/* ═════════════ 검색 칸 (components/SearchForm.jsx) ═════════════ */
 
 .search-form,
 .scan-actions {
@@ -532,16 +617,6 @@ input[type='checkbox'] {
   gap: 5px;
   font-size: 12px;
   color: var(--text-weak);
-}
-
-.search-form .check-label {
-  flex-direction: row;
-  align-items: center;
-  height: 34px;
-}
-
-.push-right {
-  margin-left: auto;
 }
 
 /* 검색 기간이 잘못됐을 때 */
@@ -573,9 +648,9 @@ input[type='checkbox'] {
   white-space: normal;
 }
 
-/* ═════════════ 사용자 화면 (pages/UsersPage.jsx) ═════════════ */
+/* ═════════════ 사용자, 사용자 그룹, 폴더 권한 화면 ═════════════ */
 
-/* 방금 만든 임시 비밀번호 (한 번만 보여줌) */
+/* 방금 만든 임시 비밀번호. 한 번만 보여줌 (components/IssuedPassword.jsx) */
 .issued-password {
   padding: 14px 16px;
   border: 1px solid #e6b800;
@@ -594,77 +669,78 @@ input[type='checkbox'] {
   user-select: all;
 }
 
-/* 오른쪽에 열리는 변경 기록. 사용자가 많아도 아래로 내려가지 않고 바로 보이게 */
+/* 오른쪽에 열리는 칸. 만들기, 고르기, 수정 (components/NamePanel.jsx, NewUserPanel.jsx, AddPanel.jsx, PermissionFolderForm.jsx) */
 .side-panel {
   position: fixed;
-  top: 0;
+  top: 48px;
   right: 0;
   bottom: 0;
+  z-index: 10;
   width: 580px;
   max-width: 100%;
-  padding: 20px;
+  padding: 16px;
   overflow: auto;
   border-left: 1px solid var(--line);
   background: white;
   box-shadow: -6px 0 20px rgba(20, 30, 50, 0.14);
 }
 
-/* ═════════════ 사용자 그룹, 폴더 권한 화면 (pages/GroupsPage.jsx, PermissionsPage.jsx) ═════════════ */
-
-.group-layout {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
+.side-panel .error-message {
+  margin-bottom: 12px;
 }
 
-.name-list {
+/* 고른 개수와 [추가]. 목록이 길어도 언제나 아래에 보이게 */
+.side-panel-footer {
+  position: sticky;
+  bottom: -16px;
   display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  gap: 4px;
-  width: 280px;
-}
-
-.name-button {
-  flex-shrink: 0;
-  height: 38px;
-  overflow: hidden;
-  border-color: transparent;
+  justify-content: space-between;
+  align-items: center;
+  margin: 16px -16px -16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
   background: white;
-  color: var(--text);
-  text-align: left;
-  text-overflow: ellipsis;
 }
 
-.name-button.current {
-  background: var(--main-light);
-  color: var(--main-color);
-  font-weight: bold;
+/* 한 번 더 묻는 창 (components/ConfirmDialog.jsx) */
+.dialog-back {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  background: rgba(20, 30, 50, 0.5);
 }
 
-.group-detail {
-  flex: 1;
-  min-width: 0;
+.dialog {
+  width: 480px;
+  max-width: 100%;
+  padding: 20px;
+  border-radius: 10px;
+  background: white;
 }
 
-.group-detail h3 {
-  margin: 22px 0 10px;
-  font-size: 14px;
+.dialog h2 {
+  margin: 0;
+  font-size: 18px;
 }
 
-.group-detail .card-header + h3 {
-  margin-top: 0;
+.dialog p {
+  margin: 14px 0 20px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.dialog .actions {
+  justify-content: flex-end;
 }
 
 .tabs {
   display: flex;
   gap: 4px;
   border-bottom: 1px solid var(--line);
-}
-
-/* 고른 그룹 안의 탭 (pages/GroupsPage.jsx) */
-.group-detail .tabs {
-  margin-bottom: 16px;
 }
 
 .tab {
@@ -696,25 +772,14 @@ input[type='checkbox'] {
   gap: 6px;
 }
 
-.name-list .inline-form {
-  flex-wrap: nowrap;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.name-list .inline-form input {
-  flex: 1;
-  min-width: 0;
-}
-
-/* 권한에 폴더를 추가하고 수정하는 칸 (components/PermissionFolderForm.jsx, FolderPicker.jsx) */
-.folder-form {
+/* 권한에 폴더를 추가하고 수정하는 칸 (components/PermissionFolderForm.jsx, FolderPicker.jsx), 이름 칸, 새 사용자 칸 */
+.panel-form {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.folder-form h3 {
+.panel-form h3 {
   margin: 12px 0 0;
   font-size: 14px;
 }
@@ -735,14 +800,21 @@ input[type='checkbox'] {
   margin-bottom: 6px;
 }
 
-/* 이 권한을 가진 그룹 이름들 (pages/PermissionsPage.jsx) */
-.linked-names {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
+/* 폴더 고르기의 폴더 이름 */
+.folder-name {
+  flex-shrink: 0;
+  height: 32px;
+  border-color: transparent;
+  background: white;
+  color: var(--text);
+  text-align: left;
 }
 
-/* 체크로 고르는 목록 (components/UserGroups.jsx, PermissionPicker.jsx) */
+.folder-name:hover {
+  background: var(--main-light);
+}
+
+/* 체크 목록 */
 .check-list label {
   display: flex;
   align-items: center;
@@ -791,21 +863,16 @@ input[type='checkbox'] {
 /* ═════════════ 좁은 화면: 메뉴를 위로 올리고 두 칸짜리를 한 칸으로 ═════════════ */
 
 @media (max-width: 1000px) {
-  .app-layout,
-  .group-layout {
+  .app-layout {
     flex-direction: column;
-    align-items: stretch;
   }
 
   .side-menu {
     position: static;
     width: 100%;
     height: auto;
-    padding-bottom: 10px;
-  }
-
-  .side-menu-brand {
-    height: 52px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
   }
 
   .side-menu nav,
@@ -813,14 +880,12 @@ input[type='checkbox'] {
     display: flex;
     flex-wrap: wrap;
     margin: 0;
+    padding: 0;
+    border: none;
   }
 
   .side-menu-group h2 {
     display: none;
-  }
-
-  .name-list {
-    width: 100%;
   }
 
   .home-columns {

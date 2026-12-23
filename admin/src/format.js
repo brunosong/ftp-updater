@@ -178,6 +178,20 @@ export function permissionChangeLabel(action) {
   return PERMISSION_CHANGE_LABELS[action] || action;
 }
 
+/** 폴더 권한이 허용하는 접속 */
+export function uploadModesText(permission) {
+  if (permission.allowNormal && permission.allowTranscoding) {
+    return '일반, 트랜스코딩';
+  }
+  if (permission.allowNormal) {
+    return '일반';
+  }
+  if (permission.allowTranscoding) {
+    return '트랜스코딩';
+  }
+  return '없음 (올릴 수 없음)';
+}
+
 /** 무엇을 바꾼 기록인지: 그룹 이름, 권한 이름, 또는 (그룹에 권한을 주고 뺐으면) 둘 다 */
 export function permissionChangeSubject(change) {
   if (change.groupName !== null && change.permissionName !== null) {

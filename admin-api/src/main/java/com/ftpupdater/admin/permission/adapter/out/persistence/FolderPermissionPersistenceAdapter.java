@@ -50,6 +50,11 @@ class FolderPermissionPersistenceAdapter implements FolderPermissionPort {
     }
 
     @Override
+    public Optional<FolderPermission> findPermission(long permissionId) {
+        return jdbc.query("SELECT * FROM permission WHERE id = ?", PERMISSION, permissionId).stream().findFirst();
+    }
+
+    @Override
     public Optional<FolderPermission> lockPermission(long permissionId) {
         return jdbc.query("SELECT * FROM permission WHERE id = ? FOR UPDATE", PERMISSION, permissionId).stream().findFirst();
     }

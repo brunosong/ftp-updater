@@ -18,6 +18,9 @@ public interface BrowsePermissionUseCase {
     /** 이름순 */
     List<PermissionGroup> listGroups(String afterName, int size);
 
+    /** 없으면 PermissionNotFoundException */
+    PermissionGroup getGroup(long groupId);
+
     /** 이 사람이 속한 그룹. 이름순 */
     List<PermissionGroup> listGroupsOfUser(String username, String afterName, int size);
 
@@ -29,6 +32,9 @@ public interface BrowsePermissionUseCase {
 
     /** 모든 폴더 권한. 이름순 */
     List<FolderPermission> listPermissions(String afterName, int size);
+
+    /** 없으면 PermissionNotFoundException */
+    FolderPermission getPermission(long permissionId);
 
     /** 이 권한을 가진 그룹. 이름순 */
     List<PermissionGroup> listGroupsWith(long permissionId, String afterName, int size);
