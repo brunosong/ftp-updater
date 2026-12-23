@@ -1,5 +1,7 @@
 package com.ftpupdater.admin;
 
+import com.ftpupdater.admin.permission.domain.PermissionChangeAction;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -80,6 +82,11 @@ class PermissionApiTests {
         call(group + "/members", "{\"username\":\"kim\"}").andExpect(status().isNoContent());
         call(group + "/members", "{\"username\":\"kim\"}").andExpect(status().isNoContent()); // 이미 있음 → 기록 없음
         call(group + "/members", "{\"username\":\"nobody\"}").andExpect(status().isNotFound());
+        call(GROUPS, "{\"name\":\"kim 이 없는 그룹\"}").andExpect(status().isCreated());
+        mvc.perform(get(GROUPS + "/of-user").header("Authorization", adminToken()).param("username", "kim"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("디자인팀"));
 
         call(group + "/folders", folder("/images", true, false)).andExpect(status().isNoContent());
         call(group + "/folders", folder("/images", true, false)).andExpect(status().isNoContent()); // 그대로 → 기록 없음
@@ -106,6 +113,18 @@ class PermissionApiTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].action").value("DELETE_GROUP"));
+
+        // 화면마다 자기 종류만 보여줌. 둘을 합치면 빠진 기록이 없어야 함
+        assertThat(actionsOf("GROUP")).containsExactly("DELETE_GROUP", "REMOVE_MEMBER", "CREATE_GROUP", "ADD_MEMBER", "CREATE_GROUP");
+        assertThat(actionsOf("FOLDER")).containsExactly("DISALLOW_FOLDER", "CHANGE_FOLDER", "ALLOW_FOLDER", "CHANGE_UPLOAD_MODE");
+        assertThat(PermissionChangeAction.values()).hasSize(8); // 작업을 더했으면 위의 둘 중 하나에도 더할 것
+    }
+
+    /** 한 종류의 변경 기록에서 한 일만 (최근 것부터) */
+    private List<String> actionsOf(String kind) throws Exception {
+        String body = mvc.perform(get("/api/admin/permission-changes").header("Authorization", adminToken()).param("kind", kind))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$[*].action");
     }
 
     private ResultActions call(String path, String body) throws Exception {

@@ -4,13 +4,15 @@
 //             [새 계정]을 누르면 새 계정 칸                       (components/NewUserForm.jsx)
 //   가운데  : 임시 비밀번호 알림 (계정을 만들거나 초기화한 직후 한 번만)
 //             사용자 표, [더 보기]                                (components/UserTable.jsx)
-//   오른쪽  : [변경 기록]을 누르면 그 사람의 계정 변경 기록이 열림 (components/UserChangeTable.jsx)
+//   오른쪽  : [그룹]을 누르면 그 사람이 속할 그룹을 고르는 칸이 열림 (components/UserGroups.jsx)
+//             [변경 기록]을 누르면 그 사람의 계정 변경 기록이 열림 (components/UserChangeTable.jsx)
 //
 // 계정을 지우는 기능은 없습니다. 지우면 파일 기록의 "누가"가 누구였는지 알 수 없어서 비활성화만 합니다.
 // 비활성화하면 그 사람이 지금 로그인해 있어도 바로 막힙니다.
 import { useEffect, useState } from 'react';
 import { changeAdmin, createUser, disableUser, enableUser, getUserChanges, getUsers, resetPassword } from '../api.js';
 import NewUserForm from '../components/NewUserForm.jsx';
+import UserGroups from '../components/UserGroups.jsx';
 import UserTable from '../components/UserTable.jsx';
 import UserChangeTable from '../components/UserChangeTable.jsx';
 
@@ -21,8 +23,9 @@ export default function UsersPage({ user }) {
   const [hasMoreUsers, setHasMoreUsers] = useState(false);
   const [fromUsername, setFromUsername] = useState('');        // 아이디 찾기 칸
   const [showNewUser, setShowNewUser] = useState(false);       // 새 계정 칸을 열었는지
-  const [issuedPassword, setIssuedPassword] = useState(null);  // 방금 만든 임시 비밀번호 { user, temporaryPassword }
+  const [issuedPassword, setIssuedPassword] = useState(null);  // 방금 만든 임시 비밀번호 { user, temporaryPassword, isNew }
   const [selectedUser, setSelectedUser] = useState(null);      // 변경 기록을 보고 있는 사람
+  const [groupUser, setGroupUser] = useState(null);            // 그룹을 고르고 있는 사람
   const [changes, setChanges] = useState([]);
   const [hasMoreChanges, setHasMoreChanges] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -80,7 +83,8 @@ export default function UsersPage({ user }) {
   async function handleCreate(username, displayName, admin) {
     setIssuedPassword(null);
     return await run(async () => {
-      setIssuedPassword(await createUser(username, displayName, admin));
+      const created = await createUser(username, displayName, admin);
+      setIssuedPassword({ ...created, isNew: true });
       setShowNewUser(false);
       await loadFirstUsers();
     });
@@ -139,8 +143,15 @@ export default function UsersPage({ user }) {
   async function loadFirstChanges(target) {
     const found = await getUserChanges(target.id, null, PAGE_SIZE);
     setSelectedUser(target);
+    setGroupUser(null);
     setChanges(found);
     setHasMoreChanges(found.length === PAGE_SIZE);
+  }
+
+  /** [그룹]: 그 사람이 속할 그룹을 고르는 칸을 엽니다. */
+  function showGroups(target) {
+    setSelectedUser(null);
+    setGroupUser(target);
   }
 
   /** 방금 바꾼 사람의 기록을 보고 있었으면 다시 불러옵니다. */
@@ -156,6 +167,8 @@ export default function UsersPage({ user }) {
     setChanges(changes.concat(found));
     setHasMoreChanges(found.length === PAGE_SIZE);
   }
+
+  const shownUser = selectedUser || groupUser; // 오른쪽 칸에 보이는 사람 (표에서 색으로 표시)
 
   return (
     <>
@@ -180,21 +193,30 @@ export default function UsersPage({ user }) {
             <b>{nameOf(issuedPassword.user)}</b> 의 임시 비밀번호: <code>{issuedPassword.temporaryPassword}</code>
           </p>
           <p>지금만 볼 수 있습니다. 본인에게 전한 뒤 닫으세요. (잃어버리면 다시 초기화)</p>
+          {issuedPassword.isNew && (
+            <p>
+              그룹에 넣기 전에는 아무 폴더도 쓸 수 없습니다.{' '}
+              <button className="secondary-button" onClick={() => showGroups(issuedPassword.user)}>그룹 선택</button>
+            </p>
+          )}
           <button onClick={() => setIssuedPassword(null)}>닫기</button>
         </section>
       )}
 
       <section className="card">
         <UserTable users={users} myUsername={user.username} loading={loading}
-                   selectedUserId={selectedUser ? selectedUser.id : null}
+                   selectedUserId={shownUser ? shownUser.id : null}
                    onDisable={handleDisable} onEnable={handleEnable} onChangeAdmin={handleChangeAdmin}
-                   onResetPassword={handleResetPassword}
+                   onResetPassword={handleResetPassword} onShowGroups={showGroups}
                    onShowChanges={(target) => run(() => loadFirstChanges(target))} />
         <footer className="bottom-bar">
           <span>{loading ? '불러오는 중...' : users.length + '명 표시'}</span>
           {hasMoreUsers && <button className="secondary-button" onClick={() => run(loadMoreUsers)} disabled={loading}>더 보기</button>}
         </footer>
       </section>
+
+      {/* key: 다른 사람을 고르면 처음부터 다시 불러옴 */}
+      {groupUser && <UserGroups key={groupUser.id} user={groupUser} onClose={() => setGroupUser(null)} />}
 
       {selectedUser && (
         <section className="side-panel">

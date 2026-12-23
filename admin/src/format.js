@@ -172,7 +172,7 @@ export function permissionChangeLabel(action) {
   return PERMISSION_CHANGE_LABELS[action] || action;
 }
 
-/** 폴더 권한 변경 기록의 대상. 사람이면 아이디, 폴더면 "경로 (보기·내려받기, 올리기)" 처럼 */
+/** 그룹·권한 변경 기록의 대상. 사람이면 아이디, 폴더면 "경로 (보기·내려받기, 올리기)" 처럼 */
 export function permissionTargetText(change) {
   if (change.targetUsername !== null) {
     return change.targetUsername;

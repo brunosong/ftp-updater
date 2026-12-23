@@ -6,6 +6,7 @@ import com.ftpupdater.admin.permission.application.port.out.PermissionGroupPort;
 import com.ftpupdater.admin.permission.domain.GroupFolder;
 import com.ftpupdater.admin.permission.domain.GroupMember;
 import com.ftpupdater.admin.permission.domain.PermissionChange;
+import com.ftpupdater.admin.permission.domain.PermissionChangeKind;
 import com.ftpupdater.admin.permission.domain.PermissionGroup;
 import org.springframework.stereotype.Service;
 
@@ -31,6 +32,11 @@ class BrowsePermissionService implements BrowsePermissionUseCase {
     }
 
     @Override
+    public List<PermissionGroup> listGroupsOfUser(String username, String afterName, int size) {
+        return groupPort.findGroupsOfUser(username, afterName, size);
+    }
+
+    @Override
     public List<GroupMember> listMembers(long groupId, String afterUsername, int size) {
         return groupPort.findMembers(groupId, afterUsername, size);
     }
@@ -41,7 +47,7 @@ class BrowsePermissionService implements BrowsePermissionUseCase {
     }
 
     @Override
-    public List<PermissionChange> listChanges(Long groupId, Long beforeId, int size) {
-        return changePort.find(groupId, beforeId, size);
+    public List<PermissionChange> listChanges(PermissionChangeKind kind, Long groupId, Long beforeId, int size) {
+        return changePort.find(kind, groupId, beforeId, size);
     }
 }

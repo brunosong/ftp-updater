@@ -16,7 +16,7 @@
 //   changeGroupUploadModes(…)  그룹이 쓸 수 있는 접속 (일반/트랜스코딩)
 //   getGroupFolders(…) allowGroupFolder(…) disallowGroupFolder(…)       그룹이 쓸 수 있는 폴더
 //   getGroupMembers(…) addGroupMember(…) removeGroupMember(…)           그룹의 사람
-//   getPermissionChanges(…)   폴더 권한 변경 기록
+//   getPermissionChanges(…)   그룹·권한 변경 기록
 //
 // 로그인 토큰은 브라우저 탭을 닫으면 사라지는 곳(sessionStorage)에 둡니다.
 // 서버는 둘입니다. 사용자·권한 관리는 관리자 서버(admin-api), 나머지는 API 서버(api).
@@ -236,6 +236,11 @@ export async function disallowGroupFolder(groupId, folderPath) {
   await postWithToken(GROUPS_URL + '/' + groupId + '/folders/remove', { folderPath: folderPath });
 }
 
+/** 이 사람이 속한 그룹 (이름순) */
+export async function getGroupsOfUser(username, size) {
+  return await getWithToken(pageUrl(GROUPS_URL + '/of-user', size, 'username', username));
+}
+
 /** 그룹의 사람 (아이디순) */
 export async function getGroupMembers(groupId, afterUsername, size) {
   return await getWithToken(pageUrl(GROUPS_URL + '/' + groupId + '/members', size, 'afterUsername', afterUsername));
@@ -249,9 +254,12 @@ export async function removeGroupMember(groupId, username) {
   await postWithToken(GROUPS_URL + '/' + groupId + '/members/remove', { username: username });
 }
 
-/** 폴더 권한 변경 기록 (최근 것부터). groupId 가 null 이면 모든 그룹 */
-export async function getPermissionChanges(groupId, beforeId, size) {
+/** 그룹·권한 변경 기록 (최근 것부터). kind 는 'GROUP'(그룹과 사람) 또는 'FOLDER'(폴더와 접속), null 이면 모두. groupId 가 null 이면 모든 그룹 */
+export async function getPermissionChanges(kind, groupId, beforeId, size) {
   let url = pageUrl(ADMIN_API_URL + '/api/admin/permission-changes', size, 'beforeId', beforeId);
+  if (kind !== null) {
+    url += '&kind=' + kind;
+  }
   if (groupId !== null) {
     url += '&groupId=' + groupId;
   }

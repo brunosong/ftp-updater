@@ -296,6 +296,12 @@ input[type='checkbox'] {
   margin-bottom: 12px;
 }
 
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
 .card-header h2 {
   margin: 0;
   font-size: 15px;
@@ -603,9 +609,9 @@ input[type='checkbox'] {
   box-shadow: -6px 0 20px rgba(20, 30, 50, 0.14);
 }
 
-/* ═════════════ 폴더 권한 화면 (pages/PermissionsPage.jsx) ═════════════ */
+/* ═════════════ 사용자 그룹, 폴더 권한 화면 (pages/GroupsPage.jsx, PermissionsPage.jsx) ═════════════ */
 
-.permission-layout {
+.group-layout {
   display: flex;
   align-items: flex-start;
   gap: 16px;
@@ -636,15 +642,23 @@ input[type='checkbox'] {
   font-weight: bold;
 }
 
-.permission-detail {
+.group-detail {
   flex: 1;
   min-width: 0;
+}
+
+.group-detail h3 {
+  margin: 22px 0 10px;
+  font-size: 14px;
+}
+
+.group-detail .card-header + h3 {
+  margin-top: 0;
 }
 
 .tabs {
   display: flex;
   gap: 4px;
-  margin-bottom: 16px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -692,6 +706,20 @@ input[type='checkbox'] {
   width: 280px;
 }
 
+/* 그룹을 체크로 고르는 목록 (components/UserGroups.jsx) */
+.check-list label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 8px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.check-list label:hover {
+  background: #f9fafc;
+}
+
 .mode-choices {
   display: flex;
   flex-wrap: wrap;
@@ -728,7 +756,7 @@ input[type='checkbox'] {
 
 @media (max-width: 1000px) {
   .app-layout,
-  .permission-layout {
+  .group-layout {
     flex-direction: column;
     align-items: stretch;
   }

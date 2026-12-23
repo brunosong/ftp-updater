@@ -43,6 +43,9 @@ public interface PermissionGroupPort {
 
     List<PermissionGroup> findGroups(String afterName, int size);
 
+    /** 이 사람이 속한 그룹. 이름순 */
+    List<PermissionGroup> findGroupsOfUser(String username, String afterName, int size);
+
     List<GroupMember> findMembers(long groupId, String afterUsername, int size);
 
     List<GroupFolder> findFolders(long groupId, String afterPath, int size);

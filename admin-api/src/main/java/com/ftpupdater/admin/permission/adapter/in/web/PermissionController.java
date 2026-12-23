@@ -6,6 +6,7 @@ import com.ftpupdater.admin.permission.application.port.in.ManagePermissionUseCa
 import com.ftpupdater.admin.permission.domain.GroupFolder;
 import com.ftpupdater.admin.permission.domain.GroupMember;
 import com.ftpupdater.admin.permission.domain.PermissionChange;
+import com.ftpupdater.admin.permission.domain.PermissionChangeKind;
 import com.ftpupdater.admin.permission.domain.PermissionGroup;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -31,13 +32,14 @@ import java.util.List;
  *   POST /api/admin/permission-groups                                 만들기 {"name"}
  *   POST /api/admin/permission-groups/{id}/delete                     지우기 (사람이 없을 때만)
  *   POST /api/admin/permission-groups/{id}/upload-modes               올릴 때 쓸 수 있는 접속 {"allowNormal","allowTranscoding"}
+ *   GET  /api/admin/permission-groups/of-user?username=&afterName=    이 사람이 속한 그룹
  *   GET  /api/admin/permission-groups/{id}/members?afterUsername=     그룹의 사람
  *   POST /api/admin/permission-groups/{id}/members                    넣기 {"username"}
  *   POST /api/admin/permission-groups/{id}/members/remove             빼기 {"username"}
  *   GET  /api/admin/permission-groups/{id}/folders?afterPath=         그룹에 허용한 폴더
  *   POST /api/admin/permission-groups/{id}/folders                    허용하거나 바꾸기 {"folderPath","canUpload","canChange"}
  *   POST /api/admin/permission-groups/{id}/folders/remove             빼기 {"folderPath"}
- *   GET  /api/admin/permission-changes?groupId=&beforeId=             권한 변경 기록 (최근 것부터)
+ *   GET  /api/admin/permission-changes?kind=&groupId=&beforeId=       변경 기록 (최근 것부터). kind 는 GROUP 또는 FOLDER, 없으면 모두
  */
 @RestController
 class PermissionController {
@@ -82,6 +84,12 @@ class PermissionController {
     }
 
     // ───────── 사람 ─────────
+
+    @GetMapping(GROUPS + "/of-user")
+    List<PermissionGroup> listGroupsOfUser(@RequestParam String username, @RequestParam(required = false) String afterName,
+                                           @RequestParam(defaultValue = "100") @Min(1) @Max(200) int size) {
+        return browse.listGroupsOfUser(username, afterName, size);
+    }
 
     @GetMapping(GROUPS + "/{groupId}/members")
     List<GroupMember> listMembers(@PathVariable long groupId, @RequestParam(required = false) String afterUsername,
@@ -129,9 +137,10 @@ class PermissionController {
     // ───────── 변경 기록 ─────────
 
     @GetMapping("/api/admin/permission-changes")
-    List<PermissionChange> listChanges(@RequestParam(required = false) Long groupId,
+    List<PermissionChange> listChanges(@RequestParam(required = false) PermissionChangeKind kind,
+                                       @RequestParam(required = false) Long groupId,
                                        @RequestParam(required = false) Long beforeId,
                                        @RequestParam(defaultValue = "100") @Min(1) @Max(200) int size) {
-        return browse.listChanges(groupId, beforeId, size);
+        return browse.listChanges(kind, groupId, beforeId, size);
     }
 }

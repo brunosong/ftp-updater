@@ -3,7 +3,7 @@
 import { formatDateTime } from '../format.js';
 
 export default function UserTable({ users, myUsername, loading, selectedUserId,
-                                    onDisable, onEnable, onChangeAdmin, onResetPassword, onShowChanges }) {
+                                    onDisable, onEnable, onChangeAdmin, onResetPassword, onShowChanges, onShowGroups }) {
   if (users.length === 0) {
     return <p className="center-message">보여줄 사용자가 없습니다.</p>;
   }
@@ -35,6 +35,7 @@ export default function UserTable({ users, myUsername, loading, selectedUserId,
             <td>{formatDateTime(user.createdAt)}</td>
             <td>{user.lastLoginAt ? formatDateTime(user.lastLoginAt) : '없음'}</td>
             <td>
+              <button className="link-button" disabled={loading} onClick={() => onShowGroups(user)}>그룹</button>
               {user.enabled && user.username !== myUsername && (
                 <button className="link-button danger-text" disabled={loading} onClick={() => onDisable(user)}>비활성화</button>
               )}

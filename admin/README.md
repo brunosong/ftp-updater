@@ -10,7 +10,7 @@ React 로 만들었고, React 를 몰라도 찾아갈 수 있게 아주 단순�
 npm install
 
 # 개발 서버 → http://localhost:18091
-#   API 서버(http://localhost:18090)가 먼저 켜져 있어야 합니다. [사용자]·[폴더 권한]·[폴더 권한 변경 기록] 화면은 관리자 서버(http://localhost:18092)도 필요합니다.
+#   API 서버(http://localhost:18090)가 먼저 켜져 있어야 합니다. [사용자]·[사용자 그룹]·[폴더 권한] 화면은 관리자 서버(http://localhost:18092)도 필요합니다.
 npm run dev
 
 # 배포용 파일 만들기 → dist/ 폴더 (아무 웹 서버에 올리면 됨)
@@ -33,31 +33,35 @@ admin/
    ├─ styles.css           ★ 모양(색, 글꼴, 배치)은 전부 여기
    ├─ pages/               화면 하나 = 파일 하나
    │  ├─ LoginPage.jsx     로그인 화면
-   │  ├─ HomePage.jsx      대시보드 (숫자 카드, 최근 파일 작업, 최근 폴더 권한 변경)
+   │  ├─ HomePage.jsx      대시보드 (숫자 카드, 최근 파일 작업, 최근 그룹·권한 변경)
    │  ├─ RecordsPage.jsx   파일 기록 화면 (검색 → 표 → 더 보기)
    │  ├─ StorageScanPage.jsx  저장소 점검 화면 (초기 가져오기·대사 시작 → 작업 표 → 어긋난 곳)
    │  ├─ UsersPage.jsx     사용자 화면 (계정 추가·비활성화·관리자 정하기·비밀번호 초기화 → 변경 기록)
-   │  ├─ PermissionsPage.jsx  폴더 권한 화면 (그룹 → 탭: 폴더, 사람, 접속, 변경 기록)
-   │  └─ PermissionChangesPage.jsx  모든 그룹의 폴더 권한 변경 기록 화면
+   │  ├─ GroupsPage.jsx    사용자 그룹 화면 (탭: 그룹 만들고 사람 넣기, 변경 기록)
+   │  └─ PermissionsPage.jsx  폴더 권한 화면 (탭: 그룹에 폴더와 접속 허용, 변경 기록)
    └─ components/          화면 안의 조각
       ├─ SideMenu.jsx      왼쪽 메뉴
       ├─ PageHeader.jsx    화면 윗줄 (제목, 설명, 로그인한 사람, 로그아웃)
+      ├─ Tabs.jsx          화면 위쪽의 탭
       ├─ Icon.jsx          메뉴 앞의 작은 그림
       ├─ SummaryCard.jsx   대시보드의 숫자 카드
       ├─ RecentRecords.jsx 대시보드의 최근 파일 작업
-      ├─ RecentPermissionChanges.jsx  대시보드의 최근 폴더 권한 변경
+      ├─ RecentPermissionChanges.jsx  대시보드의 최근 그룹·권한 변경
       ├─ SearchForm.jsx    검색 조건 칸들
       ├─ RecordTable.jsx   기록 표
       ├─ ScanTable.jsx     저장소 점검 작업 표
       ├─ MismatchTable.jsx 점검에서 찾은 어긋난 곳 표
       ├─ NewUserForm.jsx   새 계정 칸
       ├─ UserTable.jsx     사용자 표
+      ├─ UserGroups.jsx    한 사람이 속할 그룹을 체크로 고르는 칸
       ├─ UserChangeTable.jsx  계정 변경 기록 표
-      ├─ GroupList.jsx     폴더 권한 그룹 목록, 새 그룹 칸
+      ├─ GroupList.jsx     그룹 목록, 새 그룹 칸 (사용자 그룹·폴더 권한 화면이 같이 씀)
       ├─ GroupUploadModes.jsx  그룹이 올릴 때 쓸 수 있는 접속 (일반/트랜스코딩)
       ├─ GroupFolders.jsx  그룹이 쓸 수 있는 폴더
       ├─ GroupMembers.jsx  그룹의 사람
-      └─ PermissionChangeTable.jsx  폴더 권한 변경 기록 표
+      ├─ UserPicker.jsx    그룹에 넣을 사용자를 고르는 칸
+      ├─ ChangeHistory.jsx [변경 기록] 탭의 내용 (사용자 그룹·폴더 권한 화면이 같이 씀)
+      └─ PermissionChangeTable.jsx  그룹·권한 변경 기록 표
 ```
 
 | 하고 싶은 일 | 열 파일 |

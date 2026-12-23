@@ -11,9 +11,9 @@ import { getMe, hasSavedLogin, logout } from './api.js';
 import { findMenuItem } from './menu.js';
 import PageHeader from './components/PageHeader.jsx';
 import SideMenu from './components/SideMenu.jsx';
+import GroupsPage from './pages/GroupsPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
-import PermissionChangesPage from './pages/PermissionChangesPage.jsx';
 import PermissionsPage from './pages/PermissionsPage.jsx';
 import RecordsPage from './pages/RecordsPage.jsx';
 import StorageScanPage from './pages/StorageScanPage.jsx';
@@ -25,6 +25,9 @@ export default function App() {
 
   // 지금 고른 메뉴 (menu.js 의 한 줄)
   const [menuItem, setMenuItem] = useState(readMenuItemFromAddress());
+
+  // 사용자 그룹 화면과 폴더 권한 화면에서 고른 그룹. 두 화면을 오가도 같은 그룹이 골라져 있게 여기서 기억합니다. null 이면 고르지 않음
+  const [selectedGroup, setSelectedGroup] = useState(null);
 
   // 처음 열 때 저장된 로그인을 확인하는 중인지
   const [checking, setChecking] = useState(true);
@@ -56,6 +59,27 @@ export default function App() {
   function handleLogout() {
     logout();
     setUser(null);
+    setSelectedGroup(null);
+  }
+
+  /** 고른 메뉴에 맞는 화면 */
+  function showPage() {
+    if (menuItem.id === 'records') {
+      return <RecordsPage />;
+    }
+    if (menuItem.id === 'users') {
+      return <UsersPage user={user} />;
+    }
+    if (menuItem.id === 'groups') {
+      return <GroupsPage selectedGroup={selectedGroup} onSelectGroup={setSelectedGroup} />;
+    }
+    if (menuItem.id === 'permissions') {
+      return <PermissionsPage selectedGroup={selectedGroup} onSelectGroup={setSelectedGroup} />;
+    }
+    if (menuItem.id === 'storage-scans') {
+      return <StorageScanPage />;
+    }
+    return <HomePage />;
   }
 
   if (checking) {
@@ -71,7 +95,7 @@ export default function App() {
       <SideMenu currentId={menuItem.id} />
       <div className="app-main">
         <PageHeader menuItem={menuItem} user={user} onLogout={handleLogout} />
-        <main className="page-content">{showPage(menuItem.id, user)}</main>
+        <main className="page-content">{showPage()}</main>
       </div>
     </div>
   );
@@ -80,24 +104,4 @@ export default function App() {
 /** 주소 끝의 이름(#users)으로 메뉴를 찾습니다. */
 function readMenuItemFromAddress() {
   return findMenuItem(window.location.hash.replace('#', ''));
-}
-
-/** 메뉴 이름에 맞는 화면 */
-function showPage(menuId, user) {
-  if (menuId === 'records') {
-    return <RecordsPage />;
-  }
-  if (menuId === 'permission-changes') {
-    return <PermissionChangesPage />;
-  }
-  if (menuId === 'users') {
-    return <UsersPage user={user} />;
-  }
-  if (menuId === 'permissions') {
-    return <PermissionsPage />;
-  }
-  if (menuId === 'storage-scans') {
-    return <StorageScanPage />;
-  }
-  return <HomePage />;
 }

@@ -78,6 +78,18 @@ class PermissionGroupPersistenceAdapter implements PermissionGroupPort {
                 GROUP, after, size);
     }
 
+    /** 이 사람의 그룹만 찾아서(username 인덱스) 정렬합니다. 한 사람이 속한 그룹은 많아야 수십 개입니다. */
+    @Override
+    public List<PermissionGroup> findGroupsOfUser(String username, String afterName, int size) {
+        String after = afterName == null ? "" : afterName;
+        return jdbc.query("""
+                SELECT g.*
+                FROM user_group_member m JOIN user_group g ON g.id = m.group_id
+                WHERE m.username = ? AND g.name > ?
+                ORDER BY g.name LIMIT ?
+                """, GROUP, username, after, size);
+    }
+
     // ───────── 사람 ─────────
 
     @Override

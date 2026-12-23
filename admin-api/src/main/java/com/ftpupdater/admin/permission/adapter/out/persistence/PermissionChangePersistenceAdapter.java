@@ -3,11 +3,13 @@ package com.ftpupdater.admin.permission.adapter.out.persistence;
 import com.ftpupdater.admin.permission.application.port.out.PermissionChangePort;
 import com.ftpupdater.admin.permission.domain.PermissionChange;
 import com.ftpupdater.admin.permission.domain.PermissionChangeAction;
+import com.ftpupdater.admin.permission.domain.PermissionChangeKind;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
 
 import java.sql.Timestamp;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -23,6 +25,13 @@ class PermissionChangePersistenceAdapter implements PermissionChangePort {
             row.getString("target_username"), row.getString("folder_path"),
             row.getObject("can_upload", Boolean.class), row.getObject("can_change", Boolean.class),
             row.getObject("allow_normal", Boolean.class), row.getObject("allow_transcoding", Boolean.class));
+
+    // 종류마다 다른 조건. 인덱스(V10)의 조건과 글자까지 같아야 인덱스를 탑니다. 그래서 물음표로 넣지 않고 그대로 적습니다.
+    // 새 작업(PermissionChangeAction)을 더하면 둘 중 하나에 넣어야 화면에 보입니다.
+    private static final String GROUP_ACTIONS =
+            "action IN ('CREATE_GROUP', 'DELETE_GROUP', 'ADD_MEMBER', 'REMOVE_MEMBER')";
+    private static final String FOLDER_ACTIONS =
+            "action IN ('ALLOW_FOLDER', 'CHANGE_FOLDER', 'DISALLOW_FOLDER', 'CHANGE_UPLOAD_MODE')";
 
     private final JdbcTemplate jdbc;
 
@@ -44,13 +53,23 @@ class PermissionChangePersistenceAdapter implements PermissionChangePort {
     }
 
     @Override
-    public List<PermissionChange> find(Long groupId, Long beforeId, int size) {
-        long before = beforeId == null ? Long.MAX_VALUE : beforeId;
-        if (groupId == null) {
-            return jdbc.query("SELECT * FROM permission_change_record WHERE id < ? ORDER BY id DESC LIMIT ?",
-                    CHANGE, before, size);
+    public List<PermissionChange> find(PermissionChangeKind kind, Long groupId, Long beforeId, int size) {
+        StringBuilder sql = new StringBuilder("SELECT * FROM permission_change_record WHERE id < ?");
+        List<Object> values = new ArrayList<>();
+        values.add(beforeId == null ? Long.MAX_VALUE : beforeId);
+
+        if (kind == PermissionChangeKind.GROUP) {
+            sql.append(" AND ").append(GROUP_ACTIONS);
         }
-        return jdbc.query("SELECT * FROM permission_change_record WHERE group_id = ? AND id < ? ORDER BY id DESC LIMIT ?",
-                CHANGE, groupId, before, size);
+        if (kind == PermissionChangeKind.FOLDER) {
+            sql.append(" AND ").append(FOLDER_ACTIONS);
+        }
+        if (groupId != null) {
+            sql.append(" AND group_id = ?");
+            values.add(groupId);
+        }
+        sql.append(" ORDER BY id DESC LIMIT ?");
+        values.add(size);
+        return jdbc.query(sql.toString(), CHANGE, values.toArray());
     }
 }

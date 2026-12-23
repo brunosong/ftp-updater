@@ -1,6 +1,7 @@
 package com.ftpupdater.admin.permission.application.port.out;
 
 import com.ftpupdater.admin.permission.domain.PermissionChange;
+import com.ftpupdater.admin.permission.domain.PermissionChangeKind;
 
 import java.util.List;
 
@@ -11,6 +12,6 @@ public interface PermissionChangePort {
 
     void save(PermissionChange change);
 
-    /** 최근 것부터. groupId, beforeId 는 null 이면 조건 없음 */
-    List<PermissionChange> find(Long groupId, Long beforeId, int size);
+    /** 최근 것부터. kind, groupId, beforeId 는 null 이면 조건 없음 */
+    List<PermissionChange> find(PermissionChangeKind kind, Long groupId, Long beforeId, int size);
 }

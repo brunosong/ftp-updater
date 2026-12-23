@@ -3,7 +3,7 @@
 export default function GroupUploadModes({ group, loading, onChange }) {
   return (
     <section>
-      <p className="help-text">이 그룹의 폴더에 올릴 때 고를 수 있는 접속입니다. 체크를 바꾸면 바로 저장됩니다.</p>
+      <p className="help-text">이 그룹 사람들이 위의 폴더에 올릴 때 고를 수 있습니다. 체크를 바꾸면 바로 저장됩니다.</p>
       <div className="mode-choices">
         <label>
           <input type="checkbox" checked={group.allowNormal} disabled={loading}
