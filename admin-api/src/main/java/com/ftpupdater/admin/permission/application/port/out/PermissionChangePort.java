@@ -12,6 +12,6 @@ public interface PermissionChangePort {
 
     void save(PermissionChange change);
 
-    /** 최근 것부터. kind, groupId, beforeId 는 null 이면 조건 없음 */
-    List<PermissionChange> find(PermissionChangeKind kind, Long groupId, Long beforeId, int size);
+    /** 최근 것부터. kind, groupId, permissionId, beforeId 는 null 이면 조건 없음 */
+    List<PermissionChange> find(PermissionChangeKind kind, Long groupId, Long permissionId, Long beforeId, int size);
 }

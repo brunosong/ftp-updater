@@ -1,7 +1,7 @@
 package com.ftpupdater.admin.permission.adapter.out.persistence;
 
 import com.ftpupdater.admin.permission.application.port.out.PermissionGroupPort;
-import com.ftpupdater.admin.permission.domain.GroupFolder;
+import com.ftpupdater.admin.permission.domain.FolderPermission;
 import com.ftpupdater.admin.permission.domain.GroupMember;
 import com.ftpupdater.admin.permission.domain.PermissionGroup;
 import org.springframework.dao.DuplicateKeyException;
@@ -15,30 +15,17 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * [출력 어댑터] 그룹·사람·폴더를 DB 에 넣고 읽습니다.
+ * [출력 어댑터] 그룹, 그룹의 사람, 그룹이 가진 권한을 DB 에 넣고 읽습니다.
  * "없을 때만 넣기", "잠그고 읽기"처럼 정해진 SQL 이 대부분이라 JPA 엔티티 대신 SQL 을 바로 씁니다.
  */
 @Component
 class PermissionGroupPersistenceAdapter implements PermissionGroupPort {
 
     private static final RowMapper<PermissionGroup> GROUP = (row, rowNumber) ->
-            new PermissionGroup(row.getLong("id"), row.getString("name"), row.getTimestamp("created_at").toInstant(),
-                    row.getBoolean("allow_normal"), row.getBoolean("allow_transcoding"));
+            new PermissionGroup(row.getLong("id"), row.getString("name"), row.getTimestamp("created_at").toInstant());
 
     private static final RowMapper<GroupMember> MEMBER = (row, rowNumber) ->
             new GroupMember(row.getString("username"), row.getString("display_name"), row.getBoolean("enabled"));
-
-    private static final RowMapper<GroupFolder> FOLDER = (row, rowNumber) ->
-            new GroupFolder(row.getString("folder_path"), row.getBoolean("can_upload"), row.getBoolean("can_change"),
-                    row.getBoolean("folder_exists"));
-
-    /** 폴더가 파일 목록에 정말 있는지도 함께 봅니다. (stored_folder.path 의 UNIQUE 인덱스. 맨 위 "/" 는 표에 없지만 언제나 있음) */
-    private static final String SELECT_FOLDER = """
-            SELECT p.folder_path, p.can_upload, p.can_change,
-                   (p.folder_path = '/' OR EXISTS (SELECT 1 FROM stored_folder f WHERE f.path = p.folder_path)) AS folder_exists
-            FROM folder_permission p
-            WHERE p.group_id = ?
-            """;
 
     private final JdbcTemplate jdbc;
 
@@ -50,7 +37,7 @@ class PermissionGroupPersistenceAdapter implements PermissionGroupPort {
 
     @Override
     public Optional<PermissionGroup> insertGroup(String name, Instant createdAt) {
-        return jdbc.query("INSERT INTO user_group (name, created_at, allow_normal, allow_transcoding) VALUES (?, ?, true, false) "
+        return jdbc.query("INSERT INTO user_group (name, created_at) VALUES (?, ?) "
                 + "ON CONFLICT (name) DO NOTHING RETURNING *", GROUP, name, Timestamp.from(createdAt)).stream().findFirst();
     }
 
@@ -71,16 +58,10 @@ class PermissionGroupPersistenceAdapter implements PermissionGroupPort {
         }
     }
 
-    /** 허용한 폴더는 외래 키(ON DELETE CASCADE)로 함께 지워집니다. */
+    /** 권한과 이어진 줄은 외래 키(ON DELETE CASCADE)로 함께 지워집니다. 권한 자체는 그대로 남습니다. */
     @Override
     public void deleteGroup(long groupId) {
         jdbc.update("DELETE FROM user_group WHERE id = ?", groupId);
-    }
-
-    @Override
-    public void saveUploadModes(long groupId, boolean allowNormal, boolean allowTranscoding) {
-        jdbc.update("UPDATE user_group SET allow_normal = ?, allow_transcoding = ? WHERE id = ?",
-                allowNormal, allowTranscoding, groupId);
     }
 
     @Override
@@ -137,31 +118,45 @@ class PermissionGroupPersistenceAdapter implements PermissionGroupPort {
                 """, MEMBER, groupId, after, size);
     }
 
-    // ───────── 폴더 ─────────
+    // ───────── 그룹이 가진 권한 ─────────
 
     @Override
-    public Optional<GroupFolder> findFolder(long groupId, String folderPath) {
-        return jdbc.query(SELECT_FOLDER + " AND p.folder_path = ?", FOLDER, groupId, folderPath).stream().findFirst();
+    public boolean insertGrant(long groupId, long permissionId) {
+        return jdbc.update("INSERT INTO user_group_permission (group_id, permission_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
+                groupId, permissionId) == 1;
     }
 
     @Override
-    public void saveFolder(long groupId, String folderPath, boolean canUpload, boolean canChange) {
-        jdbc.update("""
-                INSERT INTO folder_permission (group_id, folder_path, can_upload, can_change) VALUES (?, ?, ?, ?)
-                ON CONFLICT (group_id, folder_path)
-                DO UPDATE SET can_upload = excluded.can_upload, can_change = excluded.can_change
-                """, groupId, folderPath, canUpload, canChange);
+    public boolean deleteGrant(long groupId, long permissionId) {
+        return jdbc.update("DELETE FROM user_group_permission WHERE group_id = ? AND permission_id = ?",
+                groupId, permissionId) == 1;
     }
 
     @Override
-    public boolean deleteFolder(long groupId, String folderPath) {
-        return jdbc.update("DELETE FROM folder_permission WHERE group_id = ? AND folder_path = ?", groupId, folderPath) == 1;
+    public boolean hasGroupsWith(long permissionId) {
+        return jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM user_group_permission WHERE permission_id = ?)",
+                Boolean.class, permissionId);
     }
 
     @Override
-    public List<GroupFolder> findFolders(long groupId, String afterPath, int size) {
-        String after = afterPath == null ? "" : afterPath;
-        return jdbc.query(SELECT_FOLDER + " AND p.folder_path > ? ORDER BY p.folder_path LIMIT ?",
-                FOLDER, groupId, after, size);
+    public List<FolderPermission> findPermissionsOfGroup(long groupId, String afterName, int size) {
+        String after = afterName == null ? "" : afterName;
+        return jdbc.query("""
+                SELECT p.*
+                FROM user_group_permission gp JOIN permission p ON p.id = gp.permission_id
+                WHERE gp.group_id = ? AND p.name > ?
+                ORDER BY p.name LIMIT ?
+                """, FolderPermissionPersistenceAdapter.PERMISSION, groupId, after, size);
+    }
+
+    @Override
+    public List<PermissionGroup> findGroupsWith(long permissionId, String afterName, int size) {
+        String after = afterName == null ? "" : afterName;
+        return jdbc.query("""
+                SELECT g.*
+                FROM user_group_permission gp JOIN user_group g ON g.id = gp.group_id
+                WHERE gp.permission_id = ? AND g.name > ?
+                ORDER BY g.name LIMIT ?
+                """, GROUP, permissionId, after, size);
     }
 }

@@ -32,7 +32,7 @@ export default function HomePage() {
     loadPart(getStorageScans(), setScans);
     loadPart(getUsers('', null, COUNT_LIMIT), setUsers);
     loadPart(getGroups(null, COUNT_LIMIT), setGroups);
-    loadPart(getPermissionChanges(null, null, null, 8), setChanges);
+    loadPart(getPermissionChanges(null, null, null, null, 8), setChanges);
   }, []);
 
   /** 칸 하나를 불러와서 채웁니다. 실패하면 오류만 보여주고 다른 칸은 그대로 둡니다. */
@@ -57,7 +57,7 @@ export default function HomePage() {
                      note={lastCheckNote(scans, lastCheck)}
                      warning={lastCheck !== null && (lastCheck.mismatchCount > 0 || lastCheck.status === 'FAILED')} />
         <SummaryCard title="사용자" value={countText(users, '명')} note={disabledNote(users)} menuId="users" />
-        <SummaryCard title="사용자 그룹" value={countText(groups, '개')} note="폴더 권한을 받는 단위" menuId="groups" />
+        <SummaryCard title="사용자 그룹" value={countText(groups, '개')} note="폴더 권한을 가지는 단위" menuId="groups" />
       </div>
 
       <div className="home-columns">

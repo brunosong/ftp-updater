@@ -1,12 +1,14 @@
 package com.ftpupdater.admin.permission.application;
 
 import com.ftpupdater.admin.permission.application.port.in.BrowsePermissionUseCase;
+import com.ftpupdater.admin.permission.application.port.out.FolderPermissionPort;
 import com.ftpupdater.admin.permission.application.port.out.PermissionChangePort;
 import com.ftpupdater.admin.permission.application.port.out.PermissionGroupPort;
-import com.ftpupdater.admin.permission.domain.GroupFolder;
+import com.ftpupdater.admin.permission.domain.FolderPermission;
 import com.ftpupdater.admin.permission.domain.GroupMember;
 import com.ftpupdater.admin.permission.domain.PermissionChange;
 import com.ftpupdater.admin.permission.domain.PermissionChangeKind;
+import com.ftpupdater.admin.permission.domain.PermissionFolder;
 import com.ftpupdater.admin.permission.domain.PermissionGroup;
 import org.springframework.stereotype.Service;
 
@@ -19,10 +21,12 @@ import java.util.List;
 class BrowsePermissionService implements BrowsePermissionUseCase {
 
     private final PermissionGroupPort groupPort;
+    private final FolderPermissionPort permissionPort;
     private final PermissionChangePort changePort;
 
-    BrowsePermissionService(PermissionGroupPort groupPort, PermissionChangePort changePort) {
+    BrowsePermissionService(PermissionGroupPort groupPort, FolderPermissionPort permissionPort, PermissionChangePort changePort) {
         this.groupPort = groupPort;
+        this.permissionPort = permissionPort;
         this.changePort = changePort;
     }
 
@@ -42,12 +46,32 @@ class BrowsePermissionService implements BrowsePermissionUseCase {
     }
 
     @Override
-    public List<GroupFolder> listFolders(long groupId, String afterPath, int size) {
-        return groupPort.findFolders(groupId, afterPath, size);
+    public List<FolderPermission> listPermissionsOfGroup(long groupId, String afterName, int size) {
+        return groupPort.findPermissionsOfGroup(groupId, afterName, size);
     }
 
     @Override
-    public List<PermissionChange> listChanges(PermissionChangeKind kind, Long groupId, Long beforeId, int size) {
-        return changePort.find(kind, groupId, beforeId, size);
+    public List<FolderPermission> listPermissions(String afterName, int size) {
+        return permissionPort.findPermissions(afterName, size);
+    }
+
+    @Override
+    public List<PermissionGroup> listGroupsWith(long permissionId, String afterName, int size) {
+        return groupPort.findGroupsWith(permissionId, afterName, size);
+    }
+
+    @Override
+    public List<PermissionFolder> listFolders(long permissionId, String afterPath, int size) {
+        return permissionPort.findFolders(permissionId, afterPath, size);
+    }
+
+    @Override
+    public List<String> listChildFolders(String parentPath, String afterPath, int size) {
+        return permissionPort.findChildFolders(parentPath, afterPath, size);
+    }
+
+    @Override
+    public List<PermissionChange> listChanges(PermissionChangeKind kind, Long groupId, Long permissionId, Long beforeId, int size) {
+        return changePort.find(kind, groupId, permissionId, beforeId, size);
     }
 }

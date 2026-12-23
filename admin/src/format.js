@@ -160,11 +160,16 @@ const PERMISSION_CHANGE_LABELS = {
   CREATE_GROUP: '그룹 만듦',
   RENAME_GROUP: '이름 바꿈',
   DELETE_GROUP: '그룹 지움',
-  CHANGE_UPLOAD_MODE: '접속 바꿈',
   ADD_MEMBER: '사람 넣음',
   REMOVE_MEMBER: '사람 뺌',
-  ALLOW_FOLDER: '폴더 허용',
-  CHANGE_FOLDER: '폴더 권한 바꿈',
+  GRANT_PERMISSION: '그룹에 권한 줌',
+  REVOKE_PERMISSION: '그룹에서 권한 뺌',
+  CREATE_PERMISSION: '권한 만듦',
+  RENAME_PERMISSION: '이름 바꿈',
+  DELETE_PERMISSION: '권한 지움',
+  CHANGE_UPLOAD_MODE: '접속 바꿈',
+  ALLOW_FOLDER: '폴더 추가',
+  CHANGE_FOLDER: '폴더 수정',
   DISALLOW_FOLDER: '폴더 뺌',
 };
 
@@ -173,13 +178,21 @@ export function permissionChangeLabel(action) {
   return PERMISSION_CHANGE_LABELS[action] || action;
 }
 
+/** 무엇을 바꾼 기록인지: 그룹 이름, 권한 이름, 또는 (그룹에 권한을 주고 뺐으면) 둘 다 */
+export function permissionChangeSubject(change) {
+  if (change.groupName !== null && change.permissionName !== null) {
+    return change.groupName + ' - ' + change.permissionName;
+  }
+  return change.groupName || change.permissionName;
+}
+
 /** 그룹·권한 변경 기록의 대상. 사람이면 아이디, 폴더면 "경로 (보기·내려받기, 올리기)" 처럼 */
 export function permissionTargetText(change) {
   if (change.targetUsername !== null) {
     return change.targetUsername;
   }
-  if (change.action === 'RENAME_GROUP') {
-    return change.groupName + ' → ' + change.newGroupName;
+  if (change.newName !== null) { // 그룹이나 권한의 이름을 바꿈
+    return (change.groupName || change.permissionName) + ' → ' + change.newName;
   }
   if (change.action === 'CHANGE_UPLOAD_MODE') {
     return '일반 ' + (change.allowNormal ? '됨' : '안 됨') + ', 트랜스코딩 ' + (change.allowTranscoding ? '됨' : '안 됨');

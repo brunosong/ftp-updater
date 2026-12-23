@@ -22,8 +22,8 @@ export const MENU_GROUPS = [
     title: '관리',
     items: [
       { id: 'users', label: '사용자', icon: 'users', description: '로그인할 수 있는 계정을 만들고, 막고, 관리자를 정합니다.' },
-      { id: 'groups', label: '사용자 그룹', icon: 'group', description: '팀처럼 함께 권한을 받을 사람들을 묶습니다.' },
-      { id: 'permissions', label: '폴더 권한', icon: 'lock', description: '그룹마다 쓸 수 있는 폴더와 접속을 정합니다.' },
+      { id: 'groups', label: '사용자 그룹', icon: 'group', description: '팀처럼 사람들을 묶고, 그 그룹이 가질 폴더 권한을 고릅니다.' },
+      { id: 'permissions', label: '폴더 권한', icon: 'lock', description: '어느 폴더에서 무엇을 할 수 있는지 권한으로 만들어 둡니다. 그룹이 골라서 가집니다.' },
       { id: 'storage-scans', label: '저장소 점검', icon: 'storage', description: '저장소에 실제로 있는 파일과 파일 목록이 맞는지 확인합니다.' },
     ],
   },

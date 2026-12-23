@@ -617,7 +617,7 @@ input[type='checkbox'] {
   gap: 16px;
 }
 
-.group-list {
+.name-list {
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -625,7 +625,7 @@ input[type='checkbox'] {
   width: 280px;
 }
 
-.group-button {
+.name-button {
   flex-shrink: 0;
   height: 38px;
   overflow: hidden;
@@ -636,7 +636,7 @@ input[type='checkbox'] {
   text-overflow: ellipsis;
 }
 
-.group-button.current {
+.name-button.current {
   background: var(--main-light);
   color: var(--main-color);
   font-weight: bold;
@@ -691,22 +691,53 @@ input[type='checkbox'] {
   gap: 6px;
 }
 
-.group-list .inline-form {
+.name-list .inline-form {
   flex-wrap: nowrap;
   gap: 8px;
   margin-bottom: 8px;
 }
 
-.group-list .inline-form input {
+.name-list .inline-form input {
   flex: 1;
   min-width: 0;
 }
 
-.wide-input {
-  width: 280px;
+/* 권한에 폴더를 추가하고 수정하는 칸 (components/PermissionFolderForm.jsx, FolderPicker.jsx) */
+.folder-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
-/* 그룹을 체크로 고르는 목록 (components/UserGroups.jsx) */
+.folder-form h3 {
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+
+.folder-picker {
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.folder-picker-top {
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+/* 이 권한을 가진 그룹 이름들 (pages/PermissionsPage.jsx) */
+.linked-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+/* 체크로 고르는 목록 (components/UserGroups.jsx, PermissionPicker.jsx) */
 .check-list label {
   display: flex;
   align-items: center;
@@ -783,7 +814,7 @@ input[type='checkbox'] {
     display: none;
   }
 
-  .group-list {
+  .name-list {
     width: 100%;
   }
 

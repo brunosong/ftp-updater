@@ -16,10 +16,10 @@ final class PermissionRequests {
     private PermissionRequests() {
     }
 
-    /** 그룹 만들기와 이름 바꾸기 */
-    record GroupName(
-            @NotBlank(message = "그룹 이름을 입력하세요.")
-            @Size(max = 50, message = "그룹 이름은 50자까지입니다.")
+    /** 그룹이나 폴더 권한을 만들 때와 이름을 바꿀 때 */
+    record Name(
+            @NotBlank(message = "이름을 입력하세요.")
+            @Size(max = 50, message = "이름은 50자까지입니다.")
             String name) {
     }
 
@@ -30,7 +30,11 @@ final class PermissionRequests {
     record Member(@NotBlank(message = "아이디를 입력하세요.") String username) {
     }
 
-    /** 폴더 허용. 빼기(remove)에서는 folderPath 만 봅니다. */
+    /** 그룹에 권한을 주거나 뺄 때 */
+    record Grant(@NotNull(message = "폴더 권한을 고르세요.") Long permissionId) {
+    }
+
+    /** 권한에 폴더 넣기. 빼기(remove)에서는 folderPath 만 봅니다. */
     record Folder(
             @NotNull(message = "폴더 경로를 입력하세요.")
             @Size(max = 500, message = "폴더 경로는 500자까지입니다.")

@@ -2,11 +2,9 @@ package com.ftpupdater.admin.permission.adapter.in.web;
 
 import com.ftpupdater.admin.common.request.OperatorReader;
 import com.ftpupdater.admin.permission.application.port.in.BrowsePermissionUseCase;
-import com.ftpupdater.admin.permission.application.port.in.ManagePermissionUseCase;
-import com.ftpupdater.admin.permission.domain.GroupFolder;
+import com.ftpupdater.admin.permission.application.port.in.ManageGroupUseCase;
+import com.ftpupdater.admin.permission.domain.FolderPermission;
 import com.ftpupdater.admin.permission.domain.GroupMember;
-import com.ftpupdater.admin.permission.domain.PermissionChange;
-import com.ftpupdater.admin.permission.domain.PermissionChangeKind;
 import com.ftpupdater.admin.permission.domain.PermissionGroup;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -26,31 +24,29 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * [입력 어댑터] 그룹과 폴더 권한 API. 관리자 토큰만 들어올 수 있습니다. (SecurityConfig 가 모든 주소를 막음)
+ * [입력 어댑터] 사용자 그룹 API. 관리자 토큰만 들어올 수 있습니다. (SecurityConfig 가 모든 주소를 막음)
  *
  *   GET  /api/admin/permission-groups?afterName=&size=                그룹 목록
  *   POST /api/admin/permission-groups                                 만들기 {"name"}
  *   POST /api/admin/permission-groups/{id}/rename                     이름 바꾸기 {"name"}
  *   POST /api/admin/permission-groups/{id}/delete                     지우기 (사람이 없을 때만)
- *   POST /api/admin/permission-groups/{id}/upload-modes               올릴 때 쓸 수 있는 접속 {"allowNormal","allowTranscoding"}
  *   GET  /api/admin/permission-groups/of-user?username=&afterName=    이 사람이 속한 그룹
  *   GET  /api/admin/permission-groups/{id}/members?afterUsername=     그룹의 사람
  *   POST /api/admin/permission-groups/{id}/members                    넣기 {"username"}
  *   POST /api/admin/permission-groups/{id}/members/remove             빼기 {"username"}
- *   GET  /api/admin/permission-groups/{id}/folders?afterPath=         그룹에 허용한 폴더
- *   POST /api/admin/permission-groups/{id}/folders                    허용하거나 바꾸기 {"folderPath","canUpload","canChange"}
- *   POST /api/admin/permission-groups/{id}/folders/remove             빼기 {"folderPath"}
- *   GET  /api/admin/permission-changes?kind=&groupId=&beforeId=       변경 기록 (최근 것부터). kind 는 GROUP 또는 FOLDER, 없으면 모두
+ *   GET  /api/admin/permission-groups/{id}/permissions?afterName=     그룹이 가진 폴더 권한
+ *   POST /api/admin/permission-groups/{id}/permissions                주기 {"permissionId"}
+ *   POST /api/admin/permission-groups/{id}/permissions/remove         빼기 {"permissionId"}
  */
 @RestController
-class PermissionController {
+class GroupController {
 
     private static final String GROUPS = "/api/admin/permission-groups";
 
     private final BrowsePermissionUseCase browse;
-    private final ManagePermissionUseCase manage;
+    private final ManageGroupUseCase manage;
 
-    PermissionController(BrowsePermissionUseCase browse, ManagePermissionUseCase manage) {
+    GroupController(BrowsePermissionUseCase browse, ManageGroupUseCase manage) {
         this.browse = browse;
         this.manage = manage;
     }
@@ -66,13 +62,13 @@ class PermissionController {
     @PostMapping(GROUPS)
     @ResponseStatus(HttpStatus.CREATED)
     PermissionGroup createGroup(@AuthenticationPrincipal Jwt jwt, HttpServletRequest httpRequest,
-                                @RequestBody @Valid PermissionRequests.GroupName request) {
+                                @RequestBody @Valid PermissionRequests.Name request) {
         return manage.createGroup(OperatorReader.read(jwt, httpRequest), request.name().strip());
     }
 
     @PostMapping(GROUPS + "/{groupId}/rename")
     PermissionGroup renameGroup(@AuthenticationPrincipal Jwt jwt, HttpServletRequest httpRequest, @PathVariable long groupId,
-                                @RequestBody @Valid PermissionRequests.GroupName request) {
+                                @RequestBody @Valid PermissionRequests.Name request) {
         return manage.renameGroup(OperatorReader.read(jwt, httpRequest), groupId, request.name().strip());
     }
 
@@ -80,14 +76,6 @@ class PermissionController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void deleteGroup(@AuthenticationPrincipal Jwt jwt, HttpServletRequest httpRequest, @PathVariable long groupId) {
         manage.deleteGroup(OperatorReader.read(jwt, httpRequest), groupId);
-    }
-
-    @PostMapping(GROUPS + "/{groupId}/upload-modes")
-    PermissionGroup changeUploadModes(@AuthenticationPrincipal Jwt jwt, HttpServletRequest httpRequest,
-                                      @PathVariable long groupId,
-                                      @RequestBody @Valid PermissionRequests.UploadModes request) {
-        return manage.changeUploadModes(OperatorReader.read(jwt, httpRequest), groupId,
-                request.allowNormal(), request.allowTranscoding());
     }
 
     // ───────── 사람 ─────────
@@ -118,36 +106,25 @@ class PermissionController {
         manage.removeMember(OperatorReader.read(jwt, httpRequest), groupId, request.username());
     }
 
-    // ───────── 폴더 ─────────
+    // ───────── 그룹이 가진 폴더 권한 ─────────
 
-    @GetMapping(GROUPS + "/{groupId}/folders")
-    List<GroupFolder> listFolders(@PathVariable long groupId, @RequestParam(required = false) String afterPath,
-                                  @RequestParam(defaultValue = "100") @Min(1) @Max(200) int size) {
-        return browse.listFolders(groupId, afterPath, size);
+    @GetMapping(GROUPS + "/{groupId}/permissions")
+    List<FolderPermission> listPermissions(@PathVariable long groupId, @RequestParam(required = false) String afterName,
+                                           @RequestParam(defaultValue = "100") @Min(1) @Max(200) int size) {
+        return browse.listPermissionsOfGroup(groupId, afterName, size);
     }
 
-    @PostMapping(GROUPS + "/{groupId}/folders")
+    @PostMapping(GROUPS + "/{groupId}/permissions")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void allowFolder(@AuthenticationPrincipal Jwt jwt, HttpServletRequest httpRequest, @PathVariable long groupId,
-                     @RequestBody @Valid PermissionRequests.Folder request) {
-        manage.allowFolder(OperatorReader.read(jwt, httpRequest), groupId,
-                request.folderPath(), request.canUpload(), request.canChange());
+    void grantPermission(@AuthenticationPrincipal Jwt jwt, HttpServletRequest httpRequest, @PathVariable long groupId,
+                         @RequestBody @Valid PermissionRequests.Grant request) {
+        manage.grantPermission(OperatorReader.read(jwt, httpRequest), groupId, request.permissionId());
     }
 
-    @PostMapping(GROUPS + "/{groupId}/folders/remove")
+    @PostMapping(GROUPS + "/{groupId}/permissions/remove")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void disallowFolder(@AuthenticationPrincipal Jwt jwt, HttpServletRequest httpRequest, @PathVariable long groupId,
-                        @RequestBody @Valid PermissionRequests.Folder request) {
-        manage.disallowFolder(OperatorReader.read(jwt, httpRequest), groupId, request.folderPath());
-    }
-
-    // ───────── 변경 기록 ─────────
-
-    @GetMapping("/api/admin/permission-changes")
-    List<PermissionChange> listChanges(@RequestParam(required = false) PermissionChangeKind kind,
-                                       @RequestParam(required = false) Long groupId,
-                                       @RequestParam(required = false) Long beforeId,
-                                       @RequestParam(defaultValue = "100") @Min(1) @Max(200) int size) {
-        return browse.listChanges(kind, groupId, beforeId, size);
+    void revokePermission(@AuthenticationPrincipal Jwt jwt, HttpServletRequest httpRequest, @PathVariable long groupId,
+                          @RequestBody @Valid PermissionRequests.Grant request) {
+        manage.revokePermission(OperatorReader.read(jwt, httpRequest), groupId, request.permissionId());
     }
 }

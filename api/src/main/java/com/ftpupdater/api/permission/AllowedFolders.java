@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 한 사람에게 허용된 폴더들 (속한 그룹의 것을 모두 합친 것).
+ * 한 사람에게 허용된 폴더들 (속한 그룹들이 가진 권한을 모두 합친 것).
  *
  * 예) "/images/2026" 만 허용됐으면
  *   - "/images/2026", "/images/2026/banner" : 쓸 수 있음
@@ -32,7 +32,7 @@ public final class AllowedFolders {
 
     /**
      * folderPath 에 mode 접속으로 올려도 되나.
-     * 폴더와 접속을 "같은 그룹"이 함께 허용해야 합니다. (영상팀 그룹의 트랜스코딩으로 문서팀 폴더에 올리지 못하게)
+     * 폴더와 접속을 "같은 권한"이 함께 허용해야 합니다. (영상 폴더 권한의 트랜스코딩으로 문서 폴더에 올리지 못하게)
      */
     public boolean allowsUpload(String folderPath, UploadMode mode) {
         for (AllowedFolder folder : folders) {

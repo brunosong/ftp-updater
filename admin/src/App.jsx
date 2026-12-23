@@ -26,8 +26,10 @@ export default function App() {
   // 지금 고른 메뉴 (menu.js 의 한 줄)
   const [menuItem, setMenuItem] = useState(readMenuItemFromAddress());
 
-  // 사용자 그룹 화면과 폴더 권한 화면에서 고른 그룹. 두 화면을 오가도 같은 그룹이 골라져 있게 여기서 기억합니다. null 이면 고르지 않음
+  // 사용자 그룹 화면에서 고른 그룹과 폴더 권한 화면에서 고른 권한. null 이면 고르지 않음
+  // 두 화면이 서로의 것을 골라서 열 수 있고, 다른 화면에 갔다 와도 그대로이게 여기서 기억합니다.
   const [selectedGroup, setSelectedGroup] = useState(null);
+  const [selectedPermission, setSelectedPermission] = useState(null);
 
   // 처음 열 때 저장된 로그인을 확인하는 중인지
   const [checking, setChecking] = useState(true);
@@ -60,6 +62,7 @@ export default function App() {
     logout();
     setUser(null);
     setSelectedGroup(null);
+    setSelectedPermission(null);
   }
 
   /** 고른 메뉴에 맞는 화면 */
@@ -71,10 +74,11 @@ export default function App() {
       return <UsersPage user={user} />;
     }
     if (menuItem.id === 'groups') {
-      return <GroupsPage selectedGroup={selectedGroup} onSelectGroup={setSelectedGroup} />;
+      return <GroupsPage selectedGroup={selectedGroup} onSelectGroup={setSelectedGroup} onSelectPermission={setSelectedPermission} />;
     }
     if (menuItem.id === 'permissions') {
-      return <PermissionsPage selectedGroup={selectedGroup} onSelectGroup={setSelectedGroup} />;
+      return <PermissionsPage selectedPermission={selectedPermission} onSelectPermission={setSelectedPermission}
+                              onSelectGroup={setSelectedGroup} />;
     }
     if (menuItem.id === 'storage-scans') {
       return <StorageScanPage />;

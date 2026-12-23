@@ -12,10 +12,13 @@
 //   createUser(…) disableUser(번호) enableUser(번호) resetPassword(번호)   계정 바꾸기
 //   changeAdmin(번호, 관리자인지)   관리자로 정하기, 빼기
 //   getUserChanges(…)         한 사람의 계정 변경 기록
-//   getGroups(…) createGroup(…) deleteGroup(…)                          폴더 권한 그룹
-//   changeGroupUploadModes(…)  그룹이 쓸 수 있는 접속 (일반/트랜스코딩)
-//   getGroupFolders(…) allowGroupFolder(…) disallowGroupFolder(…)       그룹이 쓸 수 있는 폴더
-//   getGroupMembers(…) addGroupMember(…) removeGroupMember(…)           그룹의 사람
+//   getGroups(…) createGroup(…) renameGroup(…) deleteGroup(…)            사용자 그룹
+//   getGroupMembers(…) addGroupMember(…) removeGroupMember(…)            그룹의 사람
+//   getPermissionsOfGroup(…) grantPermission(…) revokePermission(…)      그룹이 가진 폴더 권한
+//   getPermissions(…) createPermission(…) renamePermission(…) deletePermission(…)   폴더 권한
+//   getPermissionFolders(…) savePermissionFolder(…) removePermissionFolder(…)       권한에 든 폴더
+//   changeUploadModes(…)      권한의 접속 (일반/트랜스코딩)
+//   getChildFolders(…)        권한에 넣을 폴더를 고를 때 보여줄 폴더
 //   getPermissionChanges(…)   그룹·권한 변경 기록
 //
 // 로그인 토큰은 브라우저 탭을 닫으면 사라지는 곳(sessionStorage)에 둡니다.
@@ -186,9 +189,10 @@ export async function getUserChanges(userId, beforeId, size) {
   return await getWithToken(USERS_URL + '/' + userId + '/changes?' + query.toString());
 }
 
-// ═════════════════════ 권한 (관리자 서버) ═════════════════════
+// ═════════════════════ 사용자 그룹, 폴더 권한 (관리자 서버) ═════════════════════
 
 const GROUPS_URL = ADMIN_API_URL + '/api/admin/permission-groups';
+const PERMISSIONS_URL = ADMIN_API_URL + '/api/admin/permissions';
 
 /** 주소 뒤에 ?size=...&이름=값 을 붙입니다. 값이 null 이면 붙이지 않습니다. */
 function pageUrl(url, size, lastName, lastValue) {
@@ -205,12 +209,6 @@ export async function getGroups(afterName, size) {
   return await getWithToken(pageUrl(GROUPS_URL, size, 'afterName', afterName));
 }
 
-/** 그룹의 폴더에 올릴 때 쓸 수 있는 접속(일반/트랜스코딩) 정하기. 바뀐 그룹을 돌려줍니다. */
-export async function changeGroupUploadModes(groupId, allowNormal, allowTranscoding) {
-  const body = { allowNormal: allowNormal, allowTranscoding: allowTranscoding };
-  return await postWithToken(GROUPS_URL + '/' + groupId + '/upload-modes', body);
-}
-
 /** 그룹 만들기. 만든 그룹 { id, name } 을 돌려줍니다. */
 export async function createGroup(name) {
   return await postWithToken(GROUPS_URL, { name: name });
@@ -224,21 +222,6 @@ export async function renameGroup(groupId, name) {
 /** 그룹 지우기. 사람이 남아 있으면 오류 */
 export async function deleteGroup(groupId) {
   await postWithToken(GROUPS_URL + '/' + groupId + '/delete', {});
-}
-
-/** 그룹에 허용한 폴더 (경로순) */
-export async function getGroupFolders(groupId, afterPath, size) {
-  return await getWithToken(pageUrl(GROUPS_URL + '/' + groupId + '/folders', size, 'afterPath', afterPath));
-}
-
-/** 폴더 허용. 이미 허용한 폴더면 할 수 있는 일을 바꿉니다. */
-export async function allowGroupFolder(groupId, folderPath, canUpload, canChange) {
-  const body = { folderPath: folderPath, canUpload: canUpload, canChange: canChange };
-  await postWithToken(GROUPS_URL + '/' + groupId + '/folders', body);
-}
-
-export async function disallowGroupFolder(groupId, folderPath) {
-  await postWithToken(GROUPS_URL + '/' + groupId + '/folders/remove', { folderPath: folderPath });
 }
 
 /** 이 사람이 속한 그룹 (이름순) */
@@ -259,14 +242,87 @@ export async function removeGroupMember(groupId, username) {
   await postWithToken(GROUPS_URL + '/' + groupId + '/members/remove', { username: username });
 }
 
-/** 그룹·권한 변경 기록 (최근 것부터). kind 는 'GROUP'(그룹과 사람) 또는 'FOLDER'(폴더와 접속), null 이면 모두. groupId 가 null 이면 모든 그룹 */
-export async function getPermissionChanges(kind, groupId, beforeId, size) {
+/** 그룹이 가진 폴더 권한 (이름순) */
+export async function getPermissionsOfGroup(groupId, size) {
+  return await getWithToken(pageUrl(GROUPS_URL + '/' + groupId + '/permissions', size, 'afterName', null));
+}
+
+/** 그룹에 폴더 권한 주기 */
+export async function grantPermission(groupId, permissionId) {
+  await postWithToken(GROUPS_URL + '/' + groupId + '/permissions', { permissionId: permissionId });
+}
+
+export async function revokePermission(groupId, permissionId) {
+  await postWithToken(GROUPS_URL + '/' + groupId + '/permissions/remove', { permissionId: permissionId });
+}
+
+// ───────── 폴더 권한 ─────────
+
+/** 폴더 권한 목록 (이름순) */
+export async function getPermissions(afterName, size) {
+  return await getWithToken(pageUrl(PERMISSIONS_URL, size, 'afterName', afterName));
+}
+
+/** 폴더 권한 만들기. 만든 권한 { id, name, allowNormal, allowTranscoding } 을 돌려줍니다. */
+export async function createPermission(name) {
+  return await postWithToken(PERMISSIONS_URL, { name: name });
+}
+
+export async function renamePermission(permissionId, name) {
+  return await postWithToken(PERMISSIONS_URL + '/' + permissionId + '/rename', { name: name });
+}
+
+/** 폴더 권한 지우기. 가진 그룹이 있으면 오류 */
+export async function deletePermission(permissionId) {
+  await postWithToken(PERMISSIONS_URL + '/' + permissionId + '/delete', {});
+}
+
+/** 이 권한의 폴더에 올릴 때 쓸 수 있는 접속(일반/트랜스코딩) 정하기. 바뀐 권한을 돌려줍니다. */
+export async function changeUploadModes(permissionId, allowNormal, allowTranscoding) {
+  const body = { allowNormal: allowNormal, allowTranscoding: allowTranscoding };
+  return await postWithToken(PERMISSIONS_URL + '/' + permissionId + '/upload-modes', body);
+}
+
+/** 이 권한을 가진 그룹 (이름순) */
+export async function getGroupsWithPermission(permissionId, size) {
+  return await getWithToken(pageUrl(PERMISSIONS_URL + '/' + permissionId + '/groups', size, 'afterName', null));
+}
+
+/** 권한에 든 폴더 (경로순) */
+export async function getPermissionFolders(permissionId, afterPath, size) {
+  return await getWithToken(pageUrl(PERMISSIONS_URL + '/' + permissionId + '/folders', size, 'afterPath', afterPath));
+}
+
+/** 권한에 폴더 넣기. 이미 있는 폴더면 할 수 있는 일을 바꿉니다. */
+export async function savePermissionFolder(permissionId, folderPath, canUpload, canChange) {
+  const body = { folderPath: folderPath, canUpload: canUpload, canChange: canChange };
+  await postWithToken(PERMISSIONS_URL + '/' + permissionId + '/folders', body);
+}
+
+export async function removePermissionFolder(permissionId, folderPath) {
+  await postWithToken(PERMISSIONS_URL + '/' + permissionId + '/folders/remove', { folderPath: folderPath });
+}
+
+/** 파일 목록에 있는 폴더 가운데 parentPath 바로 아래의 경로들. 권한에 넣을 폴더를 고를 때 씁니다. */
+export async function getChildFolders(parentPath, afterPath, size) {
+  const url = pageUrl(ADMIN_API_URL + '/api/admin/permission-folders', size, 'afterPath', afterPath);
+  return await getWithToken(url + '&parentPath=' + encodeURIComponent(parentPath));
+}
+
+/**
+ * 그룹·권한 변경 기록 (최근 것부터).
+ * kind 는 'GROUP'(사용자 그룹 화면) 또는 'FOLDER'(폴더 권한 화면), null 이면 모두. groupId, permissionId 가 null 이면 모든 그룹, 모든 권한
+ */
+export async function getPermissionChanges(kind, groupId, permissionId, beforeId, size) {
   let url = pageUrl(ADMIN_API_URL + '/api/admin/permission-changes', size, 'beforeId', beforeId);
   if (kind !== null) {
     url += '&kind=' + kind;
   }
   if (groupId !== null) {
     url += '&groupId=' + groupId;
+  }
+  if (permissionId !== null) {
+    url += '&permissionId=' + permissionId;
   }
   return await getWithToken(url);
 }

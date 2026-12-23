@@ -1,5 +1,5 @@
 // 대시보드의 "최근 그룹·권한 변경" 표. 자세한 칸은 사용자 그룹, 폴더 권한 화면의 [변경 기록] 탭(PermissionChangeTable.jsx)에 있습니다.
-import { formatDateTime, permissionChangeLabel, permissionTargetText } from '../format.js';
+import { formatDateTime, permissionChangeLabel, permissionChangeSubject, permissionTargetText } from '../format.js';
 
 export default function RecentPermissionChanges({ changes }) {
   if (changes.length === 0) {
@@ -11,7 +11,7 @@ export default function RecentPermissionChanges({ changes }) {
       <thead>
         <tr>
           <th>시각</th>
-          <th>그룹</th>
+          <th>그룹·권한</th>
           <th>한 일</th>
         </tr>
       </thead>
@@ -22,7 +22,7 @@ export default function RecentPermissionChanges({ changes }) {
               {formatDateTime(change.changedAt)}
               <div className="sub-text">{change.changedByName}</div>
             </td>
-            <td>{change.groupName}</td>
+            <td>{permissionChangeSubject(change)}</td>
             <td className="long-text">
               {permissionChangeLabel(change.action)}
               <div className="sub-text">{permissionTargetText(change)}</div>

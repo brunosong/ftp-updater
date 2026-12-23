@@ -1,33 +1,38 @@
-// 사용자 그룹 화면: 사람을 묶는 곳입니다. (예: 영상팀, 디자인팀)
-// 그룹이 어느 폴더를 쓸 수 있는지는 폴더 권한 화면(pages/PermissionsPage.jsx)에서 정합니다.
+// 사용자 그룹 화면: 사람을 묶고(예: 영상팀), 그 그룹이 가질 폴더 권한을 고릅니다.
+// 폴더 권한을 만들고 고치는 일은 폴더 권한 화면(pages/PermissionsPage.jsx)에서 합니다.
 //
-//   [그룹] 탭      왼쪽   : 그룹 목록, 새 그룹 칸, [더 보기]   (components/GroupList.jsx)
-//                  오른쪽 : 고른 그룹의 사람 표, [사용자 선택]  (components/GroupMembers.jsx, UserPicker.jsx)
-//   [변경 기록] 탭 그룹을 만들고 이름을 바꾸고 지운 것, 사람을 넣고 뺀 것 (components/ChangeHistory.jsx)
+//   [그룹] 탭      왼쪽   : 그룹 목록, 새 그룹 칸, [더 보기]   (components/NameList.jsx)
+//                  오른쪽 : 고른 그룹의 사람 표, [사용자 선택]          (components/GroupMembers.jsx, UserPicker.jsx)
+//                           그룹이 가진 폴더 권한, [폴더 권한 선택]     (components/GroupPermissions.jsx, PermissionPicker.jsx)
+//   [변경 기록] 탭 그룹을 만들고 이름을 바꾸고 지운 것, 사람과 권한을 넣고 뺀 것 (components/ChangeHistory.jsx)
 //
-// 고른 그룹(selectedGroup)은 App.jsx 가 기억합니다. 그래서 폴더 권한 화면으로 가도 같은 그룹이 골라져 있습니다.
+// 고른 그룹(selectedGroup)은 App.jsx 가 기억합니다. 그래서 다른 화면에 갔다 와도 그대로입니다.
 import { useEffect, useState } from 'react';
 import {
-  addGroupMember, createGroup, deleteGroup, getGroupMembers, getGroups, removeGroupMember, renameGroup,
+  addGroupMember, createGroup, deleteGroup, getGroupMembers, getGroups, getPermissionsOfGroup, grantPermission,
+  removeGroupMember, renameGroup, revokePermission,
 } from '../api.js';
 import ChangeHistory from '../components/ChangeHistory.jsx';
-import GroupList from '../components/GroupList.jsx';
 import GroupMembers from '../components/GroupMembers.jsx';
+import GroupPermissions from '../components/GroupPermissions.jsx';
+import NameList from '../components/NameList.jsx';
 import Tabs from '../components/Tabs.jsx';
 
 const PAGE_SIZE = 100;
+const GROUP_PERMISSIONS_SIZE = 200; // 한 그룹이 가진 권한은 많아야 수십 개라 한 번에 불러옵니다
 
 const TABS = [
   { id: 'groups', label: '그룹' },
   { id: 'changes', label: '변경 기록' },
 ];
 
-export default function GroupsPage({ selectedGroup, onSelectGroup }) {
+export default function GroupsPage({ selectedGroup, onSelectGroup, onSelectPermission }) {
   const [tab, setTab] = useState('groups'); // 지금 보는 탭 (TABS 의 id)
   const [groups, setGroups] = useState([]);
   const [hasMoreGroups, setHasMoreGroups] = useState(false);
   const [members, setMembers] = useState([]);
   const [hasMoreMembers, setHasMoreMembers] = useState(false);
+  const [permissions, setPermissions] = useState([]); // 고른 그룹이 가진 폴더 권한
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -37,6 +42,7 @@ export default function GroupsPage({ selectedGroup, onSelectGroup }) {
       await loadGroups();
       if (selectedGroup !== null) {
         await loadMembers(selectedGroup);
+        await loadPermissions(selectedGroup);
       }
     });
   }, []);
@@ -70,6 +76,10 @@ export default function GroupsPage({ selectedGroup, onSelectGroup }) {
     setHasMoreMembers(found.length === PAGE_SIZE);
   }
 
+  async function loadPermissions(group) {
+    setPermissions(await getPermissionsOfGroup(group.id, GROUP_PERMISSIONS_SIZE));
+  }
+
   /** [더 보기]: 지금 목록의 마지막 줄 다음부터 불러와 아래에 붙입니다. */
   async function loadMoreGroups() {
     const found = await getGroups(groups[groups.length - 1].name, PAGE_SIZE);
@@ -87,6 +97,7 @@ export default function GroupsPage({ selectedGroup, onSelectGroup }) {
 
   async function selectGroup(group) {
     await loadMembers(group);
+    await loadPermissions(group);
     onSelectGroup(group);
   }
 
@@ -110,7 +121,7 @@ export default function GroupsPage({ selectedGroup, onSelectGroup }) {
   }
 
   function handleDeleteGroup() {
-    if (!window.confirm('그룹 "' + selectedGroup.name + '" 을(를) 지울까요? 이 그룹에 준 폴더 권한도 함께 지워집니다.')) {
+    if (!window.confirm('그룹 "' + selectedGroup.name + '" 을(를) 지울까요? 폴더 권한은 지워지지 않고 이 그룹에서만 빠집니다.')) {
       return;
     }
     run(async () => {
@@ -139,11 +150,30 @@ export default function GroupsPage({ selectedGroup, onSelectGroup }) {
     });
   }
 
+  // ───────── 폴더 권한 ─────────
+
+  function handleGrant(permission) {
+    run(async () => {
+      await grantPermission(selectedGroup.id, permission.id);
+      await loadPermissions(selectedGroup);
+    });
+  }
+
+  function handleRevoke(permission) {
+    if (!window.confirm('이 그룹에서 폴더 권한 "' + permission.name + '" 을(를) 뺄까요? 이 그룹 사람들은 그 폴더를 바로 쓸 수 없게 됩니다. (다른 권한으로 받았으면 그대로)')) {
+      return;
+    }
+    run(async () => {
+      await revokePermission(selectedGroup.id, permission.id);
+      await loadPermissions(selectedGroup);
+    });
+  }
+
   if (tab === 'changes') {
     return (
       <>
         <Tabs tabs={TABS} current={tab} onChange={setTab} />
-        <ChangeHistory kind="GROUP" selectedGroup={selectedGroup} />
+        <ChangeHistory kind="GROUP" selectedItem={selectedGroup} />
       </>
     );
   }
@@ -155,9 +185,10 @@ export default function GroupsPage({ selectedGroup, onSelectGroup }) {
       {errorMessage && <p className="error-message">{errorMessage}</p>}
 
       <div className="group-layout">
-        <GroupList groups={groups} selectedGroupId={selectedGroup ? selectedGroup.id : null} loading={loading}
-                   hasMore={hasMoreGroups} onLoadMore={() => run(loadMoreGroups)}
-                   onSelect={(group) => run(() => selectGroup(group))} onCreate={handleCreateGroup} />
+        <NameList items={groups} selectedId={selectedGroup ? selectedGroup.id : null} loading={loading}
+                  newLabel="새 그룹 (예: 영상팀)" emptyText="그룹이 없습니다."
+                  hasMore={hasMoreGroups} onLoadMore={() => run(loadMoreGroups)}
+                  onSelect={(group) => run(() => selectGroup(group))} onCreate={handleCreateGroup} />
 
         {selectedGroup === null && (
           <section className="card group-detail">
@@ -168,15 +199,21 @@ export default function GroupsPage({ selectedGroup, onSelectGroup }) {
         {selectedGroup !== null && (
           <section className="card group-detail">
             <div className="card-header">
-              <h2>{selectedGroup.name} 의 사람</h2>
+              <h2>{selectedGroup.name}</h2>
               <div className="card-actions">
-                <a href="#permissions">이 그룹의 폴더 권한 정하기</a>
                 <button className="secondary-button" disabled={loading} onClick={handleRenameGroup}>이름 바꾸기</button>
                 <button className="danger-button" disabled={loading} onClick={handleDeleteGroup}>그룹 지우기</button>
               </div>
             </div>
-            {/* key: 다른 그룹을 고르면 입력 칸을 비움 */}
-            <GroupMembers key={selectedGroup.id} groupName={selectedGroup.name} members={members} loading={loading}
+
+            {/* key: 다른 그룹을 고르면 열어 둔 칸을 닫음 */}
+            <h3>폴더 권한</h3>
+            <GroupPermissions key={'permissions-' + selectedGroup.id} groupName={selectedGroup.name} permissions={permissions}
+                              loading={loading} onGrant={handleGrant} onRevoke={handleRevoke}
+                              onOpenPermission={onSelectPermission} />
+
+            <h3>사람</h3>
+            <GroupMembers key={'members-' + selectedGroup.id} groupName={selectedGroup.name} members={members} loading={loading}
                           hasMore={hasMoreMembers} onLoadMore={() => run(loadMoreMembers)}
                           onAdd={handleAddMember} onRemove={handleRemoveMember} />
           </section>
