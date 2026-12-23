@@ -2,6 +2,8 @@ package com.ftpupdater.api.file.adapter.out.persistence;
 
 import com.ftpupdater.api.file.FolderPaths;
 import com.ftpupdater.api.file.StoredFile;
+import com.ftpupdater.api.file.application.port.in.FolderSummary;
+import com.ftpupdater.api.file.application.port.out.FileCountPort;
 import com.ftpupdater.api.file.application.port.out.LoadStoredFilePort;
 import com.ftpupdater.api.file.application.port.out.SaveStoredFilePort;
 import org.springframework.data.domain.Limit;
@@ -16,13 +18,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
- * [출력 어댑터] 파일 목록 포트(LoadStoredFilePort, SaveStoredFilePort)를 JPA로 구현합니다.
+ * [출력 어댑터] 파일 목록 포트(LoadStoredFilePort, SaveStoredFilePort)와 파일 수 포트(FileCountPort)를 JPA로 구현합니다.
+ * 파일을 넣고 빼고 옮길 때 폴더에 적어 둔 파일 수(stored_folder.file_count)도 같은 트랜잭션에서 고칩니다.
  * 도메인 StoredFile ↔ DB용 StoredFileJpaEntity 를 서로 바꿔주는 일도 여기서 합니다.
  */
 @Component
-class StoredFilePersistenceAdapter implements LoadStoredFilePort, SaveStoredFilePort {
+class StoredFilePersistenceAdapter implements LoadStoredFilePort, SaveStoredFilePort, FileCountPort {
 
     private final StoredFileJpaRepository fileRepository;
     private final StoredFolderJpaRepository folderRepository;
@@ -35,26 +39,29 @@ class StoredFilePersistenceAdapter implements LoadStoredFilePort, SaveStoredFile
     // ═════════════════════════ 읽기 ═════════════════════════
 
     @Override
-    public List<String> findChildFolderPaths(String parentPath) {
-        List<String> paths = new ArrayList<>();
-        for (StoredFolderJpaEntity folder : folderRepository.findByParentPathOrderByPath(parentPath)) {
-            paths.add(folder.getPath());
-        }
-        return paths;
+    public List<FolderSummary> findChildFolders(String parentPath, String afterName, int size) {
+        return toSummaries(folderRepository.findChildren(parentPath, afterNameOrFirst(afterName), size));
     }
 
     @Override
-    public Map<String, Long> countFilesByFolder(List<String> folderPaths) {
-        Map<String, Long> counts = new HashMap<>();
-        for (StoredFileJpaRepository.FolderFileCount row : fileRepository.countByFolder(folderPaths)) {
-            counts.put(row.getFolderPath(), row.getFileCount());
+    public List<FolderSummary> findChildFoldersNamed(String parentPath, Set<String> names, String afterName, int size) {
+        if (names.isEmpty()) {
+            return List.of();
         }
-        return counts;
+        return toSummaries(folderRepository.findChildrenNamed(parentPath, names, afterNameOrFirst(afterName), size));
     }
 
-    @Override
-    public Set<String> findFoldersHavingChildren(List<String> folderPaths) {
-        return new HashSet<>(folderRepository.findParentsAmong(folderPaths));
+    /** 처음(null)이면 "". 모든 이름이 "" 보다 뒤라서 첫 폴더부터 나옵니다. */
+    private static String afterNameOrFirst(String afterName) {
+        return afterName == null ? "" : afterName;
+    }
+
+    private static List<FolderSummary> toSummaries(List<StoredFolderJpaRepository.ChildFolderRow> rows) {
+        List<FolderSummary> folders = new ArrayList<>();
+        for (StoredFolderJpaRepository.ChildFolderRow row : rows) {
+            folders.add(new FolderSummary(row.getPath(), FolderPaths.nameOf(row.getPath()), row.getFileCount(), row.getHasChildren()));
+        }
+        return folders;
     }
 
     @Override
@@ -123,37 +130,60 @@ class StoredFilePersistenceAdapter implements LoadStoredFilePort, SaveStoredFile
     @Override
     @Transactional
     public void saveFile(StoredFile file) {
-        saveFolder(file.folderPath());
+        addFolderIfAbsent(file.folderPath());
 
-        StoredFileJpaEntity entity = fileRepository
-                .findByFolderPathAndFileName(file.folderPath(), file.fileName())
-                .orElse(new StoredFileJpaEntity(file.folderPath(), file.fileName()));
+        Optional<StoredFileJpaEntity> existing = fileRepository.findByFolderPathAndFileName(file.folderPath(), file.fileName());
+        StoredFileJpaEntity entity = existing.orElse(new StoredFileJpaEntity(file.folderPath(), file.fileName()));
         entity.update(file.fileSize(), file.modifiedAt(), file.uploadedBy());
         fileRepository.save(entity);
+
+        if (existing.isEmpty()) { // 덮어쓰기면 파일 수는 그대로
+            folderRepository.addToFileCount(file.folderPath(), 1);
+        }
     }
 
     @Override
     @Transactional
     public boolean deleteFile(String folderPath, String fileName) {
-        return fileRepository.deleteFile(folderPath, fileName) == 1;
+        boolean deleted = fileRepository.deleteFile(folderPath, fileName) == 1;
+        if (deleted) {
+            folderRepository.addToFileCount(folderPath, -1);
+        }
+        return deleted;
     }
 
     @Override
     @Transactional
     public void moveFile(String folderPath, String fileName, String targetFolderPath) {
-        saveFolder(targetFolderPath);
-        fileRepository.findByFolderPathAndFileName(folderPath, fileName)
-                .ifPresent(entity -> entity.moveTo(targetFolderPath));
+        addFolderIfAbsent(targetFolderPath);
+        boolean moved = fileRepository.moveFile(folderPath, fileName, targetFolderPath) == 1;
+        if (!moved) {
+            return;
+        }
+
+        // 두 폴더 줄을 언제나 경로순으로 고칩니다. A→B 와 B→A 를 동시에 옮길 때 서로를 기다리다 멈추지 않게
+        Map<String, Integer> changes = new TreeMap<>();
+        changes.put(folderPath, -1);
+        changes.put(targetFolderPath, 1);
+        addToFileCounts(changes);
+    }
+
+    /** 폴더마다 파일 수에 더합니다. 순서는 changes 의 순서(경로순) */
+    private void addToFileCounts(Map<String, Integer> changes) {
+        for (Map.Entry<String, Integer> change : changes.entrySet()) {
+            folderRepository.addToFileCount(change.getKey(), change.getValue());
+        }
     }
 
     /**
      * 폴더를 통째로 옮깁니다. 한 트랜잭션이라 중간에 실패하면 하나도 바뀌지 않습니다.
      * 예) "/a/사진" → "/b/사진" 이면 "/a/사진/2026" 폴더는 "/b/사진/2026" 이 되고, 그 안의 파일도 따라갑니다.
+     * 폴더 줄이 통째로 옮겨지므로 파일 수는 고칠 것이 없습니다.
      */
     @Override
     @Transactional
     public void moveFolder(String folderPath, String newFolderPath) {
-        saveFolder(FolderPaths.parentOf(newFolderPath));
+        addFolderIfAbsent(FolderPaths.parentOf(newFolderPath));
         String children = childrenPattern(folderPath);
 
         for (StoredFolderJpaEntity folder : folderRepository.findSelfAndInside(folderPath, children)) {
@@ -173,14 +203,19 @@ class StoredFilePersistenceAdapter implements LoadStoredFilePort, SaveStoredFile
     @Transactional
     public int addFilesIfAbsent(List<StoredFile> files) {
         Set<String> checkedFolders = new HashSet<>();
+        Map<String, Integer> addedByFolder = new TreeMap<>(); // 폴더 경로순 (이유는 moveFile 참고)
         int addedCount = 0;
         for (StoredFile file : files) {
             if (checkedFolders.add(file.folderPath())) {
                 addFolderIfAbsent(file.folderPath());
             }
-            addedCount += fileRepository.insertIfAbsent(file.folderPath(), file.fileName(), file.fileSize(),
-                    file.modifiedAt());
+            int added = fileRepository.insertIfAbsent(file.folderPath(), file.fileName(), file.fileSize(), file.modifiedAt());
+            if (added == 1) {
+                addedCount++;
+                addedByFolder.merge(file.folderPath(), 1, Integer::sum);
+            }
         }
+        addToFileCounts(addedByFolder);
         return addedCount;
     }
 
@@ -210,12 +245,27 @@ class StoredFilePersistenceAdapter implements LoadStoredFilePort, SaveStoredFile
         return escaped + "/%";
     }
 
-    /** 폴더가 목록에 없으면 넣고, 상위 폴더로 올라가며 없는 것을 모두 넣습니다. ("/" 는 넣지 않음) */
-    private void saveFolder(String folderPath) {
-        String path = folderPath;
-        while (!FolderPaths.ROOT.equals(path) && !folderRepository.existsByPath(path)) {
-            folderRepository.save(new StoredFolderJpaEntity(path, FolderPaths.parentOf(path)));
-            path = FolderPaths.parentOf(path);
+    // ═════════════════════════ 파일 수 바로잡기 ═════════════════════════
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<FileCountCheck> compareFileCounts(String afterPath, int size) {
+        List<FileCountCheck> checks = new ArrayList<>();
+        for (StoredFolderJpaRepository.FileCountRow row : folderRepository.compareFileCounts(afterPath, size)) {
+            checks.add(new FileCountCheck(row.getPath(), row.getSavedCount(), row.getRealCount()));
+        }
+        return checks;
+    }
+
+    /**
+     * 먼저 폴더 줄을 잠그고, 그다음 쿼리로 셉니다. 한 쿼리로 하면 안 됩니다.
+     * 잠그기를 기다리는 사이에 끝난 올리기를 못 보고 세어서, 그 수만큼 다시 틀릴 수 있습니다.
+     */
+    @Override
+    @Transactional
+    public void recountFiles(String folderPath) {
+        if (folderRepository.lockByPath(folderPath).isPresent()) {
+            folderRepository.recountFiles(folderPath);
         }
     }
 

@@ -1,7 +1,10 @@
 package com.ftpupdater.api;
 
 import org.springframework.test.web.servlet.ResultActions;
+import com.ftpupdater.api.file.FileCatalog;
+import com.ftpupdater.api.file.StoredFile;
 import com.ftpupdater.api.file.application.port.in.FinishPendingDeletesUseCase;
+import com.ftpupdater.api.file.application.port.in.FixFileCountsUseCase;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,6 +32,10 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -63,6 +70,12 @@ class FileApiTests {
 
     @Autowired
     private FinishPendingDeletesUseCase finishPendingDeletesUseCase;
+
+    @Autowired
+    private FixFileCountsUseCase fixFileCountsUseCase;
+
+    @Autowired
+    private FileCatalog fileCatalog;
 
     private MockMvc mvc;
     private String folder; // 테스트마다 다른 폴더 (예: /t-1a2b3c4d), 테스트끼리 섞이지 않게
@@ -725,6 +738,93 @@ class FileApiTests {
         mvc.perform(get("/api/files").with(loggedInAs("viewer")).param("folderPath", folder + "/팀"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    // ───────── 파일 수, 하위 폴더 나눠서 ─────────
+
+    @Test
+    void 올리고_덮어쓰고_옮기고_지워도_적어_둔_파일_수가_실제와_같다() throws Exception {
+        uploadFile(folder + "/a", "1.txt", "하나");
+        uploadFile(folder + "/a", "2.txt", "둘");
+        uploadFile(folder + "/a", "3.txt", "셋");
+        uploadFile(folder + "/a", "1.txt", "덮어쓰기");
+        assertThat(savedFileCount(folder + "/a")).isEqualTo(3);
+
+        move("{\"folderPath\":\"" + folder + "/a\",\"fileName\":\"1.txt\",\"targetFolderPath\":\"" + folder + "/b\"}");
+        mvc.perform(delete("/api/files").with(loggedInAs("kim")).param("folderPath", folder + "/a").param("fileName", "2.txt"))
+                .andExpect(status().isOk());
+        assertThat(savedFileCount(folder + "/a")).isEqualTo(1);
+        assertThat(savedFileCount(folder + "/b")).isEqualTo(1);
+
+        move("{\"folderPath\":\"" + folder + "/a\",\"targetFolderPath\":\"" + folder + "/b\"}");
+        assertThat(savedFileCount(folder + "/b/a")).isEqualTo(1);
+        assertThat(savedFileCount(folder + "/b")).isEqualTo(1);
+    }
+
+    @Test
+    void 새_폴더에_여러_명이_동시에_넣어도_파일_수가_빠지지_않는다() throws Exception {
+        List<Callable<Void>> saves = new ArrayList<>();
+        for (int number = 0; number < 40; number++) {
+            StoredFile file = new StoredFile(folder + "/동시", number + ".txt", 1, Instant.now(), "kim님");
+            saves.add(() -> {
+                fileCatalog.saveFile(file);
+                return null;
+            });
+        }
+        try (ExecutorService threads = Executors.newFixedThreadPool(8)) {
+            for (Future<Void> save : threads.invokeAll(saves)) {
+                save.get(); // 하나라도 실패했으면 여기서 오류
+            }
+        }
+        assertThat(savedFileCount(folder + "/동시")).isEqualTo(40);
+    }
+
+    @Test
+    void 틀린_파일_수는_다시_세어_고친다() throws Exception {
+        uploadFile(folder, "1.txt", "하나");
+        jdbc.update("update stored_folder set file_count = 99 where path = ?", folder);
+
+        fixFileCountsUseCase.fixWrongCounts();
+
+        assertThat(savedFileCount(folder)).isEqualTo(1);
+    }
+
+    @Test
+    void 하위_폴더를_나눠서_가져오고_볼_수_없는_폴더는_페이지에도_섞이지_않는다() throws Exception {
+        for (String name : List.of("가", "나", "다", "라", "마")) {
+            uploadFile(folder + "/" + name, "a.txt", "내용");
+        }
+        TestPermissions.allow(jdbc, "pager", folder + "/나", false, false);
+        TestPermissions.allow(jdbc, "pager", folder + "/라", false, false);
+        TestPermissions.allow(jdbc, "pager", folder + "/마", false, false);
+        TestPermissions.allow(jdbc, "pager", folder + "/아직없음", false, false);
+
+        assertThat(folderNames("hong", null, 2)).containsExactly("가", "나");
+        assertThat(folderNames("hong", "나", 2)).containsExactly("다", "라");
+        assertThat(folderNames("hong", "라", 2)).containsExactly("마");
+
+        assertThat(folderNames("pager", null, 2)).containsExactly("나", "라");
+        assertThat(folderNames("pager", "라", 2)).containsExactly("마");
+    }
+
+    private long savedFileCount(String folderPath) {
+        return jdbc.queryForObject("select file_count from stored_folder where path = ?", Long.class, folderPath);
+    }
+
+    private void move(String json) throws Exception {
+        mvc.perform(post("/api/files/move").with(loggedInAs("kim")).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isOk());
+    }
+
+    private List<String> folderNames(String username, String afterName, int size) throws Exception {
+        MockHttpServletRequestBuilder request = get("/api/folders").with(loggedInAs(username))
+                .param("parentPath", folder).param("size", String.valueOf(size));
+        if (afterName != null) {
+            request.param("afterName", afterName);
+        }
+        String response = mvc.perform(request).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return JsonPath.read(response, "$[*].name");
     }
 
     private void uploadAs(String username, String folderPath, String fileName) throws Exception {

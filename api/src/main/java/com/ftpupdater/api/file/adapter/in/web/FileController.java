@@ -32,7 +32,7 @@ import java.util.List;
 /**
  * [입력 어댑터] 폴더·파일 목록, 삭제, 옮기기 HTTP API. 모두 로그인(토큰)이 필요합니다.
  *
- *   GET    /api/folders?parentPath=/images                     하위 폴더 목록 (맨 위는 parentPath=/)
+ *   GET    /api/folders?parentPath=/images&afterName=&size=200 하위 폴더 목록 (이름순, 나눠서. 맨 위는 parentPath=/)
  *   GET    /api/files?folderPath=/images&afterName=&size=200   파일 목록 (이름순, 나눠서)
  *
  *   DELETE /api/files?folderPath=&fileName=          지우기
@@ -63,8 +63,10 @@ class FileController {
 
     @GetMapping("/api/folders")
     List<FolderSummary> listFolders(@AuthenticationPrincipal Jwt jwt,
-                                    @RequestParam(defaultValue = "/") String parentPath) {
-        return browseFilesUseCase.listChildFolders(jwt.getSubject(), parentPath);
+                                    @RequestParam(defaultValue = "/") String parentPath,
+                                    @RequestParam(required = false) String afterName,
+                                    @RequestParam(defaultValue = "200") int size) {
+        return browseFilesUseCase.listChildFolders(jwt.getSubject(), parentPath, afterName, size);
     }
 
     @GetMapping("/api/files")

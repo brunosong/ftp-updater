@@ -943,6 +943,7 @@
             treeRemote.Size = new Size(656, 191);
             treeRemote.TabIndex = 0;
             treeRemote.BeforeExpand += treeRemote_BeforeExpand;
+            treeRemote.BeforeSelect += treeRemote_BeforeSelect;
             treeRemote.AfterSelect += treeRemote_AfterSelect;
             treeRemote.DragDrop += treeRemote_DragDrop;
             treeRemote.DragEnter += Remote_DragEnter;

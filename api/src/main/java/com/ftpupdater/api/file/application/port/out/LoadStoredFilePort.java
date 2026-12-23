@@ -1,6 +1,7 @@
 package com.ftpupdater.api.file.application.port.out;
 
 import com.ftpupdater.api.file.StoredFile;
+import com.ftpupdater.api.file.application.port.in.FolderSummary;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -12,14 +13,11 @@ import java.util.Set;
  */
 public interface LoadStoredFilePort {
 
-    /** parentPath 바로 아래 폴더 경로들 (이름순) */
-    List<String> findChildFolderPaths(String parentPath);
+    /** parentPath 바로 아래 폴더를 이름순으로 size 개. afterName 이 있으면 그 이름 다음부터 */
+    List<FolderSummary> findChildFolders(String parentPath, String afterName, int size);
 
-    /** 폴더마다 바로 안의 파일 수 (파일이 없는 폴더는 빠져 있음) */
-    Map<String, Long> countFilesByFolder(List<String> folderPaths);
-
-    /** 주어진 폴더 중 하위 폴더가 있는 것들 */
-    Set<String> findFoldersHavingChildren(List<String> folderPaths);
+    /** 위와 같지만 이름이 names 에 있는 폴더만. (볼 수 있는 폴더가 정해져 있는 사람) */
+    List<FolderSummary> findChildFoldersNamed(String parentPath, Set<String> names, String afterName, int size);
 
     /** 폴더 안의 파일을 이름순으로 size 개. afterName 이 있으면 그 이름 다음부터 */
     List<StoredFile> findFiles(String folderPath, String afterName, int size);

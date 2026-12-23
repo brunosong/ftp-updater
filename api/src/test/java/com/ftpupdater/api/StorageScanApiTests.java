@@ -141,6 +141,7 @@ class StorageScanApiTests {
         assertThat(uploaderOf("/배포/2026", "설치.zip")).isEqualTo("(없음)");
         assertThat(folderCount("/배포")).isEqualTo(1);
         assertThat(folderCount("/배포/2026")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select file_count from stored_folder where path = '/배포/2026'", Long.class)).isEqualTo(1L);
         // 이미 있던 줄: 크기가 달라도 고치지 않음 (kim 이 올렸다는 사실이 지워지면 안 됨) → 알림만
         assertThat(uploaderOf("/배포", "설명.txt")).isEqualTo("kim");
         assertThat(jdbc.queryForObject("select file_size from stored_file where file_name = '설명.txt'", Long.class))

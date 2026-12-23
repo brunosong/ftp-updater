@@ -14,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -27,7 +26,7 @@ import java.util.Set;
 @Service
 class FileListService implements BrowseFilesUseCase {
 
-    /** 파일 목록 한 번에 돌려주는 최대 개수 */
+    /** 폴더나 파일을 한 번에 돌려주는 최대 개수 */
     private static final int MAX_PAGE_SIZE = 500;
 
     private final LoadStoredFilePort loadPort;
@@ -38,32 +37,31 @@ class FileListService implements BrowseFilesUseCase {
         this.folderAccess = folderAccess;
     }
 
+    /**
+     * 볼 수 있는 폴더를 먼저 정하고 DB 에는 그 폴더만 묻습니다. 다 읽은 뒤 거르지 않는 이유:
+     *   - 하위 폴더가 10만 개인데 내 것이 하나면, 10만 개를 읽고 하나만 남기게 됨
+     *   - 200개씩 나눠 읽은 뒤 거르면 한 페이지가 텅 빌 수 있어서, 더 있는지 알 수 없음
+     */
     @Override
     @Transactional(readOnly = true)
-    public List<FolderSummary> listChildFolders(String username, String parentPath) {
+    public List<FolderSummary> listChildFolders(String username, String parentPath, String afterName, int size) {
         AllowedFolders allowedFolders = folderAccess.allowedFoldersOf(username);
-        List<String> childPaths = new ArrayList<>();
-        for (String path : loadPort.findChildFolderPaths(parentPath)) {
-            if (allowedFolders.allows(path, FolderAction.VIEW) || allowedFolders.isOnTheWay(path)) {
-                childPaths.add(path);
-            }
-        }
-        if (childPaths.isEmpty()) {
-            return List.of();
+        int limitedSize = Math.clamp(size, 1, MAX_PAGE_SIZE);
+
+        // parentPath 를 볼 수 있으면 그 아래도 모두 볼 수 있음
+        if (allowedFolders.allows(parentPath, FolderAction.VIEW)) {
+            return loadPort.findChildFolders(parentPath, afterName, limitedSize);
         }
 
-        // 폴더마다 따로 묻지 않고, 파일 수와 하위 폴더 여부를 한 번에 가져옵니다.
-        Map<String, Long> fileCounts = loadPort.countFilesByFolder(childPaths);
-        Set<String> foldersWithChildren = loadPort.findFoldersHavingChildren(childPaths);
-
+        // 아니면 허용된 폴더 자신이나 그리로 가는 길에 있는 폴더만
+        Set<String> visibleNames = allowedFolders.childNamesUnder(parentPath);
         List<FolderSummary> folders = new ArrayList<>();
-        for (String path : childPaths) {
-            long fileCount = 0; // 지나가는 길인 폴더는 파일 수도 알려주지 않음
-            if (allowedFolders.allows(path, FolderAction.VIEW)) {
-                fileCount = fileCounts.getOrDefault(path, 0L);
+        for (FolderSummary folder : loadPort.findChildFoldersNamed(parentPath, visibleNames, afterName, limitedSize)) {
+            if (allowedFolders.allows(folder.path(), FolderAction.VIEW)) {
+                folders.add(folder);
+            } else {
+                folders.add(folder.withoutFileCount()); // 지나가는 길인 폴더는 파일 수를 알려주지 않음
             }
-            boolean hasChildren = foldersWithChildren.contains(path);
-            folders.add(new FolderSummary(path, FolderPaths.nameOf(path), fileCount, hasChildren));
         }
         return folders;
     }

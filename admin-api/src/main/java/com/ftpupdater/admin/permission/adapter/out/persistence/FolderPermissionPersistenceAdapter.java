@@ -116,11 +116,14 @@ class FolderPermissionPersistenceAdapter implements FolderPermissionPort {
                 FOLDER, permissionId, after, size);
     }
 
-    /** parent_path 인덱스로 한 폴더의 바로 아래만 읽습니다. 전체 폴더가 1억 개여도 그 폴더의 하위 폴더 수만큼만 봅니다. */
+    /** (parent_path, name) 인덱스로 한 폴더의 바로 아래를 이름순으로 size 개만 읽습니다. 하위 폴더가 아무리 많아도 같습니다. */
     @Override
     public List<String> findChildFolders(String parentPath, String afterPath, int size) {
-        String after = afterPath == null ? "" : afterPath;
-        return jdbc.queryForList("SELECT path FROM stored_folder WHERE parent_path = ? AND path > ? ORDER BY path LIMIT ?",
-                String.class, parentPath, after, size);
+        String afterName = "";
+        if (afterPath != null) {
+            afterName = afterPath.substring(afterPath.lastIndexOf('/') + 1); // "/images/banner" → "banner"
+        }
+        return jdbc.queryForList("SELECT path FROM stored_folder WHERE parent_path = ? AND name > ? ORDER BY name LIMIT ?",
+                String.class, parentPath, afterName, size);
     }
 }

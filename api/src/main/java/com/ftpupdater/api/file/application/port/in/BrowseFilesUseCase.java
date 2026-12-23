@@ -9,8 +9,11 @@ import java.util.List;
  */
 public interface BrowseFilesUseCase {
 
-    /** parentPath 바로 아래 폴더 중 username 이 볼 수 있는 것 (이름순). 맨 위는 "/" */
-    List<FolderSummary> listChildFolders(String username, String parentPath);
+    /**
+     * parentPath 바로 아래 폴더 중 username 이 볼 수 있는 것을 이름순으로 size 개까지. 맨 위는 "/"
+     * 다음 페이지는 지난 결과의 마지막 폴더 이름을 afterName 으로 넘깁니다. (처음이면 null)
+     */
+    List<FolderSummary> listChildFolders(String username, String parentPath, String afterName, int size);
 
     /**
      * folderPath 안의 파일을 이름순으로 size 개까지.

@@ -2,7 +2,9 @@ package com.ftpupdater.api.permission;
 
 import com.ftpupdater.api.common.request.UploadMode;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 한 사람에게 허용된 폴더들 (속한 그룹들이 가진 권한을 모두 합친 것).
@@ -52,6 +54,23 @@ public final class AllowedFolders {
             }
         }
         return modes;
+    }
+
+    /**
+     * parentPath 바로 아래에서 보여줄 폴더 이름들: 허용된 폴더 자신이거나 그리로 가는 길.
+     * 예) "/images/2026/banner" 와 "/docs" 가 허용됐으면 "/" 아래는 [images, docs], "/images" 아래는 [2026]
+     * parentPath 자체가 허용됐으면 그 아래는 모두 보이므로, 이것을 부르지 않고 전체를 보여줍니다.
+     */
+    public Set<String> childNamesUnder(String parentPath) {
+        String start = parentPath.equals("/") ? "/" : parentPath + "/";
+        Set<String> names = new HashSet<>();
+        for (AllowedFolder folder : folders) {
+            if (folder.folderPath().startsWith(start)) {
+                String rest = folder.folderPath().substring(start.length()); // 예: "2026/banner"
+                names.add(rest.split("/")[0]);
+            }
+        }
+        return names;
     }
 
     /** 허용된 폴더로 가려면 지나가야 하는 폴더인가 (트리에서 보여줘야 함) */

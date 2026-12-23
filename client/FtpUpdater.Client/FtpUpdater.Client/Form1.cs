@@ -37,6 +37,9 @@ namespace FtpUpdater.Client
         // 아직 펼쳐보지 않은 폴더 밑에 임시로 넣어두는 노드의 글자
         private const string LoadingNodeText = "불러오는 중...";
 
+        /// <summary>하위 폴더가 많을 때 서버 트리의 맨 아래에 붙는 줄. 누르면 다음 폴더들을 불러옵니다.</summary>
+        private const string MoreNodeText = "더 보기...";
+
         // 서버 목록에서 끌기 시작했다는 표시 (내 PC 목록에 놓으면 "내려받기")
         private const string RemoteDragFormat = "FtpUpdater.RemoteFiles";
 
@@ -65,7 +68,10 @@ namespace FtpUpdater.Client
         private FolderItem? _currentRemoteFolder;
         private string? _lastFileName; // 마지막으로 불러온 파일 이름 (다음 페이지는 이 다음부터)
         private bool _hasMoreFiles;    // 더 불러올 파일이 남았는지
-        private bool _isLoadingFiles;  // 지금 불러오는 중인지 (같은 요청을 두 번 보내지 않게)
+        private string? _lastFolderName; // 마지막으로 불러온 하위 폴더 이름 (다음 페이지는 이 다음부터)
+        private bool _hasMoreFolders;    // 더 불러올 하위 폴더가 남았는지 (폴더를 다 불러온 뒤에 파일을 불러옴)
+        private bool _isLoadingRows;     // 지금 불러오는 중인지 (같은 요청을 두 번 보내지 않게)
+        private int _remoteLoadNumber;   // 목록을 처음부터 다시 부를 때마다 1씩 커짐. 늦게 온 예전 결과를 가려내는 번호
         private int _loadedFileCount;  // 지금 폴더에서 불러온 파일 수
         private Rectangle _remoteDragBox = Rectangle.Empty;
 
@@ -551,7 +557,7 @@ namespace FtpUpdater.Client
             List<FolderItem> children;
             try
             {
-                children = await _api.GetChildFoldersAsync(folder.Path);
+                children = await _api.GetChildFoldersAsync(folder.Path, null, PageSize);
             }
             catch (ApiException ex)
             {
@@ -560,10 +566,68 @@ namespace FtpUpdater.Client
             }
 
             node.Nodes.Clear();
+            AddRemoteChildNodes(node, children);
+        }
+
+        /// <summary>불러온 하위 폴더들을 노드 밑에 붙입니다. 더 있을 수 있으면 맨 아래에 "더 보기..." 를 둡니다.</summary>
+        private void AddRemoteChildNodes(TreeNode node, List<FolderItem> children)
+        {
             foreach (FolderItem child in children)
             {
-                node.Nodes.Add(CreateRemoteFolderNode(child));
+                if (FindChildNode(node, child.Path) == null) // 목록에서 먼저 열어 본 폴더는 이미 있음
+                {
+                    node.Nodes.Add(CreateRemoteFolderNode(child));
+                }
             }
+
+            if (children.Count == PageSize) // 꽉 차게 왔으면 더 있을 수 있음
+            {
+                var moreNode = new TreeNode(MoreNodeText);
+                moreNode.Tag = children[children.Count - 1].Name; // 다음에는 이 이름 다음부터
+                node.Nodes.Add(moreNode);
+            }
+        }
+
+        /// <summary>"더 보기..." 를 눌렀을 때: 그 자리에 다음 폴더들을 붙입니다.</summary>
+        private async Task LoadMoreRemoteNodesAsync(TreeNode moreNode)
+        {
+            TreeNode parentNode = moreNode.Parent!;
+            FolderItem parentFolder = (FolderItem)parentNode.Tag!;
+            string lastName = (string)moreNode.Tag!;
+
+            moreNode.Text = LoadingNodeText;
+            List<FolderItem> children;
+            try
+            {
+                children = await _api.GetChildFoldersAsync(parentFolder.Path, lastName, PageSize);
+            }
+            catch (ApiException ex)
+            {
+                AddLog("서버 폴더 목록을 더 불러오지 못했습니다: " + ex.Message);
+                moreNode.Text = MoreNodeText; // 다시 누를 수 있게
+                return;
+            }
+
+            if (moreNode.Parent == null)
+            {
+                return; // 불러오는 사이에 새로고침해서 이 줄이 없어짐
+            }
+            moreNode.Remove();
+            AddRemoteChildNodes(parentNode, children);
+        }
+
+        /// <summary>노드 바로 밑에서 이 경로의 폴더 노드를 찾습니다. 없으면 null</summary>
+        private static TreeNode? FindChildNode(TreeNode parentNode, string path)
+        {
+            foreach (TreeNode childNode in parentNode.Nodes)
+            {
+                FolderItem? childFolder = childNode.Tag as FolderItem;
+                if (childFolder != null && childFolder.Path == path)
+                {
+                    return childNode;
+                }
+            }
+            return null;
         }
 
         /// <summary>아직 하위 폴더를 안 불러온 노드인지 ("불러오는 중..." 노드만 있음)</summary>
@@ -579,6 +643,21 @@ namespace FtpUpdater.Client
                 return;
             }
             await ReloadRemoteChildNodesAsync(e.Node);
+        }
+
+        /// <summary>"더 보기..." 는 폴더가 아니라서 골라지지 않게 하고, 대신 다음 폴더들을 불러옵니다.</summary>
+        private async void treeRemote_BeforeSelect(object? sender, TreeViewCancelEventArgs e)
+        {
+            if (e.Node == null || e.Node.Tag is not string)
+            {
+                return;
+            }
+
+            e.Cancel = true;
+            if (e.Node.Text == MoreNodeText) // "불러오는 중..." 이면 이미 부르고 있음
+            {
+                await LoadMoreRemoteNodesAsync(e.Node);
+            }
         }
 
         /// <summary>서버 폴더를 골랐을 때: 그 폴더의 내용을 처음부터 보여줍니다.</summary>
@@ -611,45 +690,87 @@ namespace FtpUpdater.Client
         // ═════════════════════════ 서버: 파일 목록 ═════════════════════════
 
         /// <summary>
-        /// 지금 서버 폴더의 내용을 처음부터 다시 보여줍니다. 하위 폴더를 먼저, 그 다음 파일 200개.
+        /// 지금 서버 폴더의 내용을 처음부터 다시 보여줍니다. 하위 폴더를 먼저, 그 다음 파일.
         /// 줄마다 Tag 에 FolderItem(폴더) 또는 FileItem(파일)을 붙여 둡니다.
         /// </summary>
         private async Task LoadRemoteFolderAsync()
         {
-            FolderItem? folder = _currentRemoteFolder;
-            if (folder == null)
+            if (_currentRemoteFolder == null)
             {
                 return;
             }
 
             gridRemote.Rows.Clear();
+            _lastFolderName = null;
+            _hasMoreFolders = true;
             _lastFileName = null;
             _hasMoreFiles = true;
             _loadedFileCount = 0;
+            _isLoadingRows = false;
+            _remoteLoadNumber++; // 아직 안 온 예전 결과는 이제 버려짐
             lblStatus.Text = "서버 폴더를 불러오는 중...";
 
-            List<FolderItem> subFolders;
+            await LoadNextRemoteRowsAsync();
+        }
+
+        /// <summary>
+        /// 목록 아래에 다음 줄들을 붙입니다. 하위 폴더를 200개씩 다 불러온 뒤에 파일을 200개씩 불러옵니다.
+        /// (폴더나 파일이 수십만 개여도 한 번에 다 불러오지 않고, 스크롤할 때마다 조금씩 불러옵니다)
+        /// </summary>
+        private async Task LoadNextRemoteRowsAsync()
+        {
+            if (_currentRemoteFolder == null || _isLoadingRows)
+            {
+                return;
+            }
+
+            _isLoadingRows = true;
+            string folderPath = _currentRemoteFolder.Path;
+            int loadNumber = _remoteLoadNumber;
             try
             {
-                subFolders = await _api.GetChildFoldersAsync(folder.Path);
+                if (_hasMoreFolders)
+                {
+                    await LoadNextRemoteFoldersAsync(folderPath, loadNumber);
+                }
+                // 불러오는 사이에 사용자가 다른 폴더를 눌렀으면(번호가 바뀌었으면) 여기서 멈춥니다.
+                if (loadNumber == _remoteLoadNumber && !_hasMoreFolders && _hasMoreFiles)
+                {
+                    await LoadNextRemoteFilesAsync(folderPath, loadNumber);
+                }
             }
             catch (ApiException ex)
             {
-                AddLog("서버 폴더를 불러오지 못했습니다: " + ex.Message);
-                return;
+                AddLog("서버 목록을 불러오지 못했습니다: " + ex.Message);
             }
 
-            // 불러오는 사이에 사용자가 다른 폴더를 눌렀으면, 이 결과는 버립니다.
-            if (_currentRemoteFolder != folder)
+            if (loadNumber == _remoteLoadNumber)
             {
-                return;
+                _isLoadingRows = false;
+            }
+        }
+
+        private async Task LoadNextRemoteFoldersAsync(string folderPath, int loadNumber)
+        {
+            List<FolderItem> subFolders = await _api.GetChildFoldersAsync(folderPath, _lastFolderName, PageSize);
+            if (loadNumber != _remoteLoadNumber)
+            {
+                return; // 다른 폴더로 옮겨 감. 이 결과는 버립니다.
             }
 
             foreach (FolderItem subFolder in subFolders)
             {
                 AddRemoteFolderRow(subFolder);
             }
-            await LoadNextRemoteFilesAsync();
+            if (subFolders.Count > 0)
+            {
+                _lastFolderName = subFolders[subFolders.Count - 1].Name;
+            }
+            _hasMoreFolders = subFolders.Count == PageSize; // 꽉 차게 왔으면 더 있을 수 있음
+            if (_hasMoreFolders)
+            {
+                lblStatus.Text = "서버 " + folderPath + "  ·  스크롤하면 폴더를 더 불러옵니다";
+            }
         }
 
         private void AddRemoteFolderRow(FolderItem folder)
@@ -661,43 +782,18 @@ namespace FtpUpdater.Client
             row.DefaultCellStyle.ForeColor = _folderRowColor;
         }
 
-        /// <summary>
-        /// 다음 파일 200개를 불러와 목록 아래에 붙입니다.
-        /// (파일이 수십만 건이어도 한 번에 다 불러오지 않고, 스크롤할 때마다 조금씩 불러옵니다)
-        /// </summary>
-        private async Task LoadNextRemoteFilesAsync()
+        private async Task LoadNextRemoteFilesAsync(string folderPath, int loadNumber)
         {
-            if (_currentRemoteFolder == null || _isLoadingFiles || !_hasMoreFiles)
+            List<FileItem> files = await _api.GetFilesAsync(folderPath, _lastFileName, PageSize);
+            if (loadNumber != _remoteLoadNumber)
             {
-                return;
-            }
-
-            _isLoadingFiles = true;
-            FolderItem folder = _currentRemoteFolder;
-
-            List<FileItem> files;
-            try
-            {
-                files = await _api.GetFilesAsync(folder.Path, _lastFileName, PageSize);
-            }
-            catch (ApiException ex)
-            {
-                AddLog("서버 파일 목록을 불러오지 못했습니다: " + ex.Message);
-                _isLoadingFiles = false;
-                return;
-            }
-
-            if (_currentRemoteFolder != folder)
-            {
-                _isLoadingFiles = false;
-                return;
+                return; // 다른 폴더로 옮겨 감. 이 결과는 버립니다.
             }
 
             foreach (FileItem file in files)
             {
                 AddRemoteFileRow(file);
             }
-
             if (files.Count > 0)
             {
                 _lastFileName = files[files.Count - 1].FileName;
@@ -705,12 +801,11 @@ namespace FtpUpdater.Client
             _hasMoreFiles = files.Count == PageSize; // 꽉 차게 왔으면 더 있을 수 있음
             _loadedFileCount += files.Count;
 
-            lblStatus.Text = "서버 " + folder.Path + "  ·  파일 " + _loadedFileCount.ToString("N0") + "개";
+            lblStatus.Text = "서버 " + folderPath + "  ·  파일 " + _loadedFileCount.ToString("N0") + "개";
             if (_hasMoreFiles)
             {
                 lblStatus.Text += "  ·  스크롤하면 더 불러옵니다";
             }
-            _isLoadingFiles = false;
         }
 
         private void AddRemoteFileRow(FileItem file)
@@ -723,7 +818,7 @@ namespace FtpUpdater.Client
             gridRemote.Rows[rowIndex].Tag = file;
         }
 
-        /// <summary>스크롤이 목록 바닥 근처에 오면 다음 파일들을 불러옵니다.</summary>
+        /// <summary>스크롤이 목록 바닥 근처에 오면 다음 폴더나 파일들을 불러옵니다.</summary>
         private async void gridRemote_Scroll(object? sender, ScrollEventArgs e)
         {
             if (gridRemote.RowCount == 0)
@@ -735,7 +830,7 @@ namespace FtpUpdater.Client
             bool nearBottom = lastVisibleRow >= gridRemote.RowCount - 20;
             if (nearBottom)
             {
-                await LoadNextRemoteFilesAsync();
+                await LoadNextRemoteRowsAsync();
             }
         }
 
@@ -778,15 +873,14 @@ namespace FtpUpdater.Client
             }
             parentNode.Expand();
 
-            foreach (TreeNode childNode in parentNode.Nodes)
+            TreeNode? childNode = FindChildNode(parentNode, subFolder.Path);
+            if (childNode == null)
             {
-                FolderItem? childFolder = childNode.Tag as FolderItem;
-                if (childFolder != null && childFolder.Path == subFolder.Path)
-                {
-                    treeRemote.SelectedNode = childNode;
-                    return;
-                }
+                // 폴더가 많아서 트리는 아직 거기까지 불러오지 않음 → 이 폴더만 맨 위에 넣음
+                childNode = CreateRemoteFolderNode(subFolder);
+                parentNode.Nodes.Insert(0, childNode);
             }
+            treeRemote.SelectedNode = childNode;
         }
 
         private void gridRemote_KeyDown(object? sender, KeyEventArgs e)

@@ -26,22 +26,6 @@ interface StoredFileJpaRepository extends JpaRepository<StoredFileJpaEntity, Lon
     List<StoredFileJpaEntity> findByFolderPathAndFileNameGreaterThanOrderByFileName(String folderPath, String afterName,
                                                                                     Limit limit);
 
-    /** 폴더마다 파일 수. 결과 한 줄 = (폴더, 파일 수) */
-    @Query("""
-            select f.folderPath as folderPath, count(f) as fileCount
-            from StoredFileJpaEntity f
-            where f.folderPath in :folderPaths
-            group by f.folderPath
-            """)
-    List<FolderFileCount> countByFolder(@Param("folderPaths") List<String> folderPaths);
-
-    /** countByFolder 결과 한 줄 */
-    interface FolderFileCount {
-        String getFolderPath();
-
-        long getFileCount();
-    }
-
     /** 폴더 안의 모든 파일 (하위 폴더까지). children 은 "/a/사진/%" 같은 LIKE 패턴 */
     @Query("""
             select f from StoredFileJpaEntity f
@@ -53,6 +37,12 @@ interface StoredFileJpaRepository extends JpaRepository<StoredFileJpaEntity, Lon
     @Modifying
     @Query("delete from StoredFileJpaEntity f where f.folderPath = :folderPath and f.fileName = :fileName")
     int deleteFile(@Param("folderPath") String folderPath, @Param("fileName") String fileName);
+
+    /** 파일 하나의 폴더를 바꿉니다. 바꿨으면 1. 두 사람이 동시에 옮겨도 한쪽만 1 을 받습니다. (파일 수를 두 번 고치지 않게) */
+    @Modifying
+    @Query("update StoredFileJpaEntity f set f.folderPath = :targetFolderPath where f.folderPath = :folderPath and f.fileName = :fileName")
+    int moveFile(@Param("folderPath") String folderPath, @Param("fileName") String fileName,
+                 @Param("targetFolderPath") String targetFolderPath);
 
     // ───────── 저장소 점검용 ─────────
 

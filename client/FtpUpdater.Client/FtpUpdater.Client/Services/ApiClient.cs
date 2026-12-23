@@ -86,11 +86,18 @@ namespace FtpUpdater.Client.Services
 
         // ═════════════════════════ 폴더·파일 목록 ═════════════════════════
 
-        /// <summary>parentPath 바로 아래 폴더들. 맨 위 폴더들은 "/".</summary>
-        public async Task<List<FolderItem>> GetChildFoldersAsync(string parentPath)
+        /// <summary>
+        /// parentPath 바로 아래 폴더를 이름순으로 size 개까지. 맨 위 폴더들은 "/".
+        /// 다음 페이지는 지난 결과의 마지막 폴더 이름을 afterName 으로 넘깁니다. (처음이면 null)
+        /// </summary>
+        public async Task<List<FolderItem>> GetChildFoldersAsync(string parentPath, string? afterName, int size)
         {
-            string url = "/api/folders?parentPath=" + Uri.EscapeDataString(parentPath);
-            HttpResponseMessage response = await GetAsync(url);
+            var query = new List<string>();
+            AddQuery(query, "parentPath", parentPath);
+            AddQuery(query, "afterName", afterName);
+            AddQuery(query, "size", size.ToString());
+
+            HttpResponseMessage response = await GetAsync("/api/folders?" + string.Join("&", query));
             return await ReadBodyAsync<List<FolderItem>>(response);
         }
 
