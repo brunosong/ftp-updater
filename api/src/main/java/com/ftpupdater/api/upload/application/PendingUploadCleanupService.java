@@ -1,7 +1,7 @@
 package com.ftpupdater.api.upload.application;
 
+import com.ftpupdater.api.file.DirectUploadPort;
 import com.ftpupdater.api.upload.application.port.in.CleanUpPendingUploadsUseCase;
-import com.ftpupdater.api.upload.application.port.out.DirectUploadPort;
 import com.ftpupdater.api.upload.application.port.out.PendingUploadPort;
 import com.ftpupdater.api.upload.domain.PendingUpload;
 import org.slf4j.Logger;

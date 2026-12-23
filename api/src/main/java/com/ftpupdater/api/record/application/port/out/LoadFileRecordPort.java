@@ -1,9 +1,8 @@
 package com.ftpupdater.api.record.application.port.out;
 
+import com.ftpupdater.api.record.FileRecord;
 import com.ftpupdater.api.record.application.port.in.FileHistoryCondition;
 import com.ftpupdater.api.record.application.port.in.FileRecordSearchCondition;
-import com.ftpupdater.api.record.FileRecord;
-
 import java.util.List;
 
 /**

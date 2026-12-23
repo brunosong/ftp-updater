@@ -1,8 +1,8 @@
 package com.ftpupdater.api;
 
-import com.ftpupdater.api.upload.application.port.in.Requester;
+import com.ftpupdater.api.common.request.Requester;
+import com.ftpupdater.api.file.FileStorageException;
 import com.ftpupdater.api.upload.application.port.in.UploadFileUseCase;
-import com.ftpupdater.api.upload.application.port.out.FileStorageException;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;

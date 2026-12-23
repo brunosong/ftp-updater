@@ -1,5 +1,6 @@
 package com.ftpupdater.api.upload.adapter.in.web;
 
+import com.ftpupdater.api.file.FilePathRules;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 

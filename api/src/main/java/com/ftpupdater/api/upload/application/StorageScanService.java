@@ -1,11 +1,11 @@
 package com.ftpupdater.api.upload.application;
 
+import com.ftpupdater.api.file.FileCatalogForScan;
+import com.ftpupdater.api.file.StorageListingPort;
 import com.ftpupdater.api.upload.application.port.in.StorageScanAlreadyRunningException;
 import com.ftpupdater.api.upload.application.port.in.StorageScanNotFoundException;
 import com.ftpupdater.api.upload.application.port.in.StorageScanNotSupportedException;
 import com.ftpupdater.api.upload.application.port.in.StorageScanUseCase;
-import com.ftpupdater.api.upload.application.port.out.LoadStoredFilePort;
-import com.ftpupdater.api.upload.application.port.out.StorageListingPort;
 import com.ftpupdater.api.upload.application.port.out.StorageMismatchPort;
 import com.ftpupdater.api.upload.application.port.out.StorageScanPort;
 import com.ftpupdater.api.upload.domain.ScanKind;
@@ -33,16 +33,16 @@ class StorageScanService implements StorageScanUseCase {
     private final Optional<StorageListingPort> storageListingPort;
     private final StorageScanPort scanPort;
     private final StorageMismatchPort mismatchPort;
-    private final LoadStoredFilePort loadStoredFilePort;
+    private final FileCatalogForScan fileCatalog;
     private final StorageScanRunner runner;
 
     StorageScanService(Optional<StorageListingPort> storageListingPort, StorageScanPort scanPort,
-                       StorageMismatchPort mismatchPort, LoadStoredFilePort loadStoredFilePort,
+                       StorageMismatchPort mismatchPort, FileCatalogForScan fileCatalog,
                        StorageScanRunner runner) {
         this.storageListingPort = storageListingPort;
         this.scanPort = scanPort;
         this.mismatchPort = mismatchPort;
-        this.loadStoredFilePort = loadStoredFilePort;
+        this.fileCatalog = fileCatalog;
         this.runner = runner;
     }
 
@@ -78,7 +78,7 @@ class StorageScanService implements StorageScanUseCase {
         if (storageListingPort.isEmpty()) {
             throw new StorageScanNotSupportedException("저장소 점검은 S3 저장소에서만 할 수 있습니다. (app.storage.type: s3)");
         }
-        if (!loadStoredFilePort.sortsNamesByByteOrder()) {
+        if (!fileCatalog.sortsNamesByByteOrder()) {
             throw new StorageScanNotSupportedException(
                     "DB 의 정렬 규칙이 C 가 아니라서 저장소와 이름순을 맞출 수 없습니다. (DB 를 LC_COLLATE 'C' 로 만들어야 함)");
         }

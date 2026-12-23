@@ -1,21 +1,20 @@
 package com.ftpupdater.api.upload.application;
 
+import com.ftpupdater.api.file.FileCatalogForScan;
+import com.ftpupdater.api.file.FolderPaths;
+import com.ftpupdater.api.file.StorageEntry;
+import com.ftpupdater.api.file.StorageListingPage;
+import com.ftpupdater.api.file.StorageListingPort;
+import com.ftpupdater.api.file.StoredFile;
 import com.ftpupdater.api.upload.application.port.in.RunStorageScanUseCase;
-import com.ftpupdater.api.upload.application.port.out.LoadStoredFilePort;
-import com.ftpupdater.api.upload.application.port.out.SaveStoredFilePort;
-import com.ftpupdater.api.upload.application.port.out.StorageListingPage;
-import com.ftpupdater.api.upload.application.port.out.StorageListingPort;
 import com.ftpupdater.api.upload.application.port.out.StorageMismatchPort;
 import com.ftpupdater.api.upload.application.port.out.StorageScanPort;
-import com.ftpupdater.api.upload.domain.FolderPaths;
 import com.ftpupdater.api.upload.domain.MismatchKind;
 import com.ftpupdater.api.upload.domain.ScanKind;
 import com.ftpupdater.api.upload.domain.ScanPhase;
 import com.ftpupdater.api.upload.domain.ScanStatus;
-import com.ftpupdater.api.upload.domain.StorageEntry;
 import com.ftpupdater.api.upload.domain.StorageMismatch;
 import com.ftpupdater.api.upload.domain.StorageScan;
-import com.ftpupdater.api.upload.domain.StoredFile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -65,20 +64,17 @@ class StorageScanRunner implements RunStorageScanUseCase {
     private final Optional<StorageListingPort> storageListingPort;
     private final StorageScanPort scanPort;
     private final StorageMismatchPort mismatchPort;
-    private final LoadStoredFilePort loadStoredFilePort;
-    private final SaveStoredFilePort saveStoredFilePort;
+    private final FileCatalogForScan fileCatalog;
     private final StorageScanProperties properties;
     private final TransactionTemplate transaction;
 
     StorageScanRunner(Optional<StorageListingPort> storageListingPort, StorageScanPort scanPort,
-                      StorageMismatchPort mismatchPort, LoadStoredFilePort loadStoredFilePort,
-                      SaveStoredFilePort saveStoredFilePort, StorageScanProperties properties,
+                      StorageMismatchPort mismatchPort, FileCatalogForScan fileCatalog, StorageScanProperties properties,
                       TransactionTemplate transaction) {
         this.storageListingPort = storageListingPort;
         this.scanPort = scanPort;
         this.mismatchPort = mismatchPort;
-        this.loadStoredFilePort = loadStoredFilePort;
-        this.saveStoredFilePort = saveStoredFilePort;
+        this.fileCatalog = fileCatalog;
         this.properties = properties;
         this.transaction = transaction;
     }
@@ -87,7 +83,7 @@ class StorageScanRunner implements RunStorageScanUseCase {
 
     @Override
     public void startScheduledReconcile() {
-        if (storageListingPort.isEmpty() || !loadStoredFilePort.sortsNamesByByteOrder()) {
+        if (storageListingPort.isEmpty() || !fileCatalog.sortsNamesByByteOrder()) {
             log.debug("저장소 점검을 할 수 없는 환경이라 자동 대사를 건너뜁니다.");
             return;
         }
@@ -215,14 +211,14 @@ class StorageScanRunner implements RunStorageScanUseCase {
 
         Map<String, List<StorageEntry>> entriesByFolder = groupByFolder(scan, entries, found);
         for (Map.Entry<String, List<StorageEntry>> folder : entriesByFolder.entrySet()) {
-            Map<String, StoredFile> listedFiles = loadStoredFilePort.findFilesNamed(folder.getKey(), namesOf(folder.getValue()));
+            Map<String, StoredFile> listedFiles = fileCatalog.findFilesNamed(folder.getKey(), namesOf(folder.getValue()));
             for (StorageEntry entry : folder.getValue()) {
                 compareOne(scan, entry, listedFiles.get(entry.fileName()), changedAfter, found, filesToImport);
             }
         }
 
         if (!filesToImport.isEmpty()) {
-            scan.addImported(saveStoredFilePort.addFilesIfAbsent(filesToImport));
+            scan.addImported(fileCatalog.addFilesIfAbsent(filesToImport));
         }
         saveMismatches(scan, found);
     }
@@ -244,7 +240,7 @@ class StorageScanRunner implements RunStorageScanUseCase {
                 found.add(mismatch(scan, MismatchKind.UNSUPPORTED_NAME, null, childFolderPath + "/", null, null));
             }
         }
-        saveStoredFilePort.addFoldersIfAbsent(supported);
+        fileCatalog.addFoldersIfAbsent(supported);
         saveMismatches(scan, found);
     }
 
@@ -307,7 +303,7 @@ class StorageScanRunner implements RunStorageScanUseCase {
         String afterName = scan.listAfterName();
 
         while (filesChecked < maxFiles && foldersMoved < properties.pageSize()) {
-            List<StoredFile> files = loadStoredFilePort.findFiles(folderPath, afterName, properties.pageSize());
+            List<StoredFile> files = fileCatalog.findFiles(folderPath, afterName, properties.pageSize());
             if (!files.isEmpty()) {
                 checkExistInStorage(scan, folderPath, afterName, files);
                 afterName = files.get(files.size() - 1).fileName();
@@ -347,7 +343,7 @@ class StorageScanRunner implements RunStorageScanUseCase {
         if (!scan.isWholeStorage()) {
             return Optional.empty();
         }
-        return loadStoredFilePort.findNextFolderPath(folderPath);
+        return fileCatalog.findNextFolderPath(folderPath);
     }
 
     /** 목록의 파일들(한 폴더, 이름순)이 저장소에 있는지 봅니다. 없는 것은 "기록 없이 사라짐" */
@@ -370,7 +366,7 @@ class StorageScanRunner implements RunStorageScanUseCase {
 
         // 목록에 한 번 더 묻기: 그 사이에 이 프로그램으로 지웠거나(목록에서도 빠짐) 방금 올린 파일은 빼려고
         Instant changedAfter = Instant.now().minus(properties.recentChangeGrace());
-        Map<String, StoredFile> stillListed = loadStoredFilePort.findFilesNamed(folderPath, missingNames);
+        Map<String, StoredFile> stillListed = fileCatalog.findFilesNamed(folderPath, missingNames);
         List<StorageMismatch> found = new ArrayList<>();
         for (String name : missingNames) {
             StoredFile listed = stillListed.get(name);

@@ -1,7 +1,6 @@
 package com.ftpupdater.api.upload.application.port.out;
 
 import com.ftpupdater.api.upload.domain.PendingUpload;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;

@@ -295,19 +295,24 @@ SELECT * FROM stored_file WHERE folder_path = '/images' AND file_name > :마지�
 flowchart LR
     auth["🔐 auth (인증)<br/>로그인, 토큰 발급, 보안 설정"]
     user["👤 user (사용자)<br/>계정 저장, 비밀번호 확인"]
-    upload["📁 upload (파일)<br/>올리기·내려받기·옮기기·삭제, 목록"]
+    upload["⬆️ upload (올리고 받기)<br/>올리기·내려받기, 저장소 점검"]
+    file["📁 file (파일)<br/>목록·옮기기·삭제, 저장소 접속"]
     record["📝 record (기록)<br/>누가·언제·무엇을 기록, 검색"]
     common["🧰 common (공통)<br/>오류 응답, 요청 로그"]
 
     auth -- "UserAuthentication<br/>(공개 인터페이스만)" --> user
     auth --> common
     upload -- "FileRecorder<br/>(기록 남기기)" --> record
+    upload -- "FileCatalog, 저장소 포트" --> file
+    file -- "FileRecorder" --> record
     upload --> common
+    file --> common
     record --> common
 ```
 
 - `auth` 는 `user` 의 DB 테이블이나 내부 클래스를 **모릅니다.** `user` 가 공개한 `UserAuthentication` 인터페이스만 씁니다.
-- `upload` 는 `record` 가 공개한 `FileRecorder` 로만 기록을 남깁니다. `record` 는 파일을 어떻게 올리고 받는지 모릅니다. "누가"는 Spring Security 가 검증한 토큰에서 바로 꺼냅니다.
+- `upload` 와 `file` 은 `record` 가 공개한 `FileRecorder` 로만 기록을 남깁니다. `record` 는 파일을 어떻게 올리고 받는지 모릅니다. "누가"는 Spring Security 가 검증한 토큰에서 바로 꺼냅니다.
+- 저장소에서 지우기·옮기기는 `file` 이 밖에 공개하지 않습니다. 다른 모듈이 기록 없이 파일을 지울 수 없습니다.
 - 이 규칙은 각 모듈의 `package-info.java` 에 적혀 있고, **테스트(`ModularityTests`)가 자동으로 검사**합니다. 규칙을 어기면 테스트가 실패합니다.
 
 ### 모듈 안쪽: 헥사고날 아키텍처
@@ -557,14 +562,18 @@ ftp-updater/
 │     │  ├─ FileRecord.java, FileAction.java  기록 한 줄, 작업 종류
 │     │  ├─ application/                    FileRecorderService, FileRecordService, 포트
 │     │  └─ adapter/                        FileRecordController (HTTP), DB 저장·검색·파티션
-│     ├─ upload/                         📁 업로드 모듈 (올리기·내려받기·옮기기·삭제, 파일 목록)
-│     │  ├─ domain/                         StoredFile (목록의 파일 한 개) 등
-│     │  ├─ application/                    UploadFileService, DownloadFileService, DeleteFileService,
-│     │  │                                  FileListService, 포트
-│     │  ├─ adapter/in/web/                 FileController 등 (HTTP)
-│     │  ├─ adapter/out/persistence/        DB 저장, 검색 쿼리
-│     │  └─ adapter/out/sftp/               SftpFileStorage (SFTP 저장·읽기·삭제, 서버 지문 확인)
-│     └─ common/                         🧰 공통 (오류 응답, 요청 로그)
+│     ├─ file/                           📁 파일 모듈 (목록, 옮기기, 삭제, 저장소 접속)
+│     │  ├─ FileCatalog.java, Storage*Port.java …  다른 모듈에 공개하는 창구 (package-info.java 에 목록)
+│     │  ├─ application/                    FileListService, MoveService, DeleteFileService, 포트
+│     │  ├─ adapter/in/web/                 FileController (HTTP)
+│     │  ├─ adapter/out/persistence/        파일·폴더 목록 DB
+│     │  └─ adapter/out/sftp/, s3/          저장소 접속 (SFTP: 서버 지문 확인, S3: 허가증 주소)
+│     ├─ upload/                         ⬆️ 업로드 모듈 (올리기, 내려받기, 저장소 점검. 뒤의 둘은 곧 나눔)
+│     │  ├─ application/                    UploadFileService, DirectUploadService, DownloadFileService,
+│     │  │                                  StorageScanService 등, 포트
+│     │  ├─ adapter/in/web/                 Direct...Controller (저장소로 바로), Relay...Controller (서버를 거쳐)
+│     │  └─ adapter/out/ftp/                업체 FTP 로 보내기
+│     └─ common/                         🧰 공통 (오류 응답, 요청 로그, 요청한 사람)
 │
 ├─ admin/                                관리자 웹 페이지 (React): 기록 조회. 지도는 admin/README.md
 │

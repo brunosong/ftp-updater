@@ -1,7 +1,6 @@
 package com.ftpupdater.api.record.application.port.in;
 
 import com.ftpupdater.api.record.FileAction;
-
 import java.time.Instant;
 
 /**

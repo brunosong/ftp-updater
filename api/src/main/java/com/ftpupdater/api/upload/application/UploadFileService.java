@@ -1,15 +1,14 @@
 package com.ftpupdater.api.upload.application;
 
-import com.ftpupdater.api.upload.application.port.in.Requester;
-import com.ftpupdater.api.upload.application.port.in.UploadFileUseCase;
-import com.ftpupdater.api.upload.application.port.out.FileStoragePort;
-import com.ftpupdater.api.upload.application.port.out.LoadStoredFilePort;
-import com.ftpupdater.api.upload.application.port.out.RelayUploadPort;
-import com.ftpupdater.api.record.FileRecorder;
-import com.ftpupdater.api.upload.application.port.out.SaveStoredFilePort;
+import com.ftpupdater.api.common.request.Requester;
+import com.ftpupdater.api.file.FileCatalog;
+import com.ftpupdater.api.file.StorageContentPort;
+import com.ftpupdater.api.file.StoredFile;
 import com.ftpupdater.api.record.FileAction;
 import com.ftpupdater.api.record.FileRecord;
-import com.ftpupdater.api.upload.domain.StoredFile;
+import com.ftpupdater.api.record.FileRecorder;
+import com.ftpupdater.api.upload.application.port.in.UploadFileUseCase;
+import com.ftpupdater.api.upload.application.port.out.RelayUploadPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -35,19 +34,17 @@ class UploadFileService implements UploadFileUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(UploadFileService.class);
 
-    private final FileStoragePort fileStorage;
+    private final StorageContentPort storageContent;
     private final Optional<RelayUploadPort> relayUploadPort; // app.storage.upload-via 가 ftp 일 때만 있음
-    private final LoadStoredFilePort loadStoredFilePort;
-    private final SaveStoredFilePort saveStoredFilePort;
+    private final FileCatalog fileCatalog;
     private final FileRecorder fileRecorder;
 
-    UploadFileService(FileStoragePort fileStorage, Optional<RelayUploadPort> relayUploadPort,
-                      LoadStoredFilePort loadStoredFilePort, SaveStoredFilePort saveStoredFilePort,
+    UploadFileService(StorageContentPort storageContent, Optional<RelayUploadPort> relayUploadPort,
+                      FileCatalog fileCatalog,
                       FileRecorder fileRecorder) {
-        this.fileStorage = fileStorage;
+        this.storageContent = storageContent;
         this.relayUploadPort = relayUploadPort;
-        this.loadStoredFilePort = loadStoredFilePort;
-        this.saveStoredFilePort = saveStoredFilePort;
+        this.fileCatalog = fileCatalog;
         this.fileRecorder = fileRecorder;
     }
 
@@ -55,7 +52,7 @@ class UploadFileService implements UploadFileUseCase {
     public FileRecord upload(Requester requester, String folderPath, String fileName, InputStream content) {
         // 1) 새로 올림인지 덮어씀인지
         FileAction action = FileAction.NEW;
-        if (loadStoredFilePort.findFile(folderPath, fileName).isPresent()) {
+        if (fileCatalog.findFile(folderPath, fileName).isPresent()) {
             action = FileAction.OVERWRITE;
         }
 
@@ -64,7 +61,7 @@ class UploadFileService implements UploadFileUseCase {
         Instant now = Instant.now();
 
         // 3) 목록 고치기
-        saveStoredFilePort.saveFile(new StoredFile(folderPath, fileName, fileSize, now, requester.displayName()));
+        fileCatalog.saveFile(new StoredFile(folderPath, fileName, fileSize, now, requester.displayName()));
 
         // 4) 기록
         FileRecord record = FileRecord.create(requester.username(), requester.displayName(), action,
@@ -80,6 +77,6 @@ class UploadFileService implements UploadFileUseCase {
         if (relayUploadPort.isPresent()) {
             return relayUploadPort.get().save(folderPath, fileName, content);
         }
-        return fileStorage.save(folderPath, fileName, content);
+        return storageContent.save(folderPath, fileName, content);
     }
 }

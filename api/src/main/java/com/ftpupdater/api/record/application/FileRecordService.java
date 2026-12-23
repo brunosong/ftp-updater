@@ -1,11 +1,11 @@
 package com.ftpupdater.api.record.application;
 
+import com.ftpupdater.api.record.FileRecord;
 import com.ftpupdater.api.record.application.port.in.FileHistoryCondition;
 import com.ftpupdater.api.record.application.port.in.FileRecordSearchCondition;
 import com.ftpupdater.api.record.application.port.in.InvalidRecordSearchException;
 import com.ftpupdater.api.record.application.port.in.SearchFileRecordsUseCase;
 import com.ftpupdater.api.record.application.port.out.LoadFileRecordPort;
-import com.ftpupdater.api.record.FileRecord;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

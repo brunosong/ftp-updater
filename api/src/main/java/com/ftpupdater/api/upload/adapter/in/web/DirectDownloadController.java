@@ -1,7 +1,9 @@
 package com.ftpupdater.api.upload.adapter.in.web;
 
+import com.ftpupdater.api.common.request.ClientVersionHeader;
+import com.ftpupdater.api.common.request.Requester;
+import com.ftpupdater.api.common.request.RequesterReader;
 import com.ftpupdater.api.upload.application.port.in.DownloadFileUseCase;
-import com.ftpupdater.api.upload.application.port.in.Requester;
 import com.ftpupdater.api.upload.application.port.in.StartedDownload;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -38,11 +40,7 @@ class DirectDownloadController {
             @RequestBody @Valid StartDownloadRequest request,
             @RequestHeader(value = ClientVersionHeader.NAME, required = false) String clientVersion,
             HttpServletRequest httpRequest) {
-        Requester requester = new Requester(
-                jwt.getSubject(),               // 누가: 토큰의 아이디
-                jwt.getClaimAsString("name"),   // 누가: 토큰의 이름
-                httpRequest.getRemoteAddr(),    // 어디서: 접속 IP
-                ClientVersionHeader.shorten(clientVersion));
+        Requester requester = RequesterReader.read(jwt, clientVersion, httpRequest);
         StartedDownload started = downloadFileUseCase.startDirect(requester, request.folderPath(), request.fileName());
         return StartDownloadResponse.from(started);
     }

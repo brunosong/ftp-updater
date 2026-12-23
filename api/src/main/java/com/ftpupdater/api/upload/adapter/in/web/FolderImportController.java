@@ -1,5 +1,6 @@
 package com.ftpupdater.api.upload.adapter.in.web;
 
+import com.ftpupdater.api.file.FilePathRules;
 import com.ftpupdater.api.upload.application.port.in.StorageScanUseCase;
 import com.ftpupdater.api.upload.domain.ScanKind;
 import com.ftpupdater.api.upload.domain.StorageScan;

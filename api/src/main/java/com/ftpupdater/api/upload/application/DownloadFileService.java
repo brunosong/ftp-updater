@@ -1,17 +1,17 @@
 package com.ftpupdater.api.upload.application;
 
-import com.ftpupdater.api.upload.application.port.in.DownloadFileUseCase;
-import com.ftpupdater.api.upload.application.port.in.Requester;
-import com.ftpupdater.api.upload.application.port.in.StartedDownload;
-import com.ftpupdater.api.upload.application.port.in.StoredFileNotFoundException;
-import com.ftpupdater.api.upload.application.port.out.DirectDownloadPort;
-import com.ftpupdater.api.upload.application.port.out.DirectDownloadTarget;
-import com.ftpupdater.api.upload.application.port.out.FileStoragePort;
-import com.ftpupdater.api.upload.application.port.out.LoadStoredFilePort;
-import com.ftpupdater.api.record.FileRecorder;
+import com.ftpupdater.api.common.request.Requester;
+import com.ftpupdater.api.file.DirectDownloadPort;
+import com.ftpupdater.api.file.DirectDownloadTarget;
+import com.ftpupdater.api.file.FileCatalog;
+import com.ftpupdater.api.file.StorageContentPort;
+import com.ftpupdater.api.file.StoredFile;
+import com.ftpupdater.api.file.StoredFileNotFoundException;
 import com.ftpupdater.api.record.FileAction;
 import com.ftpupdater.api.record.FileRecord;
-import com.ftpupdater.api.upload.domain.StoredFile;
+import com.ftpupdater.api.record.FileRecorder;
+import com.ftpupdater.api.upload.application.port.in.DownloadFileUseCase;
+import com.ftpupdater.api.upload.application.port.in.StartedDownload;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -39,22 +39,22 @@ class DownloadFileService implements DownloadFileUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(DownloadFileService.class);
 
-    private final FileStoragePort fileStorage;
+    private final StorageContentPort storageContent;
     private final Optional<DirectDownloadPort> directDownloadPort; // 저장소가 SFTP 이면 비어 있음
-    private final LoadStoredFilePort loadStoredFilePort;
+    private final FileCatalog fileCatalog;
     private final FileRecorder fileRecorder;
 
-    DownloadFileService(FileStoragePort fileStorage, Optional<DirectDownloadPort> directDownloadPort,
-                        LoadStoredFilePort loadStoredFilePort, FileRecorder fileRecorder) {
-        this.fileStorage = fileStorage;
+    DownloadFileService(StorageContentPort storageContent, Optional<DirectDownloadPort> directDownloadPort,
+                        FileCatalog fileCatalog, FileRecorder fileRecorder) {
+        this.storageContent = storageContent;
         this.directDownloadPort = directDownloadPort;
-        this.loadStoredFilePort = loadStoredFilePort;
+        this.fileCatalog = fileCatalog;
         this.fileRecorder = fileRecorder;
     }
 
     @Override
     public StoredFile findFile(String folderPath, String fileName) {
-        return loadStoredFilePort.findFile(folderPath, fileName)
+        return fileCatalog.findFile(folderPath, fileName)
                 .orElseThrow(() -> new StoredFileNotFoundException(folderPath, fileName));
     }
 
@@ -64,7 +64,7 @@ class DownloadFileService implements DownloadFileUseCase {
         StoredFile file = findFile(folderPath, fileName);
 
         // 2) 저장소에서 읽어서 보내기
-        fileStorage.read(folderPath, fileName, out);
+        storageContent.read(folderPath, fileName, out);
 
         // 3) 기록
         FileRecord saved = saveDownloadRecord(requester, file);

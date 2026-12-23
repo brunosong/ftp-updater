@@ -1,6 +1,8 @@
 package com.ftpupdater.api.upload.application.port.in;
 
+import com.ftpupdater.api.common.request.Requester;
 import com.ftpupdater.api.record.FileRecord;
+
 
 /**
  * [입력 포트] 직접 올리기: 파일 내용은 앱 → 저장소로 바로 가고, 서버는 허락·확인·기록만 합니다.

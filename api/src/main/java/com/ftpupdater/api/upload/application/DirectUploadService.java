@@ -1,24 +1,23 @@
 package com.ftpupdater.api.upload.application;
 
+import com.ftpupdater.api.common.request.Requester;
+import com.ftpupdater.api.file.DirectUploadPort;
+import com.ftpupdater.api.file.DirectUploadTarget;
+import com.ftpupdater.api.file.FileCatalog;
+import com.ftpupdater.api.file.FileStorageException;
+import com.ftpupdater.api.file.StoredFile;
+import com.ftpupdater.api.record.FileAction;
+import com.ftpupdater.api.record.FileRecord;
+import com.ftpupdater.api.record.FileRecorder;
 import com.ftpupdater.api.upload.application.port.in.DirectUploadUseCase;
 import com.ftpupdater.api.upload.application.port.in.FileTooLargeException;
-import com.ftpupdater.api.upload.application.port.in.Requester;
 import com.ftpupdater.api.upload.application.port.in.StartedUpload;
 import com.ftpupdater.api.upload.application.port.in.UploadNotFoundException;
 import com.ftpupdater.api.upload.application.port.in.UploadNotReceivedException;
 import com.ftpupdater.api.upload.application.port.in.UploadNotYoursException;
-import com.ftpupdater.api.upload.application.port.out.DirectUploadPort;
-import com.ftpupdater.api.upload.application.port.out.DirectUploadTarget;
-import com.ftpupdater.api.upload.application.port.out.FileStorageException;
-import com.ftpupdater.api.upload.application.port.out.LoadStoredFilePort;
 import com.ftpupdater.api.upload.application.port.out.PendingUploadPort;
 import com.ftpupdater.api.upload.application.port.out.RelayUploadPort;
-import com.ftpupdater.api.record.FileRecorder;
-import com.ftpupdater.api.upload.application.port.out.SaveStoredFilePort;
-import com.ftpupdater.api.record.FileAction;
-import com.ftpupdater.api.record.FileRecord;
 import com.ftpupdater.api.upload.domain.PendingUpload;
-import com.ftpupdater.api.upload.domain.StoredFile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -65,18 +64,15 @@ class DirectUploadService implements DirectUploadUseCase {
     private final Optional<DirectUploadPort> directUploadPort;
     private final Optional<RelayUploadPort> relayUploadPort;
     private final PendingUploadPort pendingUploadPort;
-    private final LoadStoredFilePort loadStoredFilePort;
-    private final SaveStoredFilePort saveStoredFilePort;
+    private final FileCatalog fileCatalog;
     private final FileRecorder fileRecorder;
 
     DirectUploadService(Optional<DirectUploadPort> directUploadPort, Optional<RelayUploadPort> relayUploadPort,
-                        PendingUploadPort pendingUploadPort, LoadStoredFilePort loadStoredFilePort,
-                        SaveStoredFilePort saveStoredFilePort, FileRecorder fileRecorder) {
+                        PendingUploadPort pendingUploadPort, FileCatalog fileCatalog, FileRecorder fileRecorder) {
         this.directUploadPort = directUploadPort;
         this.relayUploadPort = relayUploadPort;
         this.pendingUploadPort = pendingUploadPort;
-        this.loadStoredFilePort = loadStoredFilePort;
-        this.saveStoredFilePort = saveStoredFilePort;
+        this.fileCatalog = fileCatalog;
         this.fileRecorder = fileRecorder;
     }
 
@@ -136,14 +132,14 @@ class DirectUploadService implements DirectUploadUseCase {
 
         // 4) 진짜 자리로
         FileAction action = FileAction.NEW;
-        if (loadStoredFilePort.findFile(pending.folderPath(), pending.fileName()).isPresent()) {
+        if (fileCatalog.findFile(pending.folderPath(), pending.fileName()).isPresent()) {
             action = FileAction.OVERWRITE;
         }
         moveIntoPlaceOrRestore(storage, pending);
 
         // 5) 목록, 기록
         Instant completedAt = Instant.now();
-        saveStoredFilePort.saveFile(new StoredFile(pending.folderPath(), pending.fileName(), pending.fileSize(),
+        fileCatalog.saveFile(new StoredFile(pending.folderPath(), pending.fileName(), pending.fileSize(),
                 completedAt, requester.displayName()));
         FileRecord record = FileRecord.create(requester.username(), requester.displayName(), action,
                 pending.folderPath(), pending.fileName(), pending.fileSize(),

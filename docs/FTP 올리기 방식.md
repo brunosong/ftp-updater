@@ -141,12 +141,12 @@ kim 이 `홍보.mp4` 를 `/영상/2026` 폴더에 올린다. (`base-path` 비움
 
 ## 9. 관련 코드
 
-| 하는 일 | 파일 (`api/src/main/java/com/ftpupdater/api/upload/`) |
+| 하는 일 | 파일 (`api/src/main/java/com/ftpupdater/api/upload/`. `file/` 로 시작하는 것은 `com/ftpupdater/api/file/`) |
 |---|---|
 | FTP 로 보내기 | `adapter/out/ftp/FtpFileUploader.java` |
 | 설정 | `adapter/out/ftp/FtpProperties.java` |
-| 포트 | `application/port/out/RelayUploadPort.java`, `StorageFileStatePort.java` |
-| S3 에 상태 묻기 | `adapter/out/s3/S3FileStorage.java` 의 `findState` |
+| 포트 | `application/port/out/RelayUploadPort.java`, `file/StorageFileStatePort.java` |
+| S3 에 상태 묻기 | `file/adapter/out/s3/S3FileStorage.java` 의 `findState` |
 | 테스트용 사고 흉내 | `api/src/test/.../TestFtpProxy.java` |
 | 길 고르기 (저장) | `application/UploadFileService.java` |
 | "서버로 보내세요" 답하기 | `application/DirectUploadService.java` 의 `start` |

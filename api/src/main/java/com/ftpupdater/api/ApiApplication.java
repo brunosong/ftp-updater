@@ -12,7 +12,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * 구조 (Spring Modulith): 이 패키지 바로 아래의 패키지 하나하나가 "모듈"입니다.
  *   - user   : 사용자 계정 (계정 저장, 비밀번호 확인)
  *   - auth   : 로그인과 토큰(JWT) 발급, API 보안 설정
- *   - upload : 파일 올리기·내려받기·옮기기·삭제, 파일 목록, 저장소 점검
+ *   - file   : 파일 목록, 옮기기, 삭제, 저장소(SFTP, S3) 접속
+ *   - upload : 올리기, 내려받기, 저장소 점검
  *   - record : 기록 남기기와 검색 (누가·언제·무엇을·어디에·어떻게)
  *   - common : 여러 모듈이 같이 쓰는 것 (오류 응답 형식, 요청 로그)
  *

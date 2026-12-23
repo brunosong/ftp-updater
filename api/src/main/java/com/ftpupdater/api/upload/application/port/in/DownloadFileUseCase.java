@@ -1,7 +1,7 @@
 package com.ftpupdater.api.upload.application.port.in;
 
-import com.ftpupdater.api.upload.domain.StoredFile;
-
+import com.ftpupdater.api.common.request.Requester;
+import com.ftpupdater.api.file.StoredFile;
 import java.io.OutputStream;
 
 /**

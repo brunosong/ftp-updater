@@ -1,10 +1,10 @@
 package com.ftpupdater.api.upload.adapter.out.ftp;
 
-import com.ftpupdater.api.upload.application.port.out.FileStorageException;
+import com.ftpupdater.api.file.FileStorageException;
+import com.ftpupdater.api.file.StorageBusyException;
+import com.ftpupdater.api.file.StorageFileState;
+import com.ftpupdater.api.file.StorageFileStatePort;
 import com.ftpupdater.api.upload.application.port.out.RelayUploadPort;
-import com.ftpupdater.api.upload.application.port.out.StorageBusyException;
-import com.ftpupdater.api.upload.application.port.out.StorageFileState;
-import com.ftpupdater.api.upload.application.port.out.StorageFileStatePort;
 import org.apache.commons.net.ftp.FTP;
 import org.apache.commons.net.ftp.FTPClient;
 import org.apache.commons.net.ftp.FTPReply;

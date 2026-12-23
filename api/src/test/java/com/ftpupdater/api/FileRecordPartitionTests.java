@@ -1,8 +1,8 @@
 package com.ftpupdater.api;
 
-import com.ftpupdater.api.record.FileRecorder;
 import com.ftpupdater.api.record.FileAction;
 import com.ftpupdater.api.record.FileRecord;
+import com.ftpupdater.api.record.FileRecorder;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

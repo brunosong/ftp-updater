@@ -1,7 +1,6 @@
 package com.ftpupdater.api.upload.adapter.in.web;
 
 import com.ftpupdater.api.upload.application.port.in.StartedUpload;
-
 import java.time.Instant;
 
 /**

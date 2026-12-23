@@ -1,11 +1,11 @@
 package com.ftpupdater.api.record.adapter.out.persistence;
 
+import com.ftpupdater.api.record.FileRecord;
 import com.ftpupdater.api.record.application.port.in.FileHistoryCondition;
 import com.ftpupdater.api.record.application.port.in.FileRecordPosition;
 import com.ftpupdater.api.record.application.port.in.FileRecordSearchCondition;
 import com.ftpupdater.api.record.application.port.out.LoadFileRecordPort;
 import com.ftpupdater.api.record.application.port.out.SaveFileRecordPort;
-import com.ftpupdater.api.record.FileRecord;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import org.springframework.stereotype.Component;

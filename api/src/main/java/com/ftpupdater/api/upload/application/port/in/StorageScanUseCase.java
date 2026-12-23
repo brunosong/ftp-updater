@@ -3,7 +3,6 @@ package com.ftpupdater.api.upload.application.port.in;
 import com.ftpupdater.api.upload.domain.ScanKind;
 import com.ftpupdater.api.upload.domain.StorageMismatch;
 import com.ftpupdater.api.upload.domain.StorageScan;
-
 import java.util.List;
 
 /**

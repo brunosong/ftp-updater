@@ -1,10 +1,12 @@
 package com.ftpupdater.api.upload.adapter.in.web;
 
+import com.ftpupdater.api.common.request.ClientVersionHeader;
+import com.ftpupdater.api.common.request.Requester;
+import com.ftpupdater.api.common.request.RequesterReader;
+import com.ftpupdater.api.record.FileRecord;
 import com.ftpupdater.api.record.FileRecordResponse;
 import com.ftpupdater.api.upload.application.port.in.DirectUploadUseCase;
-import com.ftpupdater.api.upload.application.port.in.Requester;
 import com.ftpupdater.api.upload.application.port.in.StartedUpload;
-import com.ftpupdater.api.record.FileRecord;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
@@ -43,7 +45,7 @@ class DirectUploadController {
             @RequestBody @Valid StartUploadRequest request,
             @RequestHeader(value = ClientVersionHeader.NAME, required = false) String clientVersion,
             HttpServletRequest httpRequest) {
-        Requester requester = toRequester(jwt, clientVersion, httpRequest);
+        Requester requester = RequesterReader.read(jwt, clientVersion, httpRequest);
         StartedUpload started = directUploadUseCase.start(requester, request.folderPath(), request.fileName(),
                 request.fileSize());
         return StartUploadResponse.from(started);
@@ -55,17 +57,8 @@ class DirectUploadController {
             @PathVariable String uploadId,
             @RequestHeader(value = ClientVersionHeader.NAME, required = false) String clientVersion,
             HttpServletRequest httpRequest) {
-        Requester requester = toRequester(jwt, clientVersion, httpRequest);
+        Requester requester = RequesterReader.read(jwt, clientVersion, httpRequest);
         FileRecord record = directUploadUseCase.complete(requester, uploadId);
         return FileRecordResponse.from(record);
-    }
-
-    /** 요청한 사람: "누가"는 토큰에서, "어디서"는 접속 IP에서 꺼냅니다. (FileController 와 같음) */
-    private static Requester toRequester(Jwt jwt, String clientVersion, HttpServletRequest httpRequest) {
-        return new Requester(
-                jwt.getSubject(),
-                jwt.getClaimAsString("name"),
-                httpRequest.getRemoteAddr(),
-                ClientVersionHeader.shorten(clientVersion));
     }
 }
