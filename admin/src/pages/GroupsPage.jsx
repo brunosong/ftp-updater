@@ -2,8 +2,9 @@
 // 폴더 권한을 만들고 고치는 일은 폴더 권한 화면(pages/PermissionsPage.jsx)에서 합니다.
 //
 //   [그룹] 탭      왼쪽   : 그룹 목록, 새 그룹 칸, [더 보기]   (components/NameList.jsx)
-//                  오른쪽 : 고른 그룹의 사람 표, [사용자 선택]          (components/GroupMembers.jsx, UserPicker.jsx)
-//                           그룹이 가진 폴더 권한, [폴더 권한 선택]     (components/GroupPermissions.jsx, PermissionPicker.jsx)
+//                  오른쪽 : 고른 그룹. 안에 탭이 둘
+//                           [폴더 권한] 그룹이 가진 권한, [폴더 권한 선택]  (components/GroupPermissions.jsx, PermissionPicker.jsx)
+//                           [사람]      그룹의 사람, [사용자 선택]          (components/GroupMembers.jsx, UserPicker.jsx)
 //   [변경 기록] 탭 그룹을 만들고 이름을 바꾸고 지운 것, 사람과 권한을 넣고 뺀 것 (components/ChangeHistory.jsx)
 //
 // 고른 그룹(selectedGroup)은 App.jsx 가 기억합니다. 그래서 다른 화면에 갔다 와도 그대로입니다.
@@ -26,8 +27,15 @@ const TABS = [
   { id: 'changes', label: '변경 기록' },
 ];
 
+// 고른 그룹 안의 탭
+const DETAIL_TABS = [
+  { id: 'permissions', label: '폴더 권한' },
+  { id: 'members', label: '사람' },
+];
+
 export default function GroupsPage({ selectedGroup, onSelectGroup, onSelectPermission }) {
   const [tab, setTab] = useState('groups'); // 지금 보는 탭 (TABS 의 id)
+  const [detailTab, setDetailTab] = useState('permissions'); // 고른 그룹에서 보는 탭 (DETAIL_TABS 의 id). 다른 그룹을 골라도 그대로
   const [groups, setGroups] = useState([]);
   const [hasMoreGroups, setHasMoreGroups] = useState(false);
   const [members, setMembers] = useState([]);
@@ -206,16 +214,18 @@ export default function GroupsPage({ selectedGroup, onSelectGroup, onSelectPermi
               </div>
             </div>
 
+            <Tabs tabs={DETAIL_TABS} current={detailTab} onChange={setDetailTab} />
             {/* key: 다른 그룹을 고르면 열어 둔 칸을 닫음 */}
-            <h3>폴더 권한</h3>
-            <GroupPermissions key={'permissions-' + selectedGroup.id} groupName={selectedGroup.name} permissions={permissions}
-                              loading={loading} onGrant={handleGrant} onRevoke={handleRevoke}
-                              onOpenPermission={onSelectPermission} />
-
-            <h3>사람</h3>
-            <GroupMembers key={'members-' + selectedGroup.id} groupName={selectedGroup.name} members={members} loading={loading}
-                          hasMore={hasMoreMembers} onLoadMore={() => run(loadMoreMembers)}
-                          onAdd={handleAddMember} onRemove={handleRemoveMember} />
+            {detailTab === 'permissions' && (
+              <GroupPermissions key={selectedGroup.id} groupName={selectedGroup.name} permissions={permissions}
+                                loading={loading} onGrant={handleGrant} onRevoke={handleRevoke}
+                                onOpenPermission={onSelectPermission} />
+            )}
+            {detailTab === 'members' && (
+              <GroupMembers key={selectedGroup.id} groupName={selectedGroup.name} members={members} loading={loading}
+                            hasMore={hasMoreMembers} onLoadMore={() => run(loadMoreMembers)}
+                            onAdd={handleAddMember} onRemove={handleRemoveMember} />
+            )}
           </section>
         )}
       </div>

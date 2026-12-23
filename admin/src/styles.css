@@ -662,6 +662,11 @@ input[type='checkbox'] {
   border-bottom: 1px solid var(--line);
 }
 
+/* 고른 그룹 안의 탭 (pages/GroupsPage.jsx) */
+.group-detail .tabs {
+  margin-bottom: 16px;
+}
+
 .tab {
   height: 38px;
   border: none;
