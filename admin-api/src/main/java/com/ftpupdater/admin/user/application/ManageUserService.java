@@ -1,8 +1,9 @@
 package com.ftpupdater.admin.user.application;
 
+import com.ftpupdater.admin.common.request.Operator;
 import com.ftpupdater.admin.user.application.port.in.CannotDisableSelfException;
+import com.ftpupdater.admin.user.application.port.in.CannotRevokeSelfException;
 import com.ftpupdater.admin.user.application.port.in.ManageUserUseCase;
-import com.ftpupdater.admin.user.application.port.in.Operator;
 import com.ftpupdater.admin.user.application.port.in.PasswordIssued;
 import com.ftpupdater.admin.user.application.port.in.UserNotFoundException;
 import com.ftpupdater.admin.user.application.port.in.UsernameTakenException;
@@ -21,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 
 /**
- * [유스케이스 구현] 계정 추가, 비활성화·활성화, 비밀번호 초기화.
+ * [유스케이스 구현] 계정 추가, 비활성화·활성화, 관리자 정하기, 비밀번호 초기화.
  * 계정 변경과 변경 기록은 한 트랜잭션입니다. 둘 다 되거나 둘 다 안 됩니다.
  */
 @Service
@@ -72,6 +73,21 @@ class ManageUserService implements ManageUserUseCase {
     @Transactional
     public UserAccount enable(Operator operator, long userId) {
         return changeEnabled(operator, findUser(userId), true, UserChangeAction.ENABLE);
+    }
+
+    @Override
+    @Transactional
+    public UserAccount changeAdmin(Operator operator, long userId, boolean admin) {
+        UserAccount user = findUser(userId);
+        if (!admin && user.username().equals(operator.username())) {
+            throw new CannotRevokeSelfException();
+        }
+        boolean changed = saveUserAccountPort.changeAdmin(userId, admin);
+        if (changed) {
+            UserChangeAction action = admin ? UserChangeAction.GRANT_ADMIN : UserChangeAction.REVOKE_ADMIN;
+            recordChange(operator, action, user);
+        }
+        return findUser(userId);
     }
 
     @Override

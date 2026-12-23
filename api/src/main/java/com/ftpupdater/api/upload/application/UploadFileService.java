@@ -1,5 +1,7 @@
 package com.ftpupdater.api.upload.application;
 
+import com.ftpupdater.api.permission.FolderAction;
+import com.ftpupdater.api.permission.FolderAccess;
 import com.ftpupdater.api.common.request.Requester;
 import com.ftpupdater.api.file.FileCatalog;
 import com.ftpupdater.api.file.StorageContentPort;
@@ -20,7 +22,7 @@ import java.util.Optional;
 /**
  * [유스케이스 구현] 파일 올리기.
  *
- * 순서:
+ * 순서: (맨 먼저 올릴 권한이 있는지 확인)
  *   1) 목록(DB)에 같은 파일이 있는지 봅니다. → 있으면 "덮어씀", 없으면 "새로 올림"
  *   2) 받은 내용을 저장합니다. 올리기를 FTP 로 하는 설정이면 FTP 서버로, 아니면 저장소(SFTP)로.
  *   3) 목록(DB)에 파일을 넣거나 고칩니다.
@@ -38,18 +40,21 @@ class UploadFileService implements UploadFileUseCase {
     private final Optional<RelayUploadPort> relayUploadPort; // app.storage.upload-via 가 ftp 일 때만 있음
     private final FileCatalog fileCatalog;
     private final FileRecorder fileRecorder;
+    private final FolderAccess folderAccess;
 
     UploadFileService(StorageContentPort storageContent, Optional<RelayUploadPort> relayUploadPort,
-                      FileCatalog fileCatalog,
-                      FileRecorder fileRecorder) {
+                      FileCatalog fileCatalog, FileRecorder fileRecorder, FolderAccess folderAccess) {
         this.storageContent = storageContent;
         this.relayUploadPort = relayUploadPort;
         this.fileCatalog = fileCatalog;
         this.fileRecorder = fileRecorder;
+        this.folderAccess = folderAccess;
     }
 
     @Override
     public FileRecord upload(Requester requester, String folderPath, String fileName, InputStream content) {
+        folderAccess.check(requester.username(), folderPath, FolderAction.UPLOAD);
+
         // 1) 새로 올림인지 덮어씀인지
         FileAction action = FileAction.NEW;
         if (fileCatalog.findFile(folderPath, fileName).isPresent()) {

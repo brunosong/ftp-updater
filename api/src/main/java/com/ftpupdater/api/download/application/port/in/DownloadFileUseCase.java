@@ -16,7 +16,7 @@ public interface DownloadFileUseCase {
      *
      * @throws StoredFileNotFoundException 목록에 없을 때
      */
-    StoredFile findFile(String folderPath, String fileName);
+    StoredFile findFile(Requester requester, String folderPath, String fileName);
 
     /**
      * 파일 내용을 out 으로 보냅니다. (메모리에 다 올리지 않고 읽는 대로 보냄)

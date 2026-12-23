@@ -94,6 +94,7 @@ class S3DirectUploadApiTests {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        TestPermissions.allowEverything(jdbc, "kim", "lee", "hong", "park", "boss");
         folder = "/s3-" + UUID.randomUUID().toString().substring(0, 8);
     }
 
@@ -288,6 +289,18 @@ class S3DirectUploadApiTests {
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/files").with(loggedInAs("kim")).param("folderPath", folder))
                 .andExpect(jsonPath("$").isEmpty());
+        assertThat(recordCount()).isZero();
+    }
+
+    @Test
+    void 올리는_사이에_권한을_빼면_완료하지_못한다() throws Exception {
+        TestPermissions.allow(jdbc, "leaving", folder, true, false);
+        String[] upload = start("leaving", "a.txt", 3);
+        assertThat(putToStorage(upload[1], bytes("abc"))).isEqualTo(200);
+
+        TestPermissions.removeAll(jdbc, "leaving");
+        mvc.perform(post("/api/uploads/" + upload[0] + "/complete").with(loggedInAs("leaving")))
+                .andExpect(status().isForbidden());
         assertThat(recordCount()).isZero();
     }
 }

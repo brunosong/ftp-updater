@@ -1,0 +1,37 @@
+package com.ftpupdater.api;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/**
+ * 테스트용 폴더 권한. 허용하지 않은 폴더는 막히므로, 권한이 주제가 아닌 테스트는 먼저 모든 폴더를 허용하고 시작합니다.
+ */
+final class TestPermissions {
+
+    private TestPermissions() {
+    }
+
+    /** 이 사람들에게 모든 폴더에서 모든 일을 허용합니다. */
+    static void allowEverything(JdbcTemplate jdbc, String... usernames) {
+        for (String username : usernames) {
+            allow(jdbc, username, "/", true, true);
+        }
+    }
+
+    /** 이 사람만 있는 그룹을 만들어 폴더 하나를 허용합니다. 이미 허용했으면 새 값으로 바꿉니다. */
+    static void allow(JdbcTemplate jdbc, String username, String folderPath, boolean canUpload, boolean canChange) {
+        jdbc.update("INSERT INTO app_user (username, password_hash, display_name, enabled, admin, created_at) "
+                + "VALUES (?, 'hash', ?, true, false, now()) ON CONFLICT DO NOTHING", username, username + "님");
+        jdbc.update("INSERT INTO user_group (name, created_at) VALUES (?, now()) ON CONFLICT DO NOTHING", "test-" + username);
+        long groupId = jdbc.queryForObject("SELECT id FROM user_group WHERE name = ?", Long.class, "test-" + username);
+        jdbc.update("INSERT INTO user_group_member (group_id, username) VALUES (?, ?) ON CONFLICT DO NOTHING", groupId, username);
+        jdbc.update("INSERT INTO folder_permission (group_id, folder_path, can_upload, can_change) VALUES (?, ?, ?, ?) "
+                + "ON CONFLICT (group_id, folder_path) DO UPDATE SET can_upload = excluded.can_upload, can_change = excluded.can_change",
+                groupId, folderPath, canUpload, canChange);
+    }
+
+    /** 이 사람에게 허용한 폴더를 모두 뺍니다. */
+    static void removeAll(JdbcTemplate jdbc, String username) {
+        jdbc.update("DELETE FROM folder_permission WHERE group_id IN "
+                + "(SELECT group_id FROM user_group_member WHERE username = ?)", username);
+    }
+}

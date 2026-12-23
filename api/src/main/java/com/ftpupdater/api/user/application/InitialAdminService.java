@@ -43,10 +43,11 @@ class InitialAdminService implements CreateInitialAdminUseCase {
         markAsAdminIfNeeded(username);
     }
 
-    /** 최초 관리자 계정이 이미 있는데 관리자 표시가 없으면 붙입니다. */
+    /** 쓸 수 있는 관리자가 한 명도 없으면 최초 관리자 계정에 관리자 표시를 붙입니다.
+     *  관리자가 있으면 그대로 둡니다. 관리자 페이지에서 뺀 관리자 역할이 서버를 다시 켤 때 되살아나지 않게 하려는 것입니다. */
     private void markAsAdminIfNeeded(String username) {
         Optional<User> found = loadUserPort.findByUsername(username);
-        if (found.isEmpty() || found.get().isAdmin()) {
+        if (found.isEmpty() || loadUserPort.existsActiveAdmin()) {
             return;
         }
         User user = found.get();

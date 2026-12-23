@@ -21,7 +21,7 @@
  * 일부러 공개하지 않는 것: 저장소에서 지우기·옮기기, 목록에서 빼기·옮기기.
  *   다른 모듈이 부를 수 있으면 기록 없이 파일이 사라질 수 있습니다. 이 모듈만 하고 언제나 기록을 남깁니다.
  *
- * 다른 모듈 사용: record 의 공개 창구(FileRecorder)로 기록을 남깁니다. (common 은 오류 응답, 요청한 사람)
+ * 다른 모듈 사용: 폴더 권한(permission 의 FolderAccess)을 먼저 확인하고, record 의 공개 창구(FileRecorder)로 기록을 남깁니다. (common 은 오류 응답, 요청한 사람)
  *
  * 안쪽 구조 (헥사고날):
  *   domain/                    PendingDelete (지우는 중인 파일)
@@ -33,7 +33,7 @@
  *   adapter/out/sftp/          저장소가 SFTP(NAS)일 때
  *   adapter/out/s3/            저장소가 S3 일 때
  */
-@ApplicationModule(displayName = "파일 (목록·옮기기·삭제·저장소)", allowedDependencies = {"record", "common"})
+@ApplicationModule(displayName = "파일 (목록·옮기기·삭제·저장소)", allowedDependencies = {"record", "permission", "common"})
 package com.ftpupdater.api.file;
 
 import org.springframework.modulith.ApplicationModule;

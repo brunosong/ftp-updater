@@ -1,5 +1,7 @@
 package com.ftpupdater.api.download.application;
 
+import com.ftpupdater.api.permission.FolderAction;
+import com.ftpupdater.api.permission.FolderAccess;
 import com.ftpupdater.api.common.request.Requester;
 import com.ftpupdater.api.file.DirectDownloadPort;
 import com.ftpupdater.api.file.DirectDownloadTarget;
@@ -24,7 +26,7 @@ import java.util.Optional;
  * [유스케이스 구현] 파일 내려받기.
  *
  * 직접 (S3, startDirect): 파일 내용이 이 서버를 지나가지 않습니다.
- *   1) 목록(DB)에 있는 파일인지 확인 (없으면 StoredFileNotFoundException. 목록에 없는 파일의 주소는 만들지 않음)
+ *   1) 받을 권한이 있는지, 목록(DB)에 있는 파일인지 확인 (없으면 StoredFileNotFoundException. 목록에 없는 파일의 주소는 만들지 않음)
  *   2) 그 파일 하나를 GET 할 수 있는 허가증 주소를 만듦 (짧게, 기본 5분)
  *   3) 주소를 내주는 이 순간에 기록을 남김
  *      왜 이때인가: 주소는 이 서버만 만들 수 있으니, "주소를 받은 사람" = "받을 수 있게 된 사람"입니다.
@@ -32,7 +34,7 @@ import java.util.Optional;
  *      "받기 시작했지만 끝까지 받았는지는 모름"이 낫습니다.
  *
  * 중계 (SFTP 또는 예전 앱, download):
- *   1) 목록에 있는지 확인  2) 저장소에서 읽어서 그대로 흘려보냄  3) 끝까지 보냈으면 기록
+ *   1) 권한이 있는지, 목록에 있는지 확인  2) 저장소에서 읽어서 그대로 흘려보냄  3) 끝까지 보냈으면 기록
  */
 @Service
 class DownloadFileService implements DownloadFileUseCase {
@@ -43,25 +45,28 @@ class DownloadFileService implements DownloadFileUseCase {
     private final Optional<DirectDownloadPort> directDownloadPort; // 저장소가 SFTP 이면 비어 있음
     private final FileCatalog fileCatalog;
     private final FileRecorder fileRecorder;
+    private final FolderAccess folderAccess;
 
     DownloadFileService(StorageContentPort storageContent, Optional<DirectDownloadPort> directDownloadPort,
-                        FileCatalog fileCatalog, FileRecorder fileRecorder) {
+                        FileCatalog fileCatalog, FileRecorder fileRecorder, FolderAccess folderAccess) {
         this.storageContent = storageContent;
         this.directDownloadPort = directDownloadPort;
         this.fileCatalog = fileCatalog;
         this.fileRecorder = fileRecorder;
+        this.folderAccess = folderAccess;
     }
 
     @Override
-    public StoredFile findFile(String folderPath, String fileName) {
+    public StoredFile findFile(Requester requester, String folderPath, String fileName) {
+        folderAccess.check(requester.username(), folderPath, FolderAction.VIEW);
         return fileCatalog.findFile(folderPath, fileName)
                 .orElseThrow(() -> new StoredFileNotFoundException(folderPath, fileName));
     }
 
     @Override
     public void download(Requester requester, String folderPath, String fileName, OutputStream out) {
-        // 1) 목록에 있는지
-        StoredFile file = findFile(folderPath, fileName);
+        // 1) 권한이 있는지, 목록에 있는지
+        StoredFile file = findFile(requester, folderPath, fileName);
 
         // 2) 저장소에서 읽어서 보내기
         storageContent.read(folderPath, fileName, out);
@@ -73,8 +78,8 @@ class DownloadFileService implements DownloadFileUseCase {
 
     @Override
     public StartedDownload startDirect(Requester requester, String folderPath, String fileName) {
-        // 1) 목록에 있는지 (SFTP 여도 먼저 확인해서, 없는 파일이면 바로 404)
-        StoredFile file = findFile(folderPath, fileName);
+        // 1) 권한이 있는지, 목록에 있는지 (SFTP 여도 먼저 확인해서, 없는 파일이면 바로 404)
+        StoredFile file = findFile(requester, folderPath, fileName);
         if (directDownloadPort.isEmpty()) {
             return StartedDownload.relayOnly(file.fileSize()); // 기록은 앱이 중계로 받을 때
         }

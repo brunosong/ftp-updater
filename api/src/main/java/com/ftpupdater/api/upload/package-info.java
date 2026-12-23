@@ -11,6 +11,7 @@
  * 다른 모듈 사용:
  *   - file   : 파일 목록(FileCatalog)과 저장소(StorageContentPort, DirectUploadPort 등)
  *   - record : 기록 남기기(FileRecorder)
+ *   - permission : 폴더 권한 확인(FolderAccess)
  *   - common : 오류 응답, 요청한 사람(Requester)
  *
  * 안쪽 구조 (헥사고날):
@@ -21,7 +22,7 @@
  *   adapter/out/persistence/   유스케이스 → DB 저장 (JPA)
  *   adapter/out/ftp/           유스케이스 → 업체 FTP 업로드 서버로 보내기
  */
-@ApplicationModule(displayName = "올리기", allowedDependencies = {"file", "record", "common"})
+@ApplicationModule(displayName = "올리기", allowedDependencies = {"file", "record", "permission", "common"})
 package com.ftpupdater.api.upload;
 
 import org.springframework.modulith.ApplicationModule;

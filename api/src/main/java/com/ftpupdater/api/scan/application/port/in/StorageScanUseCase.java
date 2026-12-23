@@ -28,6 +28,12 @@ public interface StorageScanUseCase {
      */
     StorageScan start(ScanKind kind, String folderPath, String startedBy);
 
+    /**
+     * 데스크톱의 [폴더 갱신]: 폴더 하나 가져오기. 그 폴더를 볼 권한이 있어야 합니다. (없으면 FolderAccessDeniedException)
+     * 관리자 페이지의 점검(start)은 저장소를 관리하는 일이라 폴더 권한을 보지 않습니다.
+     */
+    StorageScan importFolder(String folderPath, String startedBy);
+
     /** 최근 작업들 (최근 것부터) */
     List<StorageScan> findRecent();
 

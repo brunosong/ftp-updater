@@ -12,6 +12,8 @@ interface UserJpaRepository extends JpaRepository<UserJpaEntity, Long> {
 
     Optional<UserJpaEntity> findByUsername(String username);
 
+    boolean existsByAdminTrueAndEnabledTrue();
+
     @Modifying
     @Query("update UserJpaEntity u set u.lastLoginAt = :at where u.id = :userId")
     void updateLastLoginAt(@Param("userId") Long userId, @Param("at") Instant at);

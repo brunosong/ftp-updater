@@ -11,5 +11,9 @@ public enum UserChangeAction {
     /** 다시 활성화 */
     ENABLE,
     /** 비밀번호 초기화 */
-    RESET_PASSWORD
+    RESET_PASSWORD,
+    /** 관리자로 정함 */
+    GRANT_ADMIN,
+    /** 관리자에서 뺌 */
+    REVOKE_ADMIN
 }

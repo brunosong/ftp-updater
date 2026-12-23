@@ -107,6 +107,7 @@ class FtpUploadApiTests {
     void setUp() {
         ftpProxy.behave(TestFtpProxy.Behavior.NORMAL);
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        TestPermissions.allowEverything(jdbc, "kim", "lee", "hong", "park", "boss");
         folder = "/ftp-" + UUID.randomUUID().toString().substring(0, 8) + "/하위 폴더";
     }
 

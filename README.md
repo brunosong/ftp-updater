@@ -30,6 +30,7 @@
 | [docs/기록 검색 방식.md](docs/기록%20검색%20방식.md) | **기록 검색**: 기간은 최대 한 달, 파일 하나의 이력은 전체 기간. 이유와 속도 측정 결과 |
 | [docs/관리자 서버 방식.md](docs/관리자%20서버%20방식.md) | **관리자 서버**(`admin-api/`): 관리자만 쓰는 기능, api 와 나눠 맡은 일, 토큰 확인 |
 | [docs/계정 관리 방식.md](docs/계정%20관리%20방식.md) | **계정 관리**: 추가·비활성화·비밀번호 초기화, 받은 토큰을 바로 막는 방법, 계정 변경 기록 |
+| [docs/폴더 권한 방식.md](docs/폴더%20권한%20방식.md) | **폴더 권한**: 그룹에 허용한 폴더만 쓰기, 요청마다 확인, 관리자 정하기·빼기, 권한 변경 기록 |
 | [docs/설계-결정-기록.md](docs/설계-결정-기록.md) | **왜 이렇게 만들었나**: 결정과 버린 대안, 타임라인, 문제 해결 기록 |
 | [docs/파일-전송-구조.md](docs/파일-전송-구조.md) | 1단계 중계 방식에서 API 부하 줄이기, "NAS 계정을 건네주면?"·SFTP 프록시·NAS 감사 로그 비교, 발레 키(Valet Key) 패턴의 계보 → 2단계 S3 직접 업로드(Presigned URL) |
 | [docs/대용량-준비.md](docs/대용량-준비.md) | 표마다 1억 줄 대비 체크리스트와 설정값 |
@@ -301,6 +302,7 @@ flowchart LR
     scan["🔍 scan (저장소 점검)<br/>폴더 갱신, 가져오기, 주 1회 대사"]
     file["📁 file (파일)<br/>목록·옮기기·삭제, 저장소 접속"]
     record["📝 record (기록)<br/>누가·언제·무엇을 기록, 검색"]
+    permission["🔑 permission (폴더 권한)<br/>이 폴더를 써도 되는지 확인"]
     common["🧰 common (공통)<br/>오류 응답, 요청 로그"]
 
     auth -- "UserAuthentication<br/>(공개 인터페이스만)" --> user
@@ -312,6 +314,11 @@ flowchart LR
     file -- "FileRecorder" --> record
     upload --> common
     scan -- "FileCatalogForScan,<br/>저장소 훑어보기" --> file
+    upload --> permission
+    download --> permission
+    scan --> permission
+    file -- "FolderAccess<br/>(권한 확인)" --> permission
+    permission --> common
     download --> common
     scan --> common
     file --> common
@@ -321,6 +328,7 @@ flowchart LR
 - `auth` 는 `user` 의 DB 테이블이나 내부 클래스를 **모릅니다.** `user` 가 공개한 `UserAuthentication` 인터페이스만 씁니다.
 - `upload`, `download`, `scan` 은 서로 모릅니다. 처리 방식이 거의 달라서, 한쪽을 고쳐도 다른 쪽에 영향이 없게 나눴습니다.
 - `upload`, `download`, `file` 은 `record` 가 공개한 `FileRecorder` 로만 기록을 남깁니다. `record` 는 파일을 어떻게 올리고 받는지 모릅니다. "누가"는 Spring Security 가 검증한 토큰에서 바로 꺼냅니다.
+- 파일을 다루는 기능은 모두 맨 먼저 `permission` 의 `FolderAccess` 로 폴더 권한을 확인합니다.
 - 저장소에서 지우기·옮기기는 `file` 이 밖에 공개하지 않습니다. 다른 모듈이 기록 없이 파일을 지울 수 없습니다.
 - 이 규칙은 각 모듈의 `package-info.java` 에 적혀 있고, **테스트(`ModularityTests`)가 자동으로 검사**합니다. 규칙을 어기면 테스트가 실패합니다.
 
@@ -454,7 +462,7 @@ cp src/main/resources/application-local.yaml.example src/main/resources/applicat
 # 2) 서버 실행 (http://localhost:18090)
 ./gradlew bootRun
 
-# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 파일 API(올리기·목록·내려받기·삭제·옮기기·기록) + SFTP + 기록 파티션, 68개)
+# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 파일 API(올리기·목록·내려받기·삭제·옮기기·기록) + SFTP + 기록 파티션 + 폴더 권한, 72개)
 #   도커 DB 가 켜져 있어야 합니다. 테스트 DB 를 비우고 Flyway 로 다시 만든 뒤 검사합니다.
 #   가짜 SFTP 서버를 직접 띄워서 실제 저장까지 확인합니다.
 ./gradlew test
@@ -485,14 +493,14 @@ dotnet run --project client/FtpUpdater.Client/FtpUpdater.Client
 ```bash
 cd admin
 npm install      # 처음 한 번 (Node.js 필요)
-npm run dev      # → http://localhost:18091 (API 서버가 켜져 있어야 함. [사용자] 화면은 ④ 관리자 서버도)
+npm run dev      # → http://localhost:18091 (API 서버가 켜져 있어야 함. [사용자]·[권한] 화면은 ④ 관리자 서버도)
 ```
 
 관리자 계정(`admin`)으로 로그인하면 누가·언제·어떤 파일을 올리고/내려받고/지웠는지 검색할 수 있습니다. 자세한 내용은 [admin/README.md](admin/README.md)
 
 ### ④ 관리자 서버 (`admin-api/`)
 
-관리자 페이지의 **[사용자]** 화면(계정 추가·비활성화·비밀번호 초기화)이 쓰는 서버입니다. 권한 관리도 여기에 넣습니다.
+관리자 페이지의 **[사용자]** 화면(계정 추가·비활성화·비밀번호 초기화·관리자 정하기)과 **[권한]** 화면(그룹마다 쓸 수 있는 폴더)이 쓰는 서버입니다.
 
 ```bash
 cd admin-api
@@ -571,6 +579,8 @@ ftp-updater/
 │     │  ├─ FileRecord.java, FileAction.java  기록 한 줄, 작업 종류
 │     │  ├─ application/                    FileRecorderService, FileRecordService, 포트
 │     │  └─ adapter/                        FileRecordController (HTTP), DB 저장·검색·파티션
+│     ├─ permission/                     🔑 폴더 권한 모듈 (확인만. 정하기는 admin-api)
+│     │  └─ FolderAccess.java               파일 기능이 맨 먼저 부르는 창구
 │     ├─ file/                           📁 파일 모듈 (목록, 옮기기, 삭제, 저장소 접속)
 │     │  ├─ FileCatalog.java, Storage*Port.java …  다른 모듈에 공개하는 창구 (package-info.java 에 목록)
 │     │  ├─ application/                    FileListService, MoveService, DeleteFileService, 포트
@@ -637,7 +647,7 @@ ftp-updater/
 - [x] 관리자 서버 `admin-api/` — [docs/관리자 서버 방식.md](docs/관리자%20서버%20방식.md)
 - [x] **계정 관리** (추가·비활성화·비밀번호 초기화, 받은 토큰 바로 막기, 변경 기록) — [docs/계정 관리 방식.md](docs/계정%20관리%20방식.md)
 - [ ] 본인이 비밀번호 바꾸기 (첫 로그인 때 꼭)
-- [ ] 그룹과 폴더별 권한
+- [x] **그룹과 폴더별 권한** (허용한 폴더만, 변경 기록, 관리자 정하기) — [docs/폴더 권한 방식.md](docs/폴더%20권한%20방식.md)
 - [x] 개발 DB를 운영과 같은 PostgreSQL 17 로 (도커)
 - [ ] 운영 DB 연결
 - [ ] 대용량(표마다 1억 줄) 대비 — [docs/대용량-준비.md](docs/대용량-준비.md)

@@ -2,6 +2,7 @@ package com.ftpupdater.admin.user.adapter.in.web;
 
 import com.ftpupdater.admin.common.web.ApiError;
 import com.ftpupdater.admin.user.application.port.in.CannotDisableSelfException;
+import com.ftpupdater.admin.user.application.port.in.CannotRevokeSelfException;
 import com.ftpupdater.admin.user.application.port.in.UserNotFoundException;
 import com.ftpupdater.admin.user.application.port.in.UsernameTakenException;
 import org.springframework.core.Ordered;
@@ -35,5 +36,11 @@ class UserExceptionHandler {
     @ResponseStatus(HttpStatus.CONFLICT)
     ApiError handleCannotDisableSelf(CannotDisableSelfException e) {
         return new ApiError("CANNOT_DISABLE_SELF", e.getMessage());
+    }
+
+    @ExceptionHandler(CannotRevokeSelfException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    ApiError handleCannotRevokeSelf(CannotRevokeSelfException e) {
+        return new ApiError("CANNOT_REVOKE_SELF", e.getMessage());
     }
 }

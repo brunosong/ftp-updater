@@ -9,7 +9,7 @@
 // 계정을 지우는 기능은 없습니다. 지우면 파일 기록의 "누가"가 누구였는지 알 수 없어서 비활성화만 합니다.
 // 비활성화하면 그 사람이 지금 로그인해 있어도 바로 막힙니다.
 import { useEffect, useState } from 'react';
-import { createUser, disableUser, enableUser, getUserChanges, getUsers, resetPassword } from '../api.js';
+import { changeAdmin, createUser, disableUser, enableUser, getUserChanges, getUsers, resetPassword } from '../api.js';
 import TopBar from '../components/TopBar.jsx';
 import NewUserForm from '../components/NewUserForm.jsx';
 import UserTable from '../components/UserTable.jsx';
@@ -102,6 +102,20 @@ export default function UsersPage({ user, onLogout, onNavigate }) {
     });
   }
 
+  /** 일반이면 관리자로, 관리자면 일반으로 */
+  function handleChangeAdmin(target) {
+    const question = target.admin
+      ? nameOf(target) + ' 을(를) 관리자에서 뺄까요? 관리자 페이지를 바로 쓸 수 없게 됩니다.'
+      : nameOf(target) + ' 을(를) 관리자로 정할까요? 모든 기록을 보고 계정과 권한을 바꿀 수 있게 됩니다.';
+    if (!window.confirm(question + ' (본인은 다시 로그인해야 합니다)')) {
+      return;
+    }
+    run(async () => {
+      replaceUser(await changeAdmin(target.id, !target.admin));
+      await refreshChanges(target);
+    });
+  }
+
   function handleResetPassword(target) {
     let question = nameOf(target) + ' 의 비밀번호를 초기화할까요? 예전 비밀번호와 지금 로그인은 바로 막힙니다.';
     if (target.username === user.username) {
@@ -170,7 +184,8 @@ export default function UsersPage({ user, onLogout, onNavigate }) {
 
       <UserTable users={users} myUsername={user.username} loading={loading}
                  selectedUserId={selectedUser ? selectedUser.id : null}
-                 onDisable={handleDisable} onEnable={handleEnable} onResetPassword={handleResetPassword}
+                 onDisable={handleDisable} onEnable={handleEnable} onChangeAdmin={handleChangeAdmin}
+                 onResetPassword={handleResetPassword}
                  onShowChanges={(target) => run(() => loadFirstChanges(target))} />
       <footer className="bottom-bar">
         <span>{loading ? '불러오는 중...' : users.length + '명 표시'}</span>

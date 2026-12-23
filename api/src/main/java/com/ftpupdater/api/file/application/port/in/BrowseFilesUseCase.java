@@ -9,12 +9,13 @@ import java.util.List;
  */
 public interface BrowseFilesUseCase {
 
-    /** parentPath 바로 아래 폴더들 (이름순). 맨 위는 "/" */
-    List<FolderSummary> listChildFolders(String parentPath);
+    /** parentPath 바로 아래 폴더 중 username 이 볼 수 있는 것 (이름순). 맨 위는 "/" */
+    List<FolderSummary> listChildFolders(String username, String parentPath);
 
     /**
      * folderPath 안의 파일을 이름순으로 size 개까지.
      * 다음 페이지는 지난 결과의 마지막 파일 이름을 afterName 으로 넘깁니다. (처음이면 null)
+     * 볼 권한이 없으면 FolderAccessDeniedException
      */
-    List<StoredFile> listFiles(String folderPath, String afterName, int size);
+    List<StoredFile> listFiles(String username, String folderPath, String afterName, int size);
 }

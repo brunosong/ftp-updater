@@ -49,6 +49,11 @@ class UserAccountPersistenceAdapter implements LoadUserAccountPort, SaveUserAcco
     }
 
     @Override
+    public boolean changeAdmin(long userId, boolean admin) {
+        return repository.changeAdmin(userId, admin) == 1;
+    }
+
+    @Override
     public void changePassword(long userId, String passwordHash) {
         repository.changePassword(userId, passwordHash);
     }

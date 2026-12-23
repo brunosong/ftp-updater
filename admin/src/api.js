@@ -10,10 +10,15 @@
 //   getStorageMismatches(…)   점검에서 찾은 어긋난 곳
 //   getUsers(…)               사용자 목록
 //   createUser(…) disableUser(번호) enableUser(번호) resetPassword(번호)   계정 바꾸기
+//   changeAdmin(번호, 관리자인지)   관리자로 정하기, 빼기
 //   getUserChanges(…)         한 사람의 계정 변경 기록
+//   getGroups(…) createGroup(…) deleteGroup(…)                          권한 그룹
+//   getGroupFolders(…) allowGroupFolder(…) disallowGroupFolder(…)       그룹이 쓸 수 있는 폴더
+//   getGroupMembers(…) addGroupMember(…) removeGroupMember(…)           그룹의 사람
+//   getPermissionChanges(…)   권한 변경 기록
 //
 // 로그인 토큰은 브라우저 탭을 닫으면 사라지는 곳(sessionStorage)에 둡니다.
-// 서버는 둘입니다. 사용자 관리는 관리자 서버(admin-api), 나머지는 API 서버(api).
+// 서버는 둘입니다. 사용자·권한 관리는 관리자 서버(admin-api), 나머지는 API 서버(api).
 // 서버 주소: 개발 중에는 vite.config.js 의 proxy 가 "/api/..." 요청을 알맞은 서버로 넘겨줍니다.
 //           배포할 때 서버 주소가 다르면 .env 파일에 VITE_API_URL=https://..., VITE_ADMIN_API_URL=https://... 을 적습니다.
 
@@ -160,6 +165,11 @@ export async function enableUser(userId) {
   return await postWithToken(USERS_URL + '/' + userId + '/enable', {});
 }
 
+/** 관리자로 정하거나(true) 뺍니다(false). 그 사람은 다시 로그인해야 합니다. 바뀐 사용자를 돌려줍니다. */
+export async function changeAdmin(userId, admin) {
+  return await postWithToken(USERS_URL + '/' + userId + (admin ? '/grant-admin' : '/revoke-admin'), {});
+}
+
 /** 비밀번호 초기화. { user, temporaryPassword } 를 돌려줍니다. */
 export async function resetPassword(userId) {
   return await postWithToken(USERS_URL + '/' + userId + '/reset-password', {});
@@ -173,6 +183,72 @@ export async function getUserChanges(userId, beforeId, size) {
     query.append('beforeId', beforeId);
   }
   return await getWithToken(USERS_URL + '/' + userId + '/changes?' + query.toString());
+}
+
+// ═════════════════════ 권한 (관리자 서버) ═════════════════════
+
+const GROUPS_URL = ADMIN_API_URL + '/api/admin/permission-groups';
+
+/** 주소 뒤에 ?size=...&이름=값 을 붙입니다. 값이 null 이면 붙이지 않습니다. */
+function pageUrl(url, size, lastName, lastValue) {
+  const query = new URLSearchParams();
+  query.append('size', size);
+  if (lastValue !== null) {
+    query.append(lastName, lastValue);
+  }
+  return url + '?' + query.toString();
+}
+
+/** 그룹 목록 (이름순). afterName: 다음 쪽을 볼 때 지금 목록의 마지막 이름. 첫 쪽이면 null */
+export async function getGroups(afterName, size) {
+  return await getWithToken(pageUrl(GROUPS_URL, size, 'afterName', afterName));
+}
+
+/** 그룹 만들기. 만든 그룹 { id, name } 을 돌려줍니다. */
+export async function createGroup(name) {
+  return await postWithToken(GROUPS_URL, { name: name });
+}
+
+/** 그룹 지우기. 사람이 남아 있으면 오류 */
+export async function deleteGroup(groupId) {
+  await postWithToken(GROUPS_URL + '/' + groupId + '/delete', {});
+}
+
+/** 그룹에 허용한 폴더 (경로순) */
+export async function getGroupFolders(groupId, afterPath, size) {
+  return await getWithToken(pageUrl(GROUPS_URL + '/' + groupId + '/folders', size, 'afterPath', afterPath));
+}
+
+/** 폴더 허용. 이미 허용한 폴더면 할 수 있는 일을 바꿉니다. */
+export async function allowGroupFolder(groupId, folderPath, canUpload, canChange) {
+  const body = { folderPath: folderPath, canUpload: canUpload, canChange: canChange };
+  await postWithToken(GROUPS_URL + '/' + groupId + '/folders', body);
+}
+
+export async function disallowGroupFolder(groupId, folderPath) {
+  await postWithToken(GROUPS_URL + '/' + groupId + '/folders/remove', { folderPath: folderPath });
+}
+
+/** 그룹의 사람 (아이디순) */
+export async function getGroupMembers(groupId, afterUsername, size) {
+  return await getWithToken(pageUrl(GROUPS_URL + '/' + groupId + '/members', size, 'afterUsername', afterUsername));
+}
+
+export async function addGroupMember(groupId, username) {
+  await postWithToken(GROUPS_URL + '/' + groupId + '/members', { username: username });
+}
+
+export async function removeGroupMember(groupId, username) {
+  await postWithToken(GROUPS_URL + '/' + groupId + '/members/remove', { username: username });
+}
+
+/** 권한 변경 기록 (최근 것부터). groupId 가 null 이면 모든 그룹 */
+export async function getPermissionChanges(groupId, beforeId, size) {
+  let url = pageUrl(ADMIN_API_URL + '/api/admin/permission-changes', size, 'beforeId', beforeId);
+  if (groupId !== null) {
+    url += '&groupId=' + groupId;
+  }
+  return await getWithToken(url);
 }
 
 // ═════════════════════ 공통 ═════════════════════
@@ -203,6 +279,9 @@ async function postWithToken(url, body) {
  * 서버는 오류를 { code, message } 모양으로 보냅니다.
  */
 async function readBody(response) {
+  if (response.status === 204) {
+    return null; // 성공했고 돌려줄 내용이 없음
+  }
   if (response.ok) {
     return await response.json();
   }

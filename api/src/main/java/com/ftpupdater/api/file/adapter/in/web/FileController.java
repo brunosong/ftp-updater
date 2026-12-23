@@ -62,16 +62,18 @@ class FileController {
     // ═════════════════════════ 목록 ═════════════════════════
 
     @GetMapping("/api/folders")
-    List<FolderSummary> listFolders(@RequestParam(defaultValue = "/") String parentPath) {
-        return browseFilesUseCase.listChildFolders(parentPath);
+    List<FolderSummary> listFolders(@AuthenticationPrincipal Jwt jwt,
+                                    @RequestParam(defaultValue = "/") String parentPath) {
+        return browseFilesUseCase.listChildFolders(jwt.getSubject(), parentPath);
     }
 
     @GetMapping("/api/files")
-    List<StoredFileResponse> listFiles(@RequestParam String folderPath,
+    List<StoredFileResponse> listFiles(@AuthenticationPrincipal Jwt jwt,
+                                       @RequestParam String folderPath,
                                        @RequestParam(required = false) String afterName,
                                        @RequestParam(defaultValue = "200") int size) {
         List<StoredFileResponse> responses = new ArrayList<>();
-        for (StoredFile file : browseFilesUseCase.listFiles(folderPath, afterName, size)) {
+        for (StoredFile file : browseFilesUseCase.listFiles(jwt.getSubject(), folderPath, afterName, size)) {
             responses.add(StoredFileResponse.from(file));
         }
         return responses;

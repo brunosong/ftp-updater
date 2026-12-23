@@ -367,3 +367,74 @@ select {
   font-size: 16px;
   user-select: all;
 }
+
+
+/* ═════════════ 권한 화면 (pages/PermissionsPage.jsx) ═════════════ */
+.permission-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 300px;
+  padding: 14px;
+  border-radius: 6px;
+  background: white;
+}
+
+.group-button {
+  border: 1px solid #d0d4da;
+  background: white;
+  color: #333;
+  text-align: left;
+}
+
+.group-button.current {
+  border-color: #2f6fdb;
+  background: #eef4ff;
+  font-weight: bold;
+}
+
+.permission-detail {
+  flex: 1;
+  min-width: 0;
+}
+
+.permission-detail .section-title {
+  margin-top: 0;
+}
+
+.sub-title {
+  margin: 18px 0 8px;
+  font-size: 14px;
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.group-list .inline-form {
+  flex-wrap: nowrap;
+  margin-bottom: 8px;
+}
+
+.group-list .inline-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+.wide-input {
+  width: 280px;
+}
+
+.folder-missing {
+  font-size: 12px;
+  color: #e65100;
+}

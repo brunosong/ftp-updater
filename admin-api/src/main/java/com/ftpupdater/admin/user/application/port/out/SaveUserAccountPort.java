@@ -14,6 +14,9 @@ public interface SaveUserAccountPort {
     /** 활성/비활성을 바꾸고 로그인 번호를 올립니다. (받은 토큰을 막음) 이미 그 상태이면 false */
     boolean changeEnabled(long userId, boolean enabled);
 
+    /** 관리자 표시를 바꾸고 로그인 번호를 올립니다. (토큰에 든 예전 역할을 막음) 이미 그 상태이면 false */
+    boolean changeAdmin(long userId, boolean admin);
+
     /** 비밀번호를 바꾸고 로그인 번호를 올립니다. (받은 토큰을 막음) */
     void changePassword(long userId, String passwordHash);
 }

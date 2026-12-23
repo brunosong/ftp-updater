@@ -46,6 +46,14 @@ interface UserAccountJpaRepository extends Repository<UserAccountJpaEntity, Long
             """)
     int changeEnabled(@Param("userId") long userId, @Param("enabled") boolean enabled);
 
+    /** 바꾼 줄 수. 이미 그 상태이면 0 */
+    @Modifying(clearAutomatically = true)
+    @Query(nativeQuery = true, value = """
+            UPDATE app_user SET admin = :admin, login_version = login_version + 1
+            WHERE id = :userId AND admin <> :admin
+            """)
+    int changeAdmin(@Param("userId") long userId, @Param("admin") boolean admin);
+
     @Modifying(clearAutomatically = true)
     @Query(nativeQuery = true, value = """
             UPDATE app_user SET password_hash = :passwordHash, login_version = login_version + 1

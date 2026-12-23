@@ -50,10 +50,10 @@ class RelayDownloadController {
             @RequestHeader(value = ClientVersionHeader.NAME, required = false) String clientVersion,
             HttpServletRequest httpRequest,
             HttpServletResponse response) throws IOException {
-        downloadFileUseCase.findFile(folderPath, fileName); // 없으면 여기서 404
+        Requester requester = RequesterReader.read(jwt, clientVersion, httpRequest);
+        downloadFileUseCase.findFile(requester, folderPath, fileName); // 권한이 없으면 여기서 403, 파일이 없으면 404
 
         response.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);
-        Requester requester = RequesterReader.read(jwt, clientVersion, httpRequest);
         downloadFileUseCase.download(requester, folderPath, fileName, response.getOutputStream());
     }
 }

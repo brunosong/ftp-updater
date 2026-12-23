@@ -1,5 +1,7 @@
 package com.ftpupdater.api.file.application;
 
+import com.ftpupdater.api.permission.FolderAction;
+import com.ftpupdater.api.permission.FolderAccess;
 import com.ftpupdater.api.common.request.Requester;
 import com.ftpupdater.api.file.FolderPaths;
 import com.ftpupdater.api.file.StoredFile;
@@ -26,7 +28,7 @@ import java.util.UUID;
  * [유스케이스 구현] 파일이나 폴더를 다른 폴더로 옮기기.
  *
  * 순서:
- *   1) 옮길 수 있는지 확인 (있는지, 옮길 곳에 같은 이름이 없는지)
+ *   1) 옮길 수 있는지 확인 (권한이 있는지, 있는지, 옮길 곳에 같은 이름이 없는지)
  *   2) 저장소(SFTP)에서 옮김
  *   3) 목록(DB)에서 경로를 바꿈
  *   4) 옮긴 파일마다 기록을 한 줄씩 남김 (모두 같은 작업 번호)
@@ -42,20 +44,25 @@ class MoveService implements MoveUseCase {
     private final LoadStoredFilePort loadStoredFilePort;
     private final SaveStoredFilePort saveStoredFilePort;
     private final FileRecorder fileRecorder;
+    private final FolderAccess folderAccess;
 
     MoveService(FileStoragePort fileStorage, LoadStoredFilePort loadStoredFilePort,
-                SaveStoredFilePort saveStoredFilePort, FileRecorder fileRecorder) {
+                SaveStoredFilePort saveStoredFilePort, FileRecorder fileRecorder,
+                FolderAccess folderAccess) {
         this.fileStorage = fileStorage;
         this.loadStoredFilePort = loadStoredFilePort;
         this.saveStoredFilePort = saveStoredFilePort;
         this.fileRecorder = fileRecorder;
+        this.folderAccess = folderAccess;
     }
 
     // ═════════════════════════ 파일 하나 ═════════════════════════
 
     @Override
     public MoveResult moveFile(Requester requester, String folderPath, String fileName, String targetFolderPath) {
-        // 1) 확인
+        // 1) 확인: 원래 폴더에서는 빼는 것이라 "옮기기·삭제", 옮길 폴더에는 넣는 것이라 "올리기" 권한
+        folderAccess.check(requester.username(), folderPath, FolderAction.CHANGE);
+        folderAccess.check(requester.username(), targetFolderPath, FolderAction.UPLOAD);
         if (folderPath.equals(targetFolderPath)) {
             throw new InvalidMoveException("이미 그 폴더에 있습니다: " + folderPath);
         }
@@ -84,7 +91,10 @@ class MoveService implements MoveUseCase {
 
     @Override
     public MoveResult moveFolder(Requester requester, String folderPath, String targetFolderPath) {
-        // 1) 확인
+        // 1) 확인: 폴더를 위 폴더에서 빼는 것이라, 폴더 자신이 아니라 "위 폴더"의 권한을 봅니다.
+        //    (권한이 걸린 폴더 자체를 그 권한만으로 옮기면, 권한은 예전 경로에 남아 어긋나기 때문)
+        folderAccess.check(requester.username(), FolderPaths.parentOf(folderPath), FolderAction.CHANGE);
+        folderAccess.check(requester.username(), targetFolderPath, FolderAction.UPLOAD);
         checkFolderCanMove(folderPath, targetFolderPath);
         String newFolderPath = FolderPaths.child(targetFolderPath, FolderPaths.nameOf(folderPath));
         if (loadStoredFilePort.folderExists(newFolderPath)) {

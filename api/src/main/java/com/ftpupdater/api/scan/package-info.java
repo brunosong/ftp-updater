@@ -6,6 +6,7 @@
  *
  * 다른 모듈 사용:
  *   - file   : 저장소 훑어보기(StorageListingPort), 목록과 견주기·넣기(FileCatalogForScan)
+ *   - permission : 폴더 권한 확인(FolderAccess)
  *   - common : 오류 응답
  * record 는 쓰지 않습니다. 점검으로 찾은 파일은 누가 올렸는지 알 수 없어서 기록을 지어내지 않습니다.
  *
@@ -16,7 +17,7 @@
  *   adapter/in/schedule/       30초마다 한 조각, 주 1회 대사 시작
  *   adapter/out/persistence/   점검 작업과 어긋난 곳을 DB 에 저장
  */
-@ApplicationModule(displayName = "저장소 점검 (가져오기·대사)", allowedDependencies = {"file", "common"})
+@ApplicationModule(displayName = "저장소 점검 (가져오기·대사)", allowedDependencies = {"file", "permission", "common"})
 package com.ftpupdater.api.scan;
 
 import org.springframework.modulith.ApplicationModule;

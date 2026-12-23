@@ -32,6 +32,11 @@ class UserPersistenceAdapter implements LoadUserPort, SaveUserPort {
     }
 
     @Override
+    public boolean existsActiveAdmin() {
+        return repository.existsByAdminTrueAndEnabledTrue();
+    }
+
+    @Override
     public User save(User user) {
         return toDomain(repository.save(toEntity(user)));
     }

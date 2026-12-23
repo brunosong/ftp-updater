@@ -1,9 +1,9 @@
 // 사용자 표. 한 줄 = 계정 하나. 줄 끝의 단추를 누르면 그 사람(user)을 넣어 on... 함수를 부릅니다.
-// 내 계정은 비활성화할 수 없어서 단추를 보여주지 않습니다. (진짜로 막는 곳은 서버)
+// 내 계정은 비활성화하거나 관리자에서 뺄 수 없어서 단추를 보여주지 않습니다. (진짜로 막는 곳은 서버)
 import { formatDateTime } from '../format.js';
 
 export default function UserTable({ users, myUsername, loading, selectedUserId,
-                                    onDisable, onEnable, onResetPassword, onShowChanges }) {
+                                    onDisable, onEnable, onChangeAdmin, onResetPassword, onShowChanges }) {
   if (users.length === 0) {
     return <p className="center-message">보여줄 사용자가 없습니다.</p>;
   }
@@ -40,6 +40,11 @@ export default function UserTable({ users, myUsername, loading, selectedUserId,
               )}
               {!user.enabled && (
                 <button className="link-button" disabled={loading} onClick={() => onEnable(user)}>다시 활성화</button>
+              )}
+              {user.username !== myUsername && (
+                <button className="link-button" disabled={loading} onClick={() => onChangeAdmin(user)}>
+                  {user.admin ? '관리자에서 빼기' : '관리자로 정하기'}
+                </button>
               )}
               <button className="link-button" disabled={loading} onClick={() => onResetPassword(user)}>비밀번호 초기화</button>
               <button className="link-button" disabled={loading} onClick={() => onShowChanges(user)}>변경 기록</button>

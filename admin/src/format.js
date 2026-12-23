@@ -134,9 +134,28 @@ const USER_CHANGE_LABELS = {
   DISABLE: '비활성화',
   ENABLE: '다시 활성화',
   RESET_PASSWORD: '비밀번호 초기화',
+  GRANT_ADMIN: '관리자로 정함',
+  REVOKE_ADMIN: '관리자에서 뺌',
 };
 
 /** 계정을 어떻게 바꿨는지(DISABLE 등)를 한국어로 */
 export function userChangeLabel(action) {
   return USER_CHANGE_LABELS[action] || action;
+}
+
+// ═════════════════════ 권한 ═════════════════════
+
+const PERMISSION_CHANGE_LABELS = {
+  CREATE_GROUP: '그룹 만듦',
+  DELETE_GROUP: '그룹 지움',
+  ADD_MEMBER: '사람 넣음',
+  REMOVE_MEMBER: '사람 뺌',
+  ALLOW_FOLDER: '폴더 허용',
+  CHANGE_FOLDER: '폴더 권한 바꿈',
+  DISALLOW_FOLDER: '폴더 뺌',
+};
+
+/** 권한을 어떻게 바꿨는지(ALLOW_FOLDER 등)를 한국어로 */
+export function permissionChangeLabel(action) {
+  return PERMISSION_CHANGE_LABELS[action] || action;
 }

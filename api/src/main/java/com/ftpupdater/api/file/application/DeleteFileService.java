@@ -1,5 +1,7 @@
 package com.ftpupdater.api.file.application;
 
+import com.ftpupdater.api.permission.FolderAction;
+import com.ftpupdater.api.permission.FolderAccess;
 import com.ftpupdater.api.common.request.Requester;
 import com.ftpupdater.api.file.StoredFile;
 import com.ftpupdater.api.file.StoredFileNotFoundException;
@@ -20,7 +22,7 @@ import java.util.UUID;
  * [유스케이스 구현] 파일 지우기.
  *
  * 순서:
- *   1) 목록(DB)에 있는 파일인지 확인 (없으면 StoredFileNotFoundException)
+ *   1) 지울 권한이 있는지, 목록(DB)에 있는 파일인지 확인 (없으면 StoredFileNotFoundException)
  *   2) "누가 이 파일을 지우려 한다"를 먼저 적어 둠 (pending_delete)
  *   3) 저장소에서 지움
  *   4) 한 트랜잭션으로: 목록에서 빼기 + 기록 + 2) 에서 적은 줄 지우기 (DeleteFinisher)
@@ -38,18 +40,22 @@ class DeleteFileService implements DeleteFileUseCase {
     private final LoadStoredFilePort loadStoredFilePort;
     private final PendingDeletePort pendingDeletePort;
     private final DeleteFinisher deleteFinisher;
+    private final FolderAccess folderAccess;
 
     DeleteFileService(FileStoragePort fileStorage, LoadStoredFilePort loadStoredFilePort,
-                      PendingDeletePort pendingDeletePort, DeleteFinisher deleteFinisher) {
+                      PendingDeletePort pendingDeletePort, DeleteFinisher deleteFinisher,
+                      FolderAccess folderAccess) {
         this.fileStorage = fileStorage;
         this.loadStoredFilePort = loadStoredFilePort;
         this.pendingDeletePort = pendingDeletePort;
         this.deleteFinisher = deleteFinisher;
+        this.folderAccess = folderAccess;
     }
 
     @Override
     public FileRecord delete(Requester requester, String folderPath, String fileName) {
-        // 1) 목록에 있는지
+        // 1) 권한이 있는지, 목록에 있는지
+        folderAccess.check(requester.username(), folderPath, FolderAction.CHANGE);
         StoredFile file = loadStoredFilePort.findFile(folderPath, fileName)
                 .orElseThrow(() -> new StoredFileNotFoundException(folderPath, fileName));
 

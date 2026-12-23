@@ -1,5 +1,7 @@
 package com.ftpupdater.api.upload.application;
 
+import com.ftpupdater.api.permission.FolderAction;
+import com.ftpupdater.api.permission.FolderAccess;
 import com.ftpupdater.api.common.request.Requester;
 import com.ftpupdater.api.file.DirectUploadPort;
 import com.ftpupdater.api.file.DirectUploadTarget;
@@ -66,20 +68,24 @@ class DirectUploadService implements DirectUploadUseCase {
     private final PendingUploadPort pendingUploadPort;
     private final FileCatalog fileCatalog;
     private final FileRecorder fileRecorder;
+    private final FolderAccess folderAccess;
 
     DirectUploadService(Optional<DirectUploadPort> directUploadPort, Optional<RelayUploadPort> relayUploadPort,
-                        PendingUploadPort pendingUploadPort, FileCatalog fileCatalog, FileRecorder fileRecorder) {
+                        PendingUploadPort pendingUploadPort, FileCatalog fileCatalog, FileRecorder fileRecorder,
+                        FolderAccess folderAccess) {
         this.directUploadPort = directUploadPort;
         this.relayUploadPort = relayUploadPort;
         this.pendingUploadPort = pendingUploadPort;
         this.fileCatalog = fileCatalog;
         this.fileRecorder = fileRecorder;
+        this.folderAccess = folderAccess;
     }
 
     // ═════════════════════════ 1) 시작: 주소 발급 ═════════════════════════
 
     @Override
     public StartedUpload start(Requester requester, String folderPath, String fileName, long fileSize) {
+        folderAccess.check(requester.username(), folderPath, FolderAction.UPLOAD); // 중계로 보내라고 답할 때도 먼저
         if (directUploadPort.isEmpty() || relayUploadPort.isPresent()) {
             return StartedUpload.relayOnly();
         }
@@ -104,7 +110,7 @@ class DirectUploadService implements DirectUploadUseCase {
 
     /**
      * 순서:
-     *   1) 요청이 있는지, 시작한 사람인지 확인
+     *   1) 요청이 있는지, 시작한 사람인지, 아직 올릴 권한이 있는지 확인 (올리는 사이에 관리자가 뺐을 수 있음)
      *   2) 저장소에 정말 올라왔는지, 크기가 맞는지 저장소에 직접 확인
      *   3) 요청을 지워서 "내가 완료한다" 를 차지 (동시에 두 번 와도 한 번만 통과)
      *   4) 받는 자리 → 진짜 자리로 옮김 (못 옮기면 요청을 되살려서 다시 완료할 수 있게)
@@ -121,6 +127,7 @@ class DirectUploadService implements DirectUploadUseCase {
             log.warn("남의 올리기 완료 시도 {}: {} (시작한 사람 {})", uploadId, requester.username(), pending.username());
             throw new UploadNotYoursException(uploadId);
         }
+        folderAccess.check(requester.username(), pending.folderPath(), FolderAction.UPLOAD);
 
         // 2) 저장소에 직접 확인
         checkReceived(storage, pending);

@@ -14,4 +14,7 @@ public interface LoadUserPort {
     Optional<User> findByUsername(String username);
 
     long countUsers();
+
+    /** 비활성이 아닌 관리자가 한 명이라도 있나 */
+    boolean existsActiveAdmin();
 }

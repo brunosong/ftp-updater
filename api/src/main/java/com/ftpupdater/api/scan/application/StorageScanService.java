@@ -1,5 +1,7 @@
 package com.ftpupdater.api.scan.application;
 
+import com.ftpupdater.api.permission.FolderAction;
+import com.ftpupdater.api.permission.FolderAccess;
 import com.ftpupdater.api.file.FileCatalogForScan;
 import com.ftpupdater.api.file.StorageListingPort;
 import com.ftpupdater.api.scan.application.port.in.StorageScanAlreadyRunningException;
@@ -35,15 +37,17 @@ class StorageScanService implements StorageScanUseCase {
     private final StorageMismatchPort mismatchPort;
     private final FileCatalogForScan fileCatalog;
     private final StorageScanRunner runner;
+    private final FolderAccess folderAccess;
 
     StorageScanService(Optional<StorageListingPort> storageListingPort, StorageScanPort scanPort,
                        StorageMismatchPort mismatchPort, FileCatalogForScan fileCatalog,
-                       StorageScanRunner runner) {
+                       StorageScanRunner runner, FolderAccess folderAccess) {
         this.storageListingPort = storageListingPort;
         this.scanPort = scanPort;
         this.mismatchPort = mismatchPort;
         this.fileCatalog = fileCatalog;
         this.runner = runner;
+        this.folderAccess = folderAccess;
     }
 
     @Override
@@ -60,6 +64,12 @@ class StorageScanService implements StorageScanUseCase {
         // 폴더 하나: 첫 조각을 바로 함. 다 못 끝내면 나머지는 스케줄러가 이어서 함
         runner.runSliceOf(saved.id());
         return find(saved.id());
+    }
+
+    @Override
+    public StorageScan importFolder(String folderPath, String startedBy) {
+        folderAccess.check(startedBy, folderPath, FolderAction.VIEW);
+        return start(ScanKind.IMPORT, folderPath, startedBy);
     }
 
     private static String scopeText(String folderPath) {

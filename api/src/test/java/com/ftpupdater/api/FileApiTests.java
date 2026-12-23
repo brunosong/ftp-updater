@@ -1,5 +1,6 @@
 package com.ftpupdater.api;
 
+import org.springframework.test.web.servlet.ResultActions;
 import com.ftpupdater.api.file.application.port.in.FinishPendingDeletesUseCase;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterAll;
@@ -85,6 +86,7 @@ class FileApiTests {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        TestPermissions.allowEverything(jdbc, "kim", "lee", "hong", "park", "boss");
         folder = "/t-" + UUID.randomUUID().toString().substring(0, 8);
     }
 
@@ -660,5 +662,80 @@ class FileApiTests {
             beforeTime = JsonPath.read(body, "$[" + (pageIds.size() - 1) + "].recordedAt");
         }
         return ids.stream().mapToLong(Long::longValue).toArray();
+    }
+
+    // ───────── 폴더 권한 ─────────
+
+    @Test
+    void 허용하지_않은_폴더에서는_아무것도_못_하고_파일과_기록이_그대로다() throws Exception {
+        uploadAs("kim", folder + "/비밀", "a.txt");
+        TestPermissions.allow(jdbc, "guest", folder + "/공개", true, true);
+        long recordsBefore = jdbc.queryForObject("select count(*) from file_record", Long.class);
+        String secret = folder + "/비밀";
+
+        mvc.perform(get("/api/files").with(loggedInAs("guest")).param("folderPath", secret))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FOLDER_ACCESS_DENIED"));
+        mvc.perform(get("/api/files/content").with(loggedInAs("guest")).param("folderPath", secret).param("fileName", "a.txt"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/downloads").with(loggedInAs("guest")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"folderPath\":\"" + secret + "\",\"fileName\":\"a.txt\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/files").with(loggedInAs("guest")).param("folderPath", secret).param("fileName", "a.txt")
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("덮어쓰기")))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/uploads").with(loggedInAs("guest")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"folderPath\":\"" + secret + "\",\"fileName\":\"b.txt\",\"fileSize\":1}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/files").with(loggedInAs("guest")).param("folderPath", secret).param("fileName", "a.txt"))
+                .andExpect(status().isForbidden());
+        // 자기 폴더로 빼내기, 자기 폴더에서 밀어 넣기, 폴더째 옮기기
+        moveAsGuest(secret, "a.txt", folder + "/공개").andExpect(status().isForbidden());
+        uploadAs("guest", folder + "/공개", "mine.txt");
+        moveAsGuest(folder + "/공개", "mine.txt", secret).andExpect(status().isForbidden());
+        moveAsGuest(secret, null, folder + "/공개").andExpect(status().isForbidden());
+
+        assertThat(Files.exists(fileInStorage("비밀/a.txt"))).isTrue();
+        assertThat(jdbc.queryForObject("select count(*) from file_record", Long.class))
+                .isEqualTo(recordsBefore + 1); // guest 가 자기 폴더에 올린 것 하나뿐
+    }
+
+    @Test
+    void 보기만_허용하면_하위_폴더까지_보고_받되_올리기와_삭제는_못_한다() throws Exception {
+        String team = folder + "/팀/2026";
+        uploadAs("kim", team + "/배너", "a.txt");
+        uploadAs("kim", folder + "/팀", "위.txt");
+        uploadAs("kim", folder + "/다른팀", "b.txt");
+        TestPermissions.allow(jdbc, "viewer", team, false, false);
+
+        mvc.perform(get("/api/files/content").with(loggedInAs("viewer")).param("folderPath", team + "/배너").param("fileName", "a.txt"))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/files").with(loggedInAs("viewer")).param("folderPath", team).param("fileName", "c.txt")
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("c")))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/files").with(loggedInAs("viewer")).param("folderPath", team + "/배너").param("fileName", "a.txt"))
+                .andExpect(status().isForbidden());
+
+        // 트리: 허용된 폴더로 가는 길("팀")만 보이고, 옆 폴더와 길에 있는 파일은 안 보임
+        mvc.perform(get("/api/folders").with(loggedInAs("viewer")).param("parentPath", folder))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("팀"))
+                .andExpect(jsonPath("$[0].fileCount").value(0));
+        mvc.perform(get("/api/files").with(loggedInAs("viewer")).param("folderPath", folder + "/팀"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    private void uploadAs(String username, String folderPath, String fileName) throws Exception {
+        mvc.perform(put("/api/files").with(loggedInAs(username)).param("folderPath", folderPath).param("fileName", fileName)
+                        .contentType(MediaType.APPLICATION_OCTET_STREAM).content(bytes("내용")))
+                .andExpect(status().isOk());
+    }
+
+    private ResultActions moveAsGuest(String folderPath, String fileName, String targetFolderPath) throws Exception {
+        String fileNameJson = fileName == null ? "" : "\"fileName\":\"" + fileName + "\",";
+        return mvc.perform(post("/api/files/move").with(loggedInAs("guest")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"folderPath\":\"" + folderPath + "\"," + fileNameJson + "\"targetFolderPath\":\"" + targetFolderPath + "\"}"));
     }
 }

@@ -4,12 +4,14 @@
 //   로그인 했음     → RecordsPage      (pages/RecordsPage.jsx)       맨 위의 [기록]
 //                     StorageScanPage  (pages/StorageScanPage.jsx)   맨 위의 [저장소 점검]
 //                     UsersPage        (pages/UsersPage.jsx)         맨 위의 [사용자]
+//                     PermissionsPage  (pages/PermissionsPage.jsx)   맨 위의 [권한]
 //
-// 화면이 셋뿐이라 화면 이동 라이브러리(router) 없이 "지금 화면 이름"(page) 하나로 바꿉니다.
+// 화면이 넷뿐이라 화면 이동 라이브러리(router) 없이 "지금 화면 이름"(page) 하나로 바꿉니다.
 // 새로고침해도 로그인이 풀리지 않게, 처음 열 때 저장해 둔 로그인이 아직 쓸 만한지 서버에 물어봅니다.
 import { useEffect, useState } from 'react';
 import { getMe, hasSavedLogin, logout } from './api.js';
 import LoginPage from './pages/LoginPage.jsx';
+import PermissionsPage from './pages/PermissionsPage.jsx';
 import RecordsPage from './pages/RecordsPage.jsx';
 import StorageScanPage from './pages/StorageScanPage.jsx';
 import UsersPage from './pages/UsersPage.jsx';
@@ -18,7 +20,7 @@ export default function App() {
   // 로그인한 사람 정보. null 이면 로그인 전
   const [user, setUser] = useState(null);
 
-  // 지금 보여줄 화면: 'records'(기록) 또는 'storage-scans'(저장소 점검), 'users'(사용자)
+  // 지금 보여줄 화면: 'records'(기록) 또는 'storage-scans'(저장소 점검), 'users'(사용자), 'permissions'(권한)
   const [page, setPage] = useState('records');
 
   // 처음 열 때 저장된 로그인을 확인하는 중인지
@@ -59,6 +61,9 @@ export default function App() {
   }
   if (page === 'users') {
     return <UsersPage user={user} onLogout={handleLogout} onNavigate={setPage} />;
+  }
+  if (page === 'permissions') {
+    return <PermissionsPage user={user} onLogout={handleLogout} onNavigate={setPage} />;
   }
   return <RecordsPage user={user} onLogout={handleLogout} onNavigate={setPage} />;
 }

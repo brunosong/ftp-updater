@@ -1,6 +1,5 @@
 package com.ftpupdater.admin;
 
-import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -9,19 +8,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.JwsHeader;
-import org.springframework.security.oauth2.jwt.JwtClaimsSet;
-import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
-import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-import javax.crypto.spec.SecretKeySpec;
-import java.time.Instant;
-import java.util.Base64;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -33,7 +24,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * 관리자 서버를 띄워서, 관리자만 들어올 수 있는지와 사용자 관리(변경 기록 포함)를 확인합니다.
- * 토큰은 api 서버의 JwtTokenIssuer 와 같은 모양으로 만듭니다.
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -56,6 +46,7 @@ class UserApiTests {
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         jdbc.update("DELETE FROM user_change_record");
+        jdbc.update("DELETE FROM user_group_member");
         jdbc.update("DELETE FROM app_user");
         addUser("admin");
         jdbc.update("UPDATE app_user SET admin = true WHERE username = 'admin'");
@@ -72,19 +63,19 @@ class UserApiTests {
     @Test
     void 관리자가_아니면_403() throws Exception {
         jdbc.update("UPDATE app_user SET admin = false WHERE username = 'admin'"); // 일반 사용자가 정상으로 받은 토큰
-        mvc.perform(get("/api/admin/users").header("Authorization", bearer(secret, List.of())))
+        mvc.perform(get("/api/admin/users").header("Authorization", TestTokens.bearer(secret, List.of())))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void 다른_비밀키로_만든_관리자_토큰은_401() throws Exception {
-        mvc.perform(get("/api/admin/users").header("Authorization", bearer(OTHER_SECRET, List.of("ADMIN"))))
+        mvc.perform(get("/api/admin/users").header("Authorization", TestTokens.bearer(OTHER_SECRET, List.of("ADMIN"))))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     void 관리자는_사용자_목록을_나눠서_본다() throws Exception {
-        String token = bearer(secret, List.of("ADMIN"));
+        String token = TestTokens.bearer(secret, List.of("ADMIN"));
 
         mvc.perform(get("/api/admin/users").param("size", "2").param("fromUsername", "kim")
                         .header("Authorization", token))
@@ -167,7 +158,7 @@ class UserApiTests {
     }
 
     private String adminToken() {
-        return bearer(secret, List.of("ADMIN"));
+        return TestTokens.bearer(secret, List.of("ADMIN"));
     }
 
     private long idOf(String username) {
@@ -189,20 +180,18 @@ class UserApiTests {
                 + "VALUES (?, 'hash', ?, true, false, now())", username, username);
     }
 
-    private static String bearer(String base64Secret, List<String> roles) {
-        SecretKeySpec key = new SecretKeySpec(Base64.getDecoder().decode(base64Secret), "HmacSHA256");
-        Instant now = Instant.now();
-        JwtClaimsSet claims = JwtClaimsSet.builder()
-                .issuer("ftpupdater-api")
-                .issuedAt(now)
-                .expiresAt(now.plusSeconds(60))
-                .subject("admin")
-                .claim("name", "관리자")
-                .claim("roles", roles)
-                .claim("ver", 0)
-                .build();
-        JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
-        NimbusJwtEncoder encoder = new NimbusJwtEncoder(new ImmutableSecret<>(key));
-        return "Bearer " + encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+    @Test
+    void 관리자로_정하고_빼면_받은_토큰을_막고_기록하며_자기_자신은_못_뺀다() throws Exception {
+        mvc.perform(post("/api/admin/users/{id}/grant-admin", idOf("lee")).header("Authorization", adminToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.admin").value(true));
+        mvc.perform(post("/api/admin/users/{id}/revoke-admin", idOf("lee")).header("Authorization", adminToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.admin").value(false));
+        assertThat(loginVersionOf("lee")).isEqualTo(2);
+        assertThat(changesOf("lee")).containsExactly("admin GRANT_ADMIN", "admin REVOKE_ADMIN");
+
+        mvc.perform(post("/api/admin/users/{id}/revoke-admin", idOf("admin")).header("Authorization", adminToken()))
+                .andExpect(status().isConflict());
     }
 }

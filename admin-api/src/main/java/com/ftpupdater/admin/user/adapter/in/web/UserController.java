@@ -1,9 +1,9 @@
 package com.ftpupdater.admin.user.adapter.in.web;
 
+import com.ftpupdater.admin.common.request.OperatorReader;
 import com.ftpupdater.admin.user.application.port.in.ListUserChangesUseCase;
 import com.ftpupdater.admin.user.application.port.in.ListUsersUseCase;
 import com.ftpupdater.admin.user.application.port.in.ManageUserUseCase;
-import com.ftpupdater.admin.user.application.port.in.Operator;
 import com.ftpupdater.admin.user.domain.UserAccount;
 import com.ftpupdater.admin.user.domain.UserChange;
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,6 +31,7 @@ import java.util.List;
  *   POST /api/admin/users                                      추가 → 임시 비밀번호
  *   POST /api/admin/users/{id}/disable                         비활성화 (받은 토큰도 바로 막힘)
  *   POST /api/admin/users/{id}/enable                          다시 활성화
+ *   POST /api/admin/users/{id}/grant-admin, /revoke-admin       관리자로 정하기, 빼기
  *   POST /api/admin/users/{id}/reset-password                  비밀번호 초기화 → 임시 비밀번호
  *   GET  /api/admin/users/{id}/changes?beforeId=&size=         계정 변경 기록 (최근 것부터)
  */
@@ -71,23 +72,33 @@ class UserController {
     PasswordIssuedResponse create(@AuthenticationPrincipal Jwt jwt, @RequestBody @Valid CreateUserRequest request,
                                   HttpServletRequest httpRequest) {
         return PasswordIssuedResponse.from(manageUserUseCase.create(
-                operatorOf(jwt, httpRequest), request.username(), request.displayName().strip(), request.admin()));
+                OperatorReader.read(jwt, httpRequest), request.username(), request.displayName().strip(), request.admin()));
     }
 
     @PostMapping("/api/admin/users/{userId}/disable")
     UserResponse disable(@AuthenticationPrincipal Jwt jwt, @PathVariable long userId, HttpServletRequest httpRequest) {
-        return UserResponse.from(manageUserUseCase.disable(operatorOf(jwt, httpRequest), userId));
+        return UserResponse.from(manageUserUseCase.disable(OperatorReader.read(jwt, httpRequest), userId));
     }
 
     @PostMapping("/api/admin/users/{userId}/enable")
     UserResponse enable(@AuthenticationPrincipal Jwt jwt, @PathVariable long userId, HttpServletRequest httpRequest) {
-        return UserResponse.from(manageUserUseCase.enable(operatorOf(jwt, httpRequest), userId));
+        return UserResponse.from(manageUserUseCase.enable(OperatorReader.read(jwt, httpRequest), userId));
+    }
+
+    @PostMapping("/api/admin/users/{userId}/grant-admin")
+    UserResponse grantAdmin(@AuthenticationPrincipal Jwt jwt, @PathVariable long userId, HttpServletRequest httpRequest) {
+        return UserResponse.from(manageUserUseCase.changeAdmin(OperatorReader.read(jwt, httpRequest), userId, true));
+    }
+
+    @PostMapping("/api/admin/users/{userId}/revoke-admin")
+    UserResponse revokeAdmin(@AuthenticationPrincipal Jwt jwt, @PathVariable long userId, HttpServletRequest httpRequest) {
+        return UserResponse.from(manageUserUseCase.changeAdmin(OperatorReader.read(jwt, httpRequest), userId, false));
     }
 
     @PostMapping("/api/admin/users/{userId}/reset-password")
     PasswordIssuedResponse resetPassword(@AuthenticationPrincipal Jwt jwt, @PathVariable long userId,
                                          HttpServletRequest httpRequest) {
-        return PasswordIssuedResponse.from(manageUserUseCase.resetPassword(operatorOf(jwt, httpRequest), userId));
+        return PasswordIssuedResponse.from(manageUserUseCase.resetPassword(OperatorReader.read(jwt, httpRequest), userId));
     }
 
     @GetMapping("/api/admin/users/{userId}/changes")
@@ -102,10 +113,5 @@ class UserController {
             responses.add(UserChangeResponse.from(change));
         }
         return responses;
-    }
-
-    /** "누가"는 토큰에서, "어디서"는 접속 IP에서 꺼냅니다. */
-    private static Operator operatorOf(Jwt jwt, HttpServletRequest httpRequest) {
-        return new Operator(jwt.getSubject(), jwt.getClaimAsString("name"), httpRequest.getRemoteAddr());
     }
 }

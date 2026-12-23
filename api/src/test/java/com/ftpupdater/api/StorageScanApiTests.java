@@ -111,6 +111,7 @@ class StorageScanApiTests {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        TestPermissions.allowEverything(jdbc, "kim", "lee", "hong", "park", "boss");
         createBucketIfMissing();
         emptyBucket();
         jdbc.update("delete from storage_mismatch");
