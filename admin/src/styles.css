@@ -4,7 +4,7 @@
 :root {
   --main-color: #0b63ce;       /* 단추, 링크 */
   --main-light: #eef5ff;       /* 고른 줄의 바탕 */
-  --menu-background: #16202e;  /* 위쪽 막대, 로그인 화면 바탕 */
+  --menu-background: #1b2130;  /* 위쪽 막대, 왼쪽 메뉴, 로그인 화면 바탕 */
   --page-background: #f4f5f7;
   --line: #dfe3e8;
   --text: #1f2530;
@@ -156,6 +156,7 @@ input[type='checkbox'] {
   align-items: center;
   height: 48px;
   padding: 0 20px;
+  border-bottom: 1px solid #323c52;
   background: var(--menu-background);
   color: #d7dde7;
   font-size: 13px;
@@ -209,55 +210,50 @@ input[type='checkbox'] {
   position: sticky;
   top: 48px;
   flex-shrink: 0;
-  width: 224px;
+  width: 220px;
   height: calc(100vh - 48px);
-  padding: 16px 0;
+  padding: 18px 12px;
   overflow-y: auto;
-  border-right: 1px solid var(--line);
-  background: white;
+  background: var(--menu-background);
 }
 
 .side-menu-group {
-  margin-bottom: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
-}
-
-.side-menu-group:last-child {
-  border-bottom: none;
+  margin-bottom: 18px;
 }
 
 .side-menu-group h2 {
-  margin: 0 0 4px;
-  padding: 0 22px;
-  font-size: 13px;
+  margin: 0 0 6px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: normal;
+  color: #8e99ae;
 }
 
 .side-menu-item {
   display: flex;
   align-items: center;
-  gap: 9px;
-  height: 34px;
-  padding: 0 19px;
-  border-left: 3px solid transparent;
-  color: #46505f;
+  gap: 10px;
+  height: 40px;
+  margin-bottom: 2px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: #cfd6e4;
 }
 
 .side-menu-item:hover {
-  color: var(--main-color);
+  background: #283145;
+  color: white;
 }
 
 .side-menu-item.current {
-  border-left-color: var(--main-color);
-  background: var(--main-light);
-  color: var(--main-color);
-  font-weight: bold;
+  background: var(--main-color);
+  color: white;
 }
 
 .icon {
   flex-shrink: 0;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.7;
@@ -871,8 +867,7 @@ input[type='checkbox'] {
     position: static;
     width: 100%;
     height: auto;
-    padding: 6px 0;
-    border-bottom: 1px solid var(--line);
+    padding: 6px 12px;
   }
 
   .side-menu nav,
@@ -880,8 +875,6 @@ input[type='checkbox'] {
     display: flex;
     flex-wrap: wrap;
     margin: 0;
-    padding: 0;
-    border: none;
   }
 
   .side-menu-group h2 {
