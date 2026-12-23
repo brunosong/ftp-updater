@@ -16,7 +16,8 @@ final class PermissionRequests {
     private PermissionRequests() {
     }
 
-    record CreateGroup(
+    /** 그룹 만들기와 이름 바꾸기 */
+    record GroupName(
             @NotBlank(message = "그룹 이름을 입력하세요.")
             @Size(max = 50, message = "그룹 이름은 50자까지입니다.")
             String name) {

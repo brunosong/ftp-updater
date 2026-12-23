@@ -4,6 +4,7 @@ import com.ftpupdater.admin.permission.application.port.out.PermissionGroupPort;
 import com.ftpupdater.admin.permission.domain.GroupFolder;
 import com.ftpupdater.admin.permission.domain.GroupMember;
 import com.ftpupdater.admin.permission.domain.PermissionGroup;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
@@ -57,6 +58,17 @@ class PermissionGroupPersistenceAdapter implements PermissionGroupPort {
     public Optional<PermissionGroup> lockGroup(long groupId) {
         return jdbc.query("SELECT * FROM user_group WHERE id = ? FOR UPDATE", GROUP, groupId)
                 .stream().findFirst();
+    }
+
+    /** 같은 이름이 있는지는 DB 의 UNIQUE 가 봅니다. 먼저 찾아보고 바꾸면 그 사이에 다른 관리자가 같은 이름을 만들 수 있습니다. */
+    @Override
+    public boolean renameGroup(long groupId, String newName) {
+        try {
+            jdbc.update("UPDATE user_group SET name = ? WHERE id = ?", newName, groupId);
+            return true;
+        } catch (DuplicateKeyException e) {
+            return false;
+        }
     }
 
     /** 허용한 폴더는 외래 키(ON DELETE CASCADE)로 함께 지워집니다. */

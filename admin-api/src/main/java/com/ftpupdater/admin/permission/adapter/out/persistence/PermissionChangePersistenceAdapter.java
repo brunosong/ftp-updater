@@ -24,12 +24,13 @@ class PermissionChangePersistenceAdapter implements PermissionChangePort {
             PermissionChangeAction.valueOf(row.getString("action")), row.getLong("group_id"), row.getString("group_name"),
             row.getString("target_username"), row.getString("folder_path"),
             row.getObject("can_upload", Boolean.class), row.getObject("can_change", Boolean.class),
-            row.getObject("allow_normal", Boolean.class), row.getObject("allow_transcoding", Boolean.class));
+            row.getObject("allow_normal", Boolean.class), row.getObject("allow_transcoding", Boolean.class),
+            row.getString("new_group_name"));
 
-    // 종류마다 다른 조건. 인덱스(V10)의 조건과 글자까지 같아야 인덱스를 탑니다. 그래서 물음표로 넣지 않고 그대로 적습니다.
+    // 종류마다 다른 조건. 인덱스(V10, V11)의 조건과 글자까지 같아야 인덱스를 탑니다. 그래서 물음표로 넣지 않고 그대로 적습니다.
     // 새 작업(PermissionChangeAction)을 더하면 둘 중 하나에 넣어야 화면에 보입니다.
     private static final String GROUP_ACTIONS =
-            "action IN ('CREATE_GROUP', 'DELETE_GROUP', 'ADD_MEMBER', 'REMOVE_MEMBER')";
+            "action IN ('CREATE_GROUP', 'RENAME_GROUP', 'DELETE_GROUP', 'ADD_MEMBER', 'REMOVE_MEMBER')";
     private static final String FOLDER_ACTIONS =
             "action IN ('ALLOW_FOLDER', 'CHANGE_FOLDER', 'DISALLOW_FOLDER', 'CHANGE_UPLOAD_MODE')";
 
@@ -44,12 +45,12 @@ class PermissionChangePersistenceAdapter implements PermissionChangePort {
         jdbc.update("""
                 INSERT INTO permission_change_record (changed_at, changed_by_username, changed_by_name, client_ip, action,
                                                       group_id, group_name, target_username, folder_path, can_upload, can_change,
-                                                      allow_normal, allow_transcoding)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                                      allow_normal, allow_transcoding, new_group_name)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, Timestamp.from(change.changedAt()), change.changedByUsername(), change.changedByName(),
                 change.clientIp(), change.action().name(), change.groupId(), change.groupName(),
                 change.targetUsername(), change.folderPath(), change.canUpload(), change.canChange(),
-                change.allowNormal(), change.allowTranscoding());
+                change.allowNormal(), change.allowTranscoding(), change.newGroupName());
     }
 
     @Override

@@ -13,6 +13,9 @@ public interface ManagePermissionUseCase {
     /** 새 그룹은 일반 접속만 됩니다. 같은 이름이 있으면 PermissionConflictException */
     PermissionGroup createGroup(Operator operator, String name);
 
+    /** 이름만 바뀌고 사람과 폴더 권한은 그대로입니다. 같은 이름이 있으면 PermissionConflictException. 바뀐 그룹을 돌려줍니다. */
+    PermissionGroup renameGroup(Operator operator, long groupId, String newName);
+
     /** 사람이 남아 있으면 PermissionConflictException (여러 명이 한꺼번에 막히는 실수를 막음) */
     void deleteGroup(Operator operator, long groupId);
 

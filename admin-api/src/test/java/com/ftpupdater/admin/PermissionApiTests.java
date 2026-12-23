@@ -70,6 +70,24 @@ class PermissionApiTests {
     }
 
     @Test
+    void 그룹_이름을_바꾸면_사람은_그대로이고_앞뒤_이름이_기록된다() throws Exception {
+        call(GROUPS, "{\"name\":\"모든 폴더\"}").andExpect(status().isCreated());
+        String group = GROUPS + "/" + jdbc.queryForObject("SELECT id FROM user_group", Long.class);
+        call(GROUPS, "{\"name\":\"영상팀\"}").andExpect(status().isCreated());
+        call(group + "/members", "{\"username\":\"kim\"}").andExpect(status().isNoContent());
+
+        call(group + "/rename", "{\"name\":\"영상팀\"}").andExpect(status().isConflict()); // 다른 그룹이 쓰는 이름 → 기록 없음
+        call(group + "/rename", "{\"name\":\"전체\"}").andExpect(status().isOk()).andExpect(jsonPath("$.name").value("전체"));
+        call(group + "/rename", "{\"name\":\"전체\"}").andExpect(status().isOk()); // 그대로 → 기록 없음
+
+        mvc.perform(get(GROUPS + "/of-user").header("Authorization", adminToken()).param("username", "kim"))
+                .andExpect(jsonPath("$[0].name").value("전체"));
+        assertThat(jdbc.queryForList("SELECT group_name || ' > ' || new_group_name FROM permission_change_record "
+                + "WHERE action = 'RENAME_GROUP'", String.class)).containsExactly("모든 폴더 > 전체");
+        assertThat(actionsOf("GROUP")).containsExactly("RENAME_GROUP", "ADD_MEMBER", "CREATE_GROUP", "CREATE_GROUP");
+    }
+
+    @Test
     void 정한_대로_저장되고_정말_바뀐_것만_기록된다() throws Exception {
         call(GROUPS, "{\"name\":\"디자인팀\"}").andExpect(status().isCreated());
         call(GROUPS, "{\"name\":\"디자인팀\"}").andExpect(status().isConflict());
@@ -117,7 +135,7 @@ class PermissionApiTests {
         // 화면마다 자기 종류만 보여줌. 둘을 합치면 빠진 기록이 없어야 함
         assertThat(actionsOf("GROUP")).containsExactly("DELETE_GROUP", "REMOVE_MEMBER", "CREATE_GROUP", "ADD_MEMBER", "CREATE_GROUP");
         assertThat(actionsOf("FOLDER")).containsExactly("DISALLOW_FOLDER", "CHANGE_FOLDER", "ALLOW_FOLDER", "CHANGE_UPLOAD_MODE");
-        assertThat(PermissionChangeAction.values()).hasSize(8); // 작업을 더했으면 위의 둘 중 하나에도 더할 것
+        assertThat(PermissionChangeAction.values()).hasSize(9); // 작업을 더했으면 위의 둘 중 하나에도 더할 것
     }
 
     /** 한 종류의 변경 기록에서 한 일만 (최근 것부터) */

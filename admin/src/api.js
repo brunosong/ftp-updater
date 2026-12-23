@@ -216,6 +216,11 @@ export async function createGroup(name) {
   return await postWithToken(GROUPS_URL, { name: name });
 }
 
+/** 그룹 이름 바꾸기. 사람과 폴더 권한은 그대로입니다. 바뀐 그룹을 돌려줍니다. */
+export async function renameGroup(groupId, name) {
+  return await postWithToken(GROUPS_URL + '/' + groupId + '/rename', { name: name });
+}
+
 /** 그룹 지우기. 사람이 남아 있으면 오류 */
 export async function deleteGroup(groupId) {
   await postWithToken(GROUPS_URL + '/' + groupId + '/delete', {});

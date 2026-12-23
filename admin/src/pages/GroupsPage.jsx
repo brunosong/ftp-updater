@@ -3,11 +3,13 @@
 //
 //   [그룹] 탭      왼쪽   : 그룹 목록, 새 그룹 칸, [더 보기]   (components/GroupList.jsx)
 //                  오른쪽 : 고른 그룹의 사람 표, [사용자 선택]  (components/GroupMembers.jsx, UserPicker.jsx)
-//   [변경 기록] 탭 그룹을 만들고 지운 것, 사람을 넣고 뺀 것     (components/ChangeHistory.jsx)
+//   [변경 기록] 탭 그룹을 만들고 이름을 바꾸고 지운 것, 사람을 넣고 뺀 것 (components/ChangeHistory.jsx)
 //
 // 고른 그룹(selectedGroup)은 App.jsx 가 기억합니다. 그래서 폴더 권한 화면으로 가도 같은 그룹이 골라져 있습니다.
 import { useEffect, useState } from 'react';
-import { addGroupMember, createGroup, deleteGroup, getGroupMembers, getGroups, removeGroupMember } from '../api.js';
+import {
+  addGroupMember, createGroup, deleteGroup, getGroupMembers, getGroups, removeGroupMember, renameGroup,
+} from '../api.js';
 import ChangeHistory from '../components/ChangeHistory.jsx';
 import GroupList from '../components/GroupList.jsx';
 import GroupMembers from '../components/GroupMembers.jsx';
@@ -96,6 +98,17 @@ export default function GroupsPage({ selectedGroup, onSelectGroup }) {
     });
   }
 
+  function handleRenameGroup() {
+    const newName = window.prompt('그룹의 새 이름을 적어 주세요. 사람과 폴더 권한은 그대로입니다.', selectedGroup.name);
+    if (newName === null) { // [취소]
+      return;
+    }
+    run(async () => {
+      onSelectGroup(await renameGroup(selectedGroup.id, newName.trim()));
+      await loadGroups(); // 이름순이라 자리가 바뀔 수 있음
+    });
+  }
+
   function handleDeleteGroup() {
     if (!window.confirm('그룹 "' + selectedGroup.name + '" 을(를) 지울까요? 이 그룹에 준 폴더 권한도 함께 지워집니다.')) {
       return;
@@ -158,6 +171,7 @@ export default function GroupsPage({ selectedGroup, onSelectGroup }) {
               <h2>{selectedGroup.name} 의 사람</h2>
               <div className="card-actions">
                 <a href="#permissions">이 그룹의 폴더 권한 정하기</a>
+                <button className="secondary-button" disabled={loading} onClick={handleRenameGroup}>이름 바꾸기</button>
                 <button className="danger-button" disabled={loading} onClick={handleDeleteGroup}>그룹 지우기</button>
               </div>
             </div>

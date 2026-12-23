@@ -22,6 +22,9 @@ public interface PermissionGroupPort {
      */
     Optional<PermissionGroup> lockGroup(long groupId);
 
+    /** 같은 이름의 다른 그룹이 있으면 false. 이때는 트랜잭션을 이어 쓸 수 없으므로 예외를 던져 끝내야 합니다. */
+    boolean renameGroup(long groupId, String newName);
+
     void deleteGroup(long groupId);
 
     void saveUploadModes(long groupId, boolean allowNormal, boolean allowTranscoding);

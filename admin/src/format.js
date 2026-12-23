@@ -158,6 +158,7 @@ export function userChangeLabel(action) {
 
 const PERMISSION_CHANGE_LABELS = {
   CREATE_GROUP: '그룹 만듦',
+  RENAME_GROUP: '이름 바꿈',
   DELETE_GROUP: '그룹 지움',
   CHANGE_UPLOAD_MODE: '접속 바꿈',
   ADD_MEMBER: '사람 넣음',
@@ -176,6 +177,9 @@ export function permissionChangeLabel(action) {
 export function permissionTargetText(change) {
   if (change.targetUsername !== null) {
     return change.targetUsername;
+  }
+  if (change.action === 'RENAME_GROUP') {
+    return change.groupName + ' → ' + change.newGroupName;
   }
   if (change.action === 'CHANGE_UPLOAD_MODE') {
     return '일반 ' + (change.allowNormal ? '됨' : '안 됨') + ', 트랜스코딩 ' + (change.allowTranscoding ? '됨' : '안 됨');

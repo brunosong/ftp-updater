@@ -1,5 +1,5 @@
 // [변경 기록] 탭의 내용. 사용자 그룹 화면과 폴더 권한 화면이 같이 씁니다. 지운 그룹의 기록도 나옵니다.
-//   kind          : 'GROUP'(그룹을 만들고 지운 것, 사람을 넣고 뺀 것) 또는 'FOLDER'(폴더와 접속을 바꾼 것)
+//   kind          : 'GROUP'(그룹을 만들고 이름을 바꾸고 지운 것, 사람을 넣고 뺀 것) 또는 'FOLDER'(폴더와 접속을 바꾼 것)
 //   selectedGroup : 화면에서 고른 그룹. 있으면 "이 그룹만 보기"를 고를 수 있습니다. 없으면 null
 import { useEffect, useState } from 'react';
 import { getPermissionChanges } from '../api.js';

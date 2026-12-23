@@ -3,6 +3,7 @@ package com.ftpupdater.admin.permission.domain;
 /** 권한을 어떻게 바꿨는지 */
 public enum PermissionChangeAction {
     CREATE_GROUP,
+    RENAME_GROUP,
     DELETE_GROUP,
     /** 올릴 때 쓸 수 있는 접속(일반/트랜스코딩)을 바꿈 */
     CHANGE_UPLOAD_MODE,

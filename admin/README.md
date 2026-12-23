@@ -37,7 +37,7 @@ admin/
    │  ├─ RecordsPage.jsx   파일 기록 화면 (검색 → 표 → 더 보기)
    │  ├─ StorageScanPage.jsx  저장소 점검 화면 (초기 가져오기·대사 시작 → 작업 표 → 어긋난 곳)
    │  ├─ UsersPage.jsx     사용자 화면 (계정 추가·비활성화·관리자 정하기·비밀번호 초기화 → 변경 기록)
-   │  ├─ GroupsPage.jsx    사용자 그룹 화면 (탭: 그룹 만들고 사람 넣기, 변경 기록)
+   │  ├─ GroupsPage.jsx    사용자 그룹 화면 (탭: 그룹 만들기·이름 바꾸기·지우기와 사람 넣기, 변경 기록)
    │  └─ PermissionsPage.jsx  폴더 권한 화면 (탭: 그룹에 폴더와 접속 허용, 변경 기록)
    └─ components/          화면 안의 조각
       ├─ SideMenu.jsx      왼쪽 메뉴

@@ -30,6 +30,7 @@ import java.util.List;
  *
  *   GET  /api/admin/permission-groups?afterName=&size=                그룹 목록
  *   POST /api/admin/permission-groups                                 만들기 {"name"}
+ *   POST /api/admin/permission-groups/{id}/rename                     이름 바꾸기 {"name"}
  *   POST /api/admin/permission-groups/{id}/delete                     지우기 (사람이 없을 때만)
  *   POST /api/admin/permission-groups/{id}/upload-modes               올릴 때 쓸 수 있는 접속 {"allowNormal","allowTranscoding"}
  *   GET  /api/admin/permission-groups/of-user?username=&afterName=    이 사람이 속한 그룹
@@ -65,8 +66,14 @@ class PermissionController {
     @PostMapping(GROUPS)
     @ResponseStatus(HttpStatus.CREATED)
     PermissionGroup createGroup(@AuthenticationPrincipal Jwt jwt, HttpServletRequest httpRequest,
-                                @RequestBody @Valid PermissionRequests.CreateGroup request) {
+                                @RequestBody @Valid PermissionRequests.GroupName request) {
         return manage.createGroup(OperatorReader.read(jwt, httpRequest), request.name().strip());
+    }
+
+    @PostMapping(GROUPS + "/{groupId}/rename")
+    PermissionGroup renameGroup(@AuthenticationPrincipal Jwt jwt, HttpServletRequest httpRequest, @PathVariable long groupId,
+                                @RequestBody @Valid PermissionRequests.GroupName request) {
+        return manage.renameGroup(OperatorReader.read(jwt, httpRequest), groupId, request.name().strip());
     }
 
     @PostMapping(GROUPS + "/{groupId}/delete")

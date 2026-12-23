@@ -48,6 +48,22 @@ class ManagePermissionService implements ManagePermissionUseCase {
 
     @Override
     @Transactional
+    public PermissionGroup renameGroup(Operator operator, long groupId, String newName) {
+        PermissionGroup group = lockGroup(groupId);
+        if (group.name().equals(newName)) {
+            return group; // 이미 그대로임
+        }
+        if (!groupPort.renameGroup(groupId, newName)) {
+            throw new PermissionConflictException("이미 있는 그룹 이름입니다: " + newName);
+        }
+        save(new PermissionChange(null, Instant.now(), operator.username(), operator.displayName(), operator.clientIp(),
+                PermissionChangeAction.RENAME_GROUP, group.id(), group.name(), null, null, null, null,
+                null, null, newName));
+        return new PermissionGroup(group.id(), newName, group.createdAt(), group.allowNormal(), group.allowTranscoding());
+    }
+
+    @Override
+    @Transactional
     public void deleteGroup(Operator operator, long groupId) {
         PermissionGroup group = lockGroup(groupId);
         if (groupPort.hasMembers(groupId)) {
@@ -67,7 +83,7 @@ class ManagePermissionService implements ManagePermissionUseCase {
         groupPort.saveUploadModes(groupId, allowNormal, allowTranscoding);
         save(new PermissionChange(null, Instant.now(), operator.username(), operator.displayName(), operator.clientIp(),
                 PermissionChangeAction.CHANGE_UPLOAD_MODE, group.id(), group.name(), null, null, null, null,
-                allowNormal, allowTranscoding));
+                allowNormal, allowTranscoding, null));
         return new PermissionGroup(group.id(), group.name(), group.createdAt(), allowNormal, allowTranscoding);
     }
 
@@ -134,7 +150,7 @@ class ManagePermissionService implements ManagePermissionUseCase {
                               String targetUsername, String folderPath, Boolean canUpload, Boolean canChange) {
         save(new PermissionChange(null, Instant.now(), operator.username(), operator.displayName(),
                 operator.clientIp(), action, group.id(), group.name(), targetUsername, folderPath, canUpload, canChange,
-                null, null));
+                null, null, null));
     }
 
     private void save(PermissionChange change) {

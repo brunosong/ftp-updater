@@ -13,9 +13,10 @@ import java.time.Instant;
  * @param canChange      폴더를 허용하거나 바꿀 때 그 뒤의 값
  * @param allowNormal    접속을 바꿀 때만 그 뒤의 값
  * @param allowTranscoding 접속을 바꿀 때만 그 뒤의 값
+ * @param newGroupName   그룹 이름을 바꿀 때만 바꾼 뒤 이름 (groupName 은 바꾸기 전 이름)
  */
 public record PermissionChange(Long id, Instant changedAt, String changedByUsername, String changedByName,
                                String clientIp, PermissionChangeAction action, long groupId, String groupName,
                                String targetUsername, String folderPath, Boolean canUpload, Boolean canChange,
-                               Boolean allowNormal, Boolean allowTranscoding) {
+                               Boolean allowNormal, Boolean allowTranscoding, String newGroupName) {
 }
