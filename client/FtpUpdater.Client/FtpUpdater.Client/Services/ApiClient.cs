@@ -32,6 +32,10 @@ namespace FtpUpdater.Client.Services
         private static readonly TimeSpan NormalTimeout = TimeSpan.FromSeconds(15);  // 보통 요청
         private static readonly TimeSpan FolderImportTimeout = TimeSpan.FromMinutes(2); // 폴더 갱신 (서버가 저장소를 훑고 돌아옴)
 
+        // "다 올렸어요"의 답을 기다리는 시간. 서버가 저장소에서 확인하고 파일을 진짜 자리로 옮기는데, 큰 파일은 옮기는 데 오래 걸립니다.
+        // 짧게 두면 서버는 성공했는데 화면에는 실패로 보입니다.
+        private static readonly TimeSpan CompleteTimeout = TimeSpan.FromMinutes(10);
+
         // 파일 올리기·내려받기는 전체 시간을 제한하지 않습니다. 큰 동영상은 몇 시간이 걸려도 정상이기 때문입니다.
         // 대신 "이 시간 동안 조금도 움직이지 않으면" 멈춘 것으로 보고 그만둡니다. 80KB 를 보내거나 받을 때마다 처음부터 다시 잽니다.
         private static readonly TimeSpan StallTimeout = TimeSpan.FromMinutes(5);
@@ -279,7 +283,7 @@ namespace FtpUpdater.Client.Services
         private async Task<FileRecord> CompleteUploadAsync(string uploadId)
         {
             var request = new HttpRequestMessage(HttpMethod.Post, "/api/uploads/" + Uri.EscapeDataString(uploadId) + "/complete");
-            HttpResponseMessage response = await SendAsync(request, NormalTimeout);
+            HttpResponseMessage response = await SendAsync(request, CompleteTimeout);
             return await ReadBodyAsync<FileRecord>(response);
         }
 
