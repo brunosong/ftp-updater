@@ -47,6 +47,7 @@ app:
     port: 2121
     username: ftpupdater
     password: <dev/ftp/ftp-users.json 에 적은 비밀번호>
+    direct-from-client: true   # 앱이 FTP 로 직접 올림. false 면 API 서버를 거쳐서
 
   # S3 접속 정보 (storage.type 이 s3 일 때). 개발 PC 는 도커 SeaweedFS (README 의 "S3 저장소 준비")
   s3:

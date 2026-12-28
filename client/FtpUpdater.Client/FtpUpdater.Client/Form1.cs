@@ -1523,6 +1523,7 @@ namespace FtpUpdater.Client
                 }
             }
 
+            await _api.CloseFtpAsync();
             _isTransferring = false;
             SetTransferButtons(false);
 
@@ -1682,7 +1683,7 @@ namespace FtpUpdater.Client
 
         /// <summary>
         /// 파일 하나를 올립니다.
-        /// 일반 접속이면 저장소로 바로, 트랜스코딩 접속이면 서버를 거쳐 업체 FTP 로 갑니다. (ApiClient.UploadFileAsync)
+        /// 일반 접속이면 저장소로 바로, 트랜스코딩 접속이면 업체 FTP 로 갑니다. (ApiClient.UploadFileAsync)
         /// 서버가 확인하고 기록을 남긴 뒤에 응답하므로, 성공 응답을 받았으면 저장이 끝난 것입니다.
         /// </summary>
         private async Task<TransferResult> UploadOneFileAsync(DataGridViewRow row)

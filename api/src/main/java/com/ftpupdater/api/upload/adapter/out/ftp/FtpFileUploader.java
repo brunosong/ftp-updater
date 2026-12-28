@@ -85,7 +85,7 @@ class FtpFileUploader implements RelayUploadPort {
 
     @Override
     public long save(String folderPath, String fileName, InputStream content) {
-        String directory = remoteDirectory(folderPath);
+        String directory = properties.remoteDirectory(folderPath);
         checkNoControlCharacter(directory + fileName);
 
         Path tempFile = null;
@@ -143,7 +143,7 @@ class FtpFileUploader implements RelayUploadPort {
      * 업체가 "이름 바꾸기"를 보고도 트랜스코딩을 시작하는지 모르기 때문입니다. (docs/FTP 올리기 방식.md 의 알려진 한계)
      */
     private void send(Path file, String folderPath, String fileName) throws IOException {
-        String directory = remoteDirectory(folderPath);
+        String directory = properties.remoteDirectory(folderPath);
         FTPClient ftp = new FTPClient();
         try {
             connect(ftp);
@@ -278,14 +278,6 @@ class FtpFileUploader implements RelayUploadPort {
                 throw new FileStorageException("폴더나 파일 이름에 줄바꿈 같은 제어 글자를 쓸 수 없습니다.");
             }
         }
-    }
-
-    /** 프로그램의 폴더(/images) → FTP 서버의 폴더(basePath + /images) */
-    private String remoteDirectory(String folderPath) {
-        if (isBlank(properties.basePath())) {
-            return folderPath;
-        }
-        return properties.basePath() + folderPath;
     }
 
     private static void disconnectQuietly(FTPClient ftp) {

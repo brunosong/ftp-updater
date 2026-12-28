@@ -9,7 +9,7 @@ namespace FtpUpdater.Client.Services
         /// <summary>일반: 저장소로 바로 올림. 동영상이 변환되지 않음</summary>
         public const string Normal = "NORMAL";
 
-        /// <summary>트랜스코딩: 서버를 거쳐 업체 FTP 로 올림. 업체가 동영상을 변환함</summary>
+        /// <summary>트랜스코딩: 업체 FTP 로 올림. 업체가 동영상을 변환함</summary>
         public const string Transcoding = "TRANSCODING";
     }
 }

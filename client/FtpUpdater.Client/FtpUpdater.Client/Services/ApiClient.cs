@@ -13,7 +13,10 @@ namespace FtpUpdater.Client.Services
     ///   - 접속    : GET    /api/upload-modes            (내가 고를 수 있는 접속: 일반, 트랜스코딩)
     ///   - 올리기  : POST   /api/uploads 로 먼저 물어봄. 접속과 서버의 저장소에 따라 둘 중 하나
     ///               · 일반 (S3) : 받은 허가증 주소로 저장소에 직접 PUT → POST /api/uploads/{번호}/complete
-    ///               · 트랜스코딩, 또는 저장소가 SFTP: PUT /api/files?folderPath=&amp;fileName=&amp;mode=  요청 본문이 파일 내용 (서버가 중계)
+    ///               · 트랜스코딩 : 업체 FTP 로 직접 보냄 (FtpUploader)
+    ///                              POST /api/ftp-uploads → FTP 로 보내기 → POST /api/ftp-uploads/{번호}/complete
+    ///                              접속 정보는 로그인할 때 GET /api/ftp-connection 으로 받음
+    ///               · 서버가 FTP 접속 정보를 주지 않는 트랜스코딩, 또는 저장소가 SFTP: PUT /api/files?folderPath=&amp;fileName=&amp;mode=  요청 본문이 파일 내용 (서버가 중계)
     ///   - 내려받기: GET    /api/files/content?...       응답 본문이 파일 내용
     ///   - 삭제    : DELETE /api/files?...
     ///   - 폴더 갱신: POST /api/folders/import  저장소에 직접 넣어서 목록에 안 보이는 파일을 보이게 (S3 만)
@@ -46,6 +49,11 @@ namespace FtpUpdater.Client.Services
 
         private readonly HttpClient _http;          // 우리 API 서버용 (로그인 토큰이 붙음)
         private readonly HttpClient _storageHttp;   // 파일 저장소(S3)에 직접 올릴 때용 (토큰을 붙이지 않음)
+        private readonly FtpUploader _ftpUploader = new FtpUploader(StallTimeout); // 업체 FTP 로 직접 올릴 때용
+
+        // 업체 FTP 접속 정보. 로그인할 때 받아서 메모리에만 둡니다. 비밀번호가 있으니 화면·로그·파일에 남기지 않습니다.
+        // null 이면 트랜스코딩 파일을 예전처럼 서버를 거쳐 올립니다.
+        private FtpConnectionResponse? _ftpConnection;
 
         public ApiClient(string baseUrl)
         {
@@ -88,10 +96,26 @@ namespace FtpUpdater.Client.Services
             return login;
         }
 
-        /// <summary>로그아웃: 들고 있던 토큰을 버립니다.</summary>
+        /// <summary>
+        /// 업체 FTP 접속 정보를 받아 둡니다. 로그인한 뒤, 트랜스코딩 접속을 쓸 수 있는 사람만 부릅니다.
+        /// 서버가 직접 올리기를 켜지 않았으면 받지 않은 것으로 둡니다. (서버를 거쳐 올림)
+        /// </summary>
+        public async Task LoadFtpConnectionAsync()
+        {
+            HttpResponseMessage response = await GetAsync("/api/ftp-connection");
+            FtpConnectionResponse connection = await ReadBodyAsync<FtpConnectionResponse>(response);
+            _ftpConnection = null;
+            if (connection.Available)
+            {
+                _ftpConnection = connection;
+            }
+        }
+
+        /// <summary>로그아웃: 들고 있던 토큰과 FTP 접속 정보를 버립니다.</summary>
         public void Logout()
         {
             CurrentUser = null;
+            _ftpConnection = null;
             _http.DefaultRequestHeaders.Authorization = null;
         }
 
@@ -146,7 +170,7 @@ namespace FtpUpdater.Client.Services
         ///   2) 서버가 직접 올리라고 하면(저장소가 S3) 받은 주소로 저장소에 바로 보내고, 서버에 "다 올렸어요"를 알립니다.
         ///      파일 내용이 서버를 지나가지 않습니다.
         ///   3) 아니면 서버로 보냅니다. 서버가 저장소(SFTP)나 업체 FTP 서버에 넣어 줍니다.
-        ///      (트랜스코딩은 업체 FTP 로 올려야 되므로, 접속(uploadMode)이 트랜스코딩이면 언제나 이 길)
+        /// 트랜스코딩이고 FTP 접속 정보를 받아 뒀으면 위 순서 대신 업체 FTP 로 직접 보냅니다. (UploadByFtpAsync)
         ///
         /// 진행 상황은 progress 로 알립니다: "준비 중" → "보내는 중"(보낸 바이트) → "마무리 중".
         /// 단계마다 걸린 시간도 재서 돌려줍니다. 느릴 때 파일 보내기가 느린지, 앞뒤 준비가 느린지 보려고.
@@ -159,6 +183,11 @@ namespace FtpUpdater.Client.Services
         {
             string fileName = Path.GetFileName(localPath);
             long fileSize = new FileInfo(localPath).Length;
+            if (uploadMode == UploadMode.Transcoding && _ftpConnection != null)
+            {
+                return await UploadByFtpAsync(_ftpConnection, localPath, folderPath, fileName, progress);
+            }
+
             var result = new UploadResult();
             var stopwatch = Stopwatch.StartNew();
 
@@ -190,6 +219,82 @@ namespace FtpUpdater.Client.Services
             result.Record = await CompleteUploadAsync(started.UploadId!);
             result.FinishTime = stopwatch.Elapsed;
             return result;
+        }
+
+        /// <summary>
+        /// 트랜스코딩 파일을 업체 FTP 로 직접 올립니다. 파일 내용이 우리 서버를 지나가지 않습니다.
+        ///
+        /// 순서: 서버에 "올릴래요" → FTP 로 보냄 → 서버에 "다 올렸어요" → 서버가 저장소에서 확인하고 기록
+        ///
+        /// 보내다가 실패해도 "다 올렸어요"를 한 번 물어봅니다. 파일은 다 들어갔는데 FTP 의 답만 못 받았을 수 있어서입니다.
+        /// 서버가 들어간 것을 확인하면 성공이고, 아니면 보내다가 난 오류를 알립니다.
+        /// </summary>
+        private async Task<UploadResult> UploadByFtpAsync(FtpConnectionResponse connection, string localPath, string folderPath,
+            string fileName, IProgress<TransferProgress>? progress)
+        {
+            var result = new UploadResult();
+            var stopwatch = Stopwatch.StartNew();
+            using (FileStream file = File.OpenRead(localPath))
+            {
+                long fileSize = file.Length;
+                ReportStage(progress, TransferProgress.StagePreparing, 0, fileSize);
+                StartFtpUploadResponse started = await StartFtpUploadAsync(folderPath, fileName, fileSize);
+                await _ftpUploader.PrepareAsync(connection, started.FtpFolder);
+                result.PrepareTime = stopwatch.Elapsed;
+
+                var sentBytes = new Progress<long>(sent => ReportSentBytes(progress, false, sent, fileSize));
+                ReportStage(progress, TransferProgress.StageSending, 0, fileSize);
+                stopwatch.Restart();
+                ApiException? sendError = null;
+                try
+                {
+                    await _ftpUploader.SendAsync(file, started.FtpFolder, fileName, sentBytes);
+                }
+                catch (ApiException ex)
+                {
+                    sendError = ex;
+                }
+                result.SendTime = stopwatch.Elapsed;
+
+                ReportStage(progress, TransferProgress.StageFinishing, fileSize, fileSize);
+                stopwatch.Restart();
+                try
+                {
+                    result.Record = await CompleteFtpUploadAsync(started.UploadId);
+                }
+                catch (ApiException) when (sendError != null)
+                {
+                    throw sendError; // 정말 안 들어갔음. 처음에 난 오류가 진짜 이유
+                }
+                result.FinishTime = stopwatch.Elapsed;
+                return result;
+            }
+        }
+
+        private async Task<StartFtpUploadResponse> StartFtpUploadAsync(string folderPath, string fileName, long fileSize)
+        {
+            var body = new StartFtpUploadRequest();
+            body.FolderPath = folderPath;
+            body.FileName = fileName;
+            body.FileSize = fileSize;
+
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/ftp-uploads");
+            request.Content = JsonContent.Create(body);
+            HttpResponseMessage response = await SendAsync(request, NormalTimeout);
+            return await ReadBodyAsync<StartFtpUploadResponse>(response);
+        }
+
+        private async Task<FileRecord> CompleteFtpUploadAsync(string uploadId)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/ftp-uploads/" + Uri.EscapeDataString(uploadId) + "/complete");
+            HttpResponseMessage response = await SendAsync(request, CompleteTimeout);
+            return await ReadBodyAsync<FileRecord>(response);
+        }
+
+        /// <summary>업체 FTP 접속을 닫습니다. 대기열을 다 보냈을 때 부릅니다. (쉬는 동안 업체의 접속 한도를 차지하지 않게)</summary>
+        public async Task CloseFtpAsync()
+        {
+            await _ftpUploader.CloseAsync();
         }
 
         /// <summary>
@@ -784,6 +889,31 @@ namespace FtpUpdater.Client.Services
         public string FolderPath { get; set; } = "";
         public string? FileName { get; set; }
         public string TargetFolderPath { get; set; } = "";
+    }
+
+    /// <summary>업체 FTP 접속 정보 (받는 것). 비밀번호가 들어 있으니 화면·로그에 넣지 마세요.</summary>
+    public class FtpConnectionResponse
+    {
+        public bool Available { get; set; }          // false 면 직접 올리지 않고 서버를 거쳐 올림
+        public string Host { get; set; } = "";
+        public int Port { get; set; }
+        public string Username { get; set; } = "";
+        public string Password { get; set; } = "";
+    }
+
+    /// <summary>FTP 직접 올리기 시작 요청 (보내는 것)</summary>
+    public class StartFtpUploadRequest
+    {
+        public string FolderPath { get; set; } = "";
+        public string FileName { get; set; } = "";
+        public long FileSize { get; set; }
+    }
+
+    /// <summary>FTP 직접 올리기 시작 응답 (받는 것)</summary>
+    public class StartFtpUploadResponse
+    {
+        public string UploadId { get; set; } = "";
+        public string FtpFolder { get; set; } = "";  // FTP 서버에서 파일을 넣을 폴더
     }
 
     /// <summary>올리기 시작 요청 (보내는 것)</summary>

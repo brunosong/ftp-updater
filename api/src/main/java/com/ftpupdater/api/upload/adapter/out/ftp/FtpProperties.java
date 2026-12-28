@@ -20,6 +20,7 @@ import java.time.Duration;
  * @param resultCheckCount    FTP 가 실패로 끝났을 때, 그래도 들어갔는지 S3 에서 확인하는 횟수
  * @param resultCheckInterval 그 확인 사이에 쉬는 시간 (조금 늦게 들어오는 경우를 기다림)
  * @param tempFolder     사용자에게서 받은 파일을 잠깐 두는 이 서버의 폴더
+ * @param directFromClient true 면 앱이 FTP 로 직접 올림 (위 접속 정보를 로그인한 앱에 내려줌). false 면 이 서버가 받아서 보냄
  */
 @ConfigurationProperties("app.ftp")
 public record FtpProperties(
@@ -33,5 +34,14 @@ public record FtpProperties(
         Duration waitTimeout,
         int resultCheckCount,
         Duration resultCheckInterval,
-        String tempFolder) {
+        String tempFolder,
+        boolean directFromClient) {
+
+    /** 프로그램의 폴더(/images) → FTP 서버의 폴더(basePath + /images) */
+    String remoteDirectory(String folderPath) {
+        if (basePath == null || basePath.isBlank()) {
+            return folderPath;
+        }
+        return basePath + folderPath;
+    }
 }

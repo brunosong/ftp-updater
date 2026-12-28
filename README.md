@@ -27,7 +27,8 @@
 | [docs/대사 방식.md](docs/대사%20방식.md) | **대사**: 저장소와 목록이 어긋난 곳(기록 없이 생김·사라짐·바뀜) 찾기, 두 단계, 주 1회 자동, 잘못 알리지 않는 장치 |
 | [docs/내려받기 방식.md](docs/내려받기%20방식.md) | **내려받기**: S3 면 서버가 기록 후 5분짜리 주소, 저장소에서 바로 받기. 기록 시점, 크기 확인, 진행 표시 |
 | [docs/FTP 올리기 방식.md](docs/FTP%20올리기%20방식.md) | **FTP 올리기**: 트랜스코딩이 되도록 서버가 업체 FTP 로 보내고, 내려받기는 S3 주소로. 끊김 대비, **완료 답을 못 받았을 때 S3 로 확인**, 설정, 로컬 시험, 업체에 확인할 것 |
-| [docs/트랜스코딩 올리기 방법 비교.md](docs/트랜스코딩%20올리기%20방법%20비교.md) | (확정, 아직 만들지 않음) **트랜스코딩 올리기 방법 비교**: NCP 트래픽 요금, 검토한 안 일곱 가지, 앱이 업체 FTP 로 직접 올리기로 한 이유와 지킬 것, 설계 초안 |
+| [docs/FTP 직접 올리기 방식.md](docs/FTP%20직접%20올리기%20방식.md) | **FTP 직접 올리기**: 로그인할 때 접속 정보를 받아 앱이 업체 FTP 로 바로. 서버가 저장소에서 확인하고 기록, 완료를 못 알린 것 찾기, 비밀번호 다루는 방법 |
+| [docs/트랜스코딩 올리기 방법 비교.md](docs/트랜스코딩%20올리기%20방법%20비교.md) | **트랜스코딩 올리기 방법 비교**: NCP 트래픽 요금, 검토한 안 일곱 가지, 앱이 업체 FTP 로 직접 올리기로 한 이유와 지킬 것, 설계 초안 |
 | [docs/삭제 방식.md](docs/삭제%20방식.md) | **삭제**: 지우기 전에 먼저 적어 두기, 중간에 끊겨도 빠진 기록을 채우기 |
 | [docs/기록 검색 방식.md](docs/기록%20검색%20방식.md) | **기록 검색**: 기간은 최대 한 달, 파일 하나의 이력은 전체 기간. 이유와 속도 측정 결과 |
 | [docs/관리자 서버 방식.md](docs/관리자%20서버%20방식.md) | **관리자 서버**(`admin-api/`): 관리자만 쓰는 기능, api 와 나눠 맡은 일, 토큰 확인 |
@@ -544,6 +545,9 @@ curl "http://localhost:18090/api/files/content?folderPath=/test&fileName=a.txt" 
 | GET | `/api/files?folderPath=&afterName=&size=` | 파일 목록 (DB, 이름순, 최대 500건씩, 올린 사람 포함) | ✓ |
 | POST | `/api/uploads` (JSON `folderPath`, `fileName`, `fileSize`, `mode`) | 올리기 시작. 일반 접속(`NORMAL`)이고 S3 이면 `direct: true` + 허가증 주소(15분), SFTP 이거나 트랜스코딩 접속(`TRANSCODING`)이면 `direct: false` | ✓ |
 | GET | `/api/upload-modes` | 내가 고를 수 있는 접속 | ✓ |
+| GET | `/api/ftp-connection` | 업체 FTP 접속 정보. 트랜스코딩 권한이 있고 `app.ftp.direct-from-client` 가 켜져 있을 때만 `available: true` | ✓ |
+| POST | `/api/ftp-uploads` (JSON `folderPath`, `fileName`, `fileSize`) | 앱이 업체 FTP 로 직접 올리기 시작 → 올리기 번호, FTP 폴더 | ✓ |
+| POST | `/api/ftp-uploads/{uploadId}/complete` | FTP 로 다 올렸음 → 서버가 저장소에서 확인하고 목록 갱신, 기록 | ✓ |
 | POST | `/api/uploads/{uploadId}/complete` | 저장소에 직접 다 올렸음 → 서버가 저장소에서 확인, 진짜 자리로 옮기고 목록 갱신, 기록 | ✓ |
 | PUT | `/api/files?folderPath=&fileName=&mode=` | 올리기 (SFTP 또는 업체 FTP 로 중계). 본문 = 파일 내용 (`application/octet-stream`) → 저장, 목록 갱신, 기록 | ✓ |
 | POST | `/api/downloads` (JSON `folderPath`, `fileName`) | 내려받기 시작. S3 이면 기록 후 `direct: true` + 허가증 주소(5분), SFTP 이면 `direct: false` + 크기. 목록에 없으면 404 | ✓ |
@@ -642,7 +646,7 @@ ftp-updater/
 - [x] **실제 파일 전송** — 올리기·내려받기·삭제 모두 API 서버 → SFTP
 - [x] **S3 직접 올리기** (허가증 주소, 파일 내용이 API 를 지나가지 않음) — [docs/아키텍처-2단계.md](docs/아키텍처-2단계.md)
 - [x] **업체 FTP 로 올리기** (트랜스코딩용, 내려받기는 S3 주소) — [docs/FTP 올리기 방식.md](docs/FTP%20올리기%20방식.md)
-- [ ] **트랜스코딩 파일을 앱이 업체 FTP 로 직접 올리기** (NCP 트래픽 요금) — [docs/트랜스코딩 올리기 방법 비교.md](docs/트랜스코딩%20올리기%20방법%20비교.md)
+- [x] **트랜스코딩 파일을 앱이 업체 FTP 로 직접 올리기** (NCP 트래픽 요금, 속도) — [docs/FTP 직접 올리기 방식.md](docs/FTP%20직접%20올리기%20방식.md)
 - [x] **S3 직접 내려받기** (허가증 주소, 주소를 내줄 때 기록) — [docs/내려받기 방식.md](docs/내려받기%20방식.md)
 - [x] 올리기·내려받기 진행 표시 (준비 · 보내기/받기 % · 마무리, 단계별 걸린 시간 로그)
 - [ ] 5GB 넘는 파일 조각 올리기, 저장소 이름을 UUID 로

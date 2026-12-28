@@ -100,6 +100,10 @@ app:
     result-check-count: 5
     result-check-interval: 2s
     # 사용자에게서 받은 파일을 잠깐 두는 폴더. 여유 공간 = 동시에 올리는 파일 크기의 합
+    # true : 앱이 업체 FTP 로 직접 올립니다. 트랜스코딩 권한이 있는 사람이 로그인하면 위의 FTP 접속 정보(비밀번호 포함)를 앱에 내려줍니다.
+    #        파일이 이 서버를 지나가지 않아서 빠르고 트래픽 요금이 없습니다. 대신 비밀번호가 사용자 PC 로 나가므로 이 서버는 HTTPS 로 열어야 합니다.
+    # false: 이 서버가 받아서 업체 FTP 로 보냅니다. (docs/트랜스코딩 올리기 방법 비교.md)
+    direct-from-client: ${FTP_DIRECT_FROM_CLIENT:false}
     temp-folder: ${FTP_TEMP_FOLDER:${java.io.tmpdir}/ftpupdater-upload}
 
   # ── 저장소 점검: 초기 가져오기, 대사(맞춰 보기). S3 저장소에서만 ──

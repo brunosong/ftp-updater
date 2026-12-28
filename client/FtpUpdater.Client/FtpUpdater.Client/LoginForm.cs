@@ -80,6 +80,10 @@ namespace FtpUpdater.Client
             {
                 await _api.LoginAsync(username, password);
                 UploadModes = await _api.GetUploadModesAsync();
+                if (UploadModes.Contains(UploadMode.Transcoding))
+                {
+                    await _api.LoadFtpConnectionAsync(); // 업체 FTP 로 직접 올릴 때 쓸 접속 정보
+                }
             }
             catch (ApiException ex)
             {
