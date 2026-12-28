@@ -30,8 +30,15 @@ namespace FtpUpdater.Client.Services
     {
         // 서버 응답을 기다리는 최대 시간
         private static readonly TimeSpan NormalTimeout = TimeSpan.FromSeconds(15);  // 보통 요청
-        private static readonly TimeSpan FileTransferTimeout = TimeSpan.FromHours(1); // 파일 올리기·내려받기 (큰 동영상도 끝나게)
         private static readonly TimeSpan FolderImportTimeout = TimeSpan.FromMinutes(2); // 폴더 갱신 (서버가 저장소를 훑고 돌아옴)
+
+        // 파일 올리기·내려받기는 전체 시간을 제한하지 않습니다. 큰 동영상은 몇 시간이 걸려도 정상이기 때문입니다.
+        // 대신 "이 시간 동안 조금도 움직이지 않으면" 멈춘 것으로 보고 그만둡니다. 80KB 를 보내거나 받을 때마다 처음부터 다시 잽니다.
+        private static readonly TimeSpan StallTimeout = TimeSpan.FromMinutes(5);
+
+        // 서버를 거쳐 올릴 때, 다 보낸 뒤 서버가 저장소나 업체 FTP 에 넣는 동안 기다리는 시간.
+        // 이때는 얼마나 갔는지 알 수 없어서 길게 둡니다. (50GB 를 20Mbps 로 넣으면 약 5시간 반)
+        private static readonly TimeSpan ServerFinishTimeout = TimeSpan.FromHours(6);
 
         private readonly HttpClient _http;          // 우리 API 서버용 (로그인 토큰이 붙음)
         private readonly HttpClient _storageHttp;   // 파일 저장소(S3)에 직접 올릴 때용 (토큰을 붙이지 않음)
@@ -235,10 +242,10 @@ namespace FtpUpdater.Client.Services
         private async Task PutToStorageAsync(string uploadUrl, string localPath, IProgress<long> sentBytes)
         {
             using (FileStream file = File.OpenRead(localPath))
-            using (var timer = new CancellationTokenSource(FileTransferTimeout))
+            using (var timer = new CancellationTokenSource(StallTimeout))
             {
                 var request = new HttpRequestMessage(HttpMethod.Put, uploadUrl);
-                request.Content = new ProgressFileContent(file, sentBytes);
+                request.Content = new ProgressFileContent(file, sentBytes, timer, StallTimeout, StallTimeout);
 
                 HttpResponseMessage response;
                 try
@@ -251,7 +258,7 @@ namespace FtpUpdater.Client.Services
                 }
                 catch (TaskCanceledException)
                 {
-                    throw new ApiException("파일을 올리는 시간이 너무 오래 걸려서 멈췄습니다.");
+                    throw new ApiException("파일을 올리다가 " + StallTimeout.TotalMinutes + "분 동안 멈춰 있어서 그만뒀습니다. 네트워크를 확인하고 다시 올려 주세요.");
                 }
 
                 using (response)
@@ -286,14 +293,16 @@ namespace FtpUpdater.Client.Services
             AddQuery(query, "mode", uploadMode);
 
             using (FileStream file = File.OpenRead(localPath))
+            using (var timer = new CancellationTokenSource(StallTimeout))
             {
-                var body = new ProgressFileContent(file, sentBytes);
+                var body = new ProgressFileContent(file, sentBytes, timer, StallTimeout, ServerFinishTimeout);
                 body.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
 
                 var request = new HttpRequestMessage(HttpMethod.Put, "/api/files?" + string.Join("&", query));
                 request.Content = body;
 
-                HttpResponseMessage response = await SendAsync(request, FileTransferTimeout);
+                HttpResponseMessage response = await SendAsync(request, timer,
+                    "파일을 올리다가 오래 멈춰 있어서 그만뒀습니다.\n서버에는 들어갔을 수 있으니, 목록을 확인한 뒤 다시 올려 주세요.");
                 return await ReadBodyAsync<FileRecord>(response);
             }
         }
@@ -387,7 +396,7 @@ namespace FtpUpdater.Client.Services
         /// </summary>
         private async Task ReceiveFromStorageAsync(string downloadUrl, string path, IProgress<long> receivedBytes)
         {
-            using (var timer = new CancellationTokenSource(FileTransferTimeout))
+            using (var timer = new CancellationTokenSource(StallTimeout))
             {
                 HttpResponseMessage response;
                 try
@@ -420,7 +429,7 @@ namespace FtpUpdater.Client.Services
                     }
                     using (FileStream file = File.Create(path))
                     {
-                        await CopyBodyAsync(response, file, receivedBytes, timer.Token);
+                        await CopyBodyAsync(response, file, receivedBytes, timer);
                     }
                 }
             }
@@ -429,7 +438,7 @@ namespace FtpUpdater.Client.Services
         /// <summary>서버(url)에서 파일 내용을 받아 path 에 씁니다. (저장소가 SFTP 일 때)</summary>
         private async Task ReceiveFromServerAsync(string url, string path, IProgress<long> receivedBytes)
         {
-            using (var timer = new CancellationTokenSource(FileTransferTimeout))
+            using (var timer = new CancellationTokenSource(StallTimeout))
             {
                 HttpResponseMessage response;
                 try
@@ -450,7 +459,7 @@ namespace FtpUpdater.Client.Services
                     await ThrowIfFailedAsync(response);
                     using (FileStream file = File.Create(path))
                     {
-                        await CopyBodyAsync(response, file, receivedBytes, timer.Token);
+                        await CopyBodyAsync(response, file, receivedBytes, timer);
                     }
                 }
             }
@@ -458,25 +467,27 @@ namespace FtpUpdater.Client.Services
 
         /// <summary>
         /// 응답 본문을 80KB 씩 읽어 파일에 쓰고, 받은 양을 알립니다. (메모리에 다 올리지 않음)
-        /// 받는 도중에 연결이 끊기면 ApiException.
+        /// 받을 때마다 timer 를 처음부터 다시 재서, 느려도 움직이고 있으면 계속 받습니다.
+        /// 받는 도중에 연결이 끊기거나 StallTimeout 동안 멈춰 있으면 ApiException.
         /// </summary>
         private static async Task CopyBodyAsync(HttpResponseMessage response, FileStream file, IProgress<long> receivedBytes,
-            CancellationToken token)
+            CancellationTokenSource timer)
         {
             var buffer = new byte[81920];
             long receivedTotal = 0;
             try
             {
-                using (Stream body = await response.Content.ReadAsStreamAsync(token))
+                using (Stream body = await response.Content.ReadAsStreamAsync(timer.Token))
                 {
                     while (true)
                     {
-                        int readCount = await body.ReadAsync(buffer, 0, buffer.Length, token);
+                        int readCount = await body.ReadAsync(buffer, 0, buffer.Length, timer.Token);
                         if (readCount == 0)
                         {
                             break; // 끝
                         }
-                        await file.WriteAsync(buffer, 0, readCount, token);
+                        await file.WriteAsync(buffer, 0, readCount, timer.Token);
+                        timer.CancelAfter(StallTimeout); // 움직였으니 처음부터 다시 잼
                         receivedTotal += readCount;
                         receivedBytes.Report(receivedTotal);
                     }
@@ -493,7 +504,7 @@ namespace FtpUpdater.Client.Services
             }
             catch (TaskCanceledException)
             {
-                throw new ApiException("파일을 받는 시간이 너무 오래 걸려서 멈췄습니다.");
+                throw new ApiException("파일을 받다가 " + StallTimeout.TotalMinutes + "분 동안 멈춰 있어서 그만뒀습니다. 네트워크를 확인하고 다시 받아 주세요.");
             }
         }
 
@@ -662,21 +673,31 @@ namespace FtpUpdater.Client.Services
         /// </summary>
         private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, TimeSpan timeout)
         {
-            HttpResponseMessage response;
             using (var timer = new CancellationTokenSource(timeout))
             {
-                try
-                {
-                    response = await _http.SendAsync(request, timer.Token);
-                }
-                catch (HttpRequestException)
-                {
-                    throw new ApiException("서버에 연결할 수 없습니다.\n(" + BaseUrl + ")");
-                }
-                catch (TaskCanceledException)
-                {
-                    throw new ApiException("서버 응답이 너무 늦습니다.\n(" + BaseUrl + ")");
-                }
+                return await SendAsync(request, timer, "서버 응답이 너무 늦습니다.\n(" + BaseUrl + ")");
+            }
+        }
+
+        /// <summary>
+        /// 위와 같지만 시간을 부르는 쪽이 잽니다. (파일을 보내는 동안 시간을 다시 재야 하는 올리기용)
+        /// timer 의 시간이 다 되면 timeoutMessage 로 ApiException.
+        /// </summary>
+        private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationTokenSource timer,
+            string timeoutMessage)
+        {
+            HttpResponseMessage response;
+            try
+            {
+                response = await _http.SendAsync(request, timer.Token);
+            }
+            catch (HttpRequestException)
+            {
+                throw new ApiException("서버에 연결할 수 없습니다.\n(" + BaseUrl + ")");
+            }
+            catch (TaskCanceledException)
+            {
+                throw new ApiException(timeoutMessage);
             }
 
             await ThrowIfFailedAsync(response);
