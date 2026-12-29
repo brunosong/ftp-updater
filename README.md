@@ -310,6 +310,7 @@ flowchart LR
     file["📁 file (파일)<br/>목록·옮기기·삭제, 저장소 접속"]
     record["📝 record (기록)<br/>누가·언제·무엇을 기록, 검색"]
     permission["🔑 permission (폴더 권한)<br/>이 폴더를 써도 되는지 확인"]
+    event["📣 event (이벤트)<br/>파일이 바뀌면 보낼 이벤트 적기"]
     common["🧰 common (공통)<br/>오류 응답, 요청 로그"]
 
     auth -- "UserAuthentication<br/>(공개 인터페이스만)" --> user
@@ -319,6 +320,9 @@ flowchart LR
     download -- "FileRecorder" --> record
     download -- "FileCatalog, 저장소 포트" --> file
     file -- "FileRecorder" --> record
+    event -- "FileRecordListener<br/>(기록이 남으면 알림을 받음)" --> record
+    event --> file
+    event --> common
     upload --> common
     scan -- "FileCatalogForScan,<br/>저장소 훑어보기" --> file
     upload --> permission
@@ -470,7 +474,7 @@ cp src/main/resources/application-local.yaml.example src/main/resources/applicat
 # 2) 서버 실행 (http://localhost:18090)
 ./gradlew bootRun
 
-# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 파일 API(올리기·목록·내려받기·삭제·옮기기·기록) + SFTP + 기록 파티션 + 폴더 권한, 91개)
+# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 파일 API(올리기·목록·내려받기·삭제·옮기기·기록) + SFTP + 기록 파티션 + 폴더 권한 + 이벤트 등록, 94개)
 #   도커 DB 가 켜져 있어야 합니다. 테스트 DB 를 비우고 Flyway 로 다시 만든 뒤 검사합니다.
 #   가짜 SFTP 서버를 직접 띄워서 실제 저장까지 확인합니다.
 ./gradlew test
@@ -609,6 +613,9 @@ ftp-updater/
 │     ├─ scan/                           🔍 저장소 점검 모듈 (가져오기, 대사)
 │     │  ├─ application/                    StorageScanService (시작·보기), StorageScanRunner (한 조각 진행), 포트
 │     │  └─ adapter/                        StorageScanController, FolderImportController, 예약 작업, DB 저장
+│     ├─ event/                          📣 이벤트 모듈 (보낼 이벤트 적기. 보내는 워커는 아직)
+│     │  ├─ application/                    EventRegisterService, 포트
+│     │  └─ adapter/out/persistence/        이벤트 표 읽고 쓰기, 달 파티션
 │     └─ common/                         🧰 공통 (오류 응답, 요청 로그, 요청한 사람)
 │
 ├─ admin/                                관리자 웹 페이지 (React): 기록 조회. 지도는 admin/README.md

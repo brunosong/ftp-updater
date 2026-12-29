@@ -4,6 +4,7 @@
  *
  * 다른 모듈에 공개하는 것 (이 패키지 바로 아래):
  *   - FileRecorder       : 기록 남기기 (입력 포트)
+ *   - FileRecordListener : 기록을 남긴 뒤 알려 줄 곳 (출력 포트, event 모듈이 구현)
  *   - FileRecord         : 기록 한 줄
  *   - FileAction         : 작업 종류 (올림, 덮어씀, 내려받음, 지움, 옮김)
  *   - FileRecordResponse : 기록을 HTTP 로 돌려줄 때의 모양

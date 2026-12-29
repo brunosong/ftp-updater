@@ -11,6 +11,7 @@ import com.ftpupdater.api.record.FileRecorder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -56,7 +57,7 @@ class MoveFinisher {
             changeFileList(pending, newPlaceInList);
         } // 그 밖: 옮긴 뒤에 옛 자리에 새 파일이 올라왔으면 목록의 줄은 새 파일의 것이라 건드리지 않음
 
-        saveRecord(pending, pending.folderPath(), pending.targetFolderPath(), pending.name(), pending.fileSize());
+        fileRecorder.save(newRecord(pending, pending.folderPath(), pending.targetFolderPath(), pending.name(), pending.fileSize()));
         return true;
     }
 
@@ -79,16 +80,19 @@ class MoveFinisher {
         }
         List<StoredFile> files = loadStoredFilePort.findAllFilesInside(pending.oldPath()); // 옮기기 전 위치
         saveStoredFilePort.moveFolder(pending.oldPath(), pending.newPath());
+        List<FileRecord> records = new ArrayList<>();
         for (StoredFile file : files) {
             String newFolderPath = FolderPaths.replaceStart(file.folderPath(), pending.oldPath(), pending.newPath());
-            saveRecord(pending, file.folderPath(), newFolderPath, file.fileName(), file.fileSize());
+            records.add(newRecord(pending, file.folderPath(), newFolderPath, file.fileName(), file.fileSize()));
         }
+        fileRecorder.saveAll(records);
         return Optional.of(files.size());
     }
 
-    private void saveRecord(PendingMove pending, String fromFolderPath, String folderPath, String fileName, long fileSize) {
-        fileRecorder.save(FileRecord.createMove(pending.username(), pending.displayName(),
+    private static FileRecord newRecord(PendingMove pending, String fromFolderPath, String folderPath, String fileName,
+                                        long fileSize) {
+        return FileRecord.createMove(pending.username(), pending.displayName(),
                 fromFolderPath, folderPath, fileName, fileSize,
-                pending.clientIp(), pending.clientVersion(), pending.requestedAt(), pending.moveId()));
+                pending.clientIp(), pending.clientVersion(), pending.requestedAt(), pending.moveId());
     }
 }

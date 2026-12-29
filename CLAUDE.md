@@ -63,7 +63,7 @@
 
 ### api (Java Spring Boot)
 - 구조는 **Spring Modulith 모듈 + 모듈 안은 헥사고날**로 한다.
-  - 모듈 = `com.ftpupdater.api` 바로 아래 패키지 (`user`, `auth`, `file`, `upload`, `download`, `scan`, `record`, `permission`, `common`)
+  - 모듈 = `com.ftpupdater.api` 바로 아래 패키지 (`user`, `auth`, `file`, `upload`, `download`, `scan`, `record`, `permission`, `event`, `common`)
   - 다른 모듈은 상대 모듈의 **맨 위 패키지에 있는 공개 타입**만 쓴다.
   - 모듈 안: `domain/` (순수 자바) → `application/` (유스케이스 + `port/in`, `port/out`) → `adapter/in`, `adapter/out`
 - 새 기능은 기존 모듈(`user`, `auth`, `file`, `upload`, `download`, `scan`, `record`)의 패키지 모양을 그대로 따라 만든다.
@@ -78,7 +78,7 @@
   - JPA 는 모든 환경에서 `ddl-auto: validate` (표를 만들지 않고 엔티티와 맞는지 확인만). 엔티티를 바꾸면 같은 내용의 SQL 파일도 만든다.
   - 인덱스·제약·파티션도 SQL 파일에. 엔티티의 `@Table(indexes=...)` 같은 것으로 만들지 않는다.
   - 1억 줄 표에 인덱스를 더할 때는 `CREATE INDEX CONCURRENTLY` (서비스를 멈추지 않게)
-  - 예외 하나: 기록 표의 **달 파티션**(`file_record_2027_01` 같은)은 달마다 생겨야 해서 서버(`FileRecordPartitionManager`)가 만든다. 파티션 모양(기준 칸·인덱스)을 바꾸는 일은 Flyway 로.
+  - 예외 하나: 기록 표와 보낸 이벤트 표의 **달 파티션**(`file_record_2027_01`, `event_history_2027_01` 같은)은 달마다 생겨야 해서 서버(`FileRecordPartitionManager`, `EventHistoryPartitionManager`)가 만든다. 파티션 모양(기준 칸·인덱스)을 바꾸는 일은 Flyway 로.
 
 ### admin-api (관리자 서버)
 - api 의 규칙을 그대로 따른다. 패키지는 `com.ftpupdater.admin`.
