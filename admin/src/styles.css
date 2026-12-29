@@ -56,7 +56,8 @@ button:disabled {
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+textarea:focus-visible {
   outline: 2px solid var(--main-color);
   outline-offset: 2px;
 }
@@ -94,7 +95,8 @@ select:focus-visible {
 }
 
 input,
-select {
+select,
+textarea {
   height: 34px;
   padding: 0 10px;
   border: 1px solid #cbd2dc;
@@ -102,6 +104,14 @@ select {
   background: white;
   color: var(--text);
   font: inherit;
+}
+
+textarea {
+  height: auto;
+  padding: 10px;
+  font-family: Consolas, 'D2Coding', monospace;
+  line-height: 1.5;
+  resize: vertical;
 }
 
 input[type='checkbox'] {
@@ -854,6 +864,93 @@ input[type='checkbox'] {
 .folder-missing {
   font-size: 12px;
   color: #a84300;
+}
+
+/* ═════════════ 이벤트 알림 화면 (pages/EventTargetsPage.jsx, EventTargetDetailPage.jsx) ═════════════ */
+
+.record-table .stopped-count {
+  font-weight: bold;
+  color: var(--danger);
+}
+
+/* 변경 기록의 내용처럼 여러 줄인 글자를 줄바꿈 그대로 */
+.record-table .many-lines {
+  white-space: pre-line;
+}
+
+.setting-table th {
+  width: 150px;
+  vertical-align: top;
+}
+
+.setting-table pre {
+  margin: 0;
+  font-family: Consolas, 'D2Coding', monospace;
+  white-space: pre-wrap;
+}
+
+.check-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.check-row label,
+.header-row label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.url-row,
+.header-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.url-row input,
+.header-row input:not([type='checkbox']) {
+  flex: 1;
+  min-width: 0;
+}
+
+.header-fields {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.panel-form .help-text {
+  margin: 0;
+}
+
+.blank-list summary {
+  font-size: 13px;
+  color: var(--main-color);
+  cursor: pointer;
+}
+
+.blank-list dl {
+  margin: 8px 0 0;
+}
+
+.blank-list dl div {
+  display: flex;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 13px;
+}
+
+.blank-list dt {
+  width: 120px;
+}
+
+.blank-list dd {
+  margin: 0;
+  color: var(--text-weak);
 }
 
 /* ═════════════ 좁은 화면: 메뉴를 위로 올리고 두 칸짜리를 한 칸으로 ═════════════ */

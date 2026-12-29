@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * [출력 어댑터] 이벤트 표를 SQL 로 읽고 씁니다. 표는 Flyway 의 V17__create_event_tables.sql 이 만듭니다.
@@ -56,17 +57,18 @@ class EventPersistenceAdapter implements LoadEventTargetPort, SaveEventPort {
     }
 
     @Override
-    public SendTarget findSendTarget(long targetId) {
+    public Optional<SendTarget> findSendTarget(long targetId) {
         List<SendTarget.Header> headers = jdbcTemplate.query(
                 "SELECT name, value, secret FROM event_target_header WHERE target_id = ? ORDER BY name",
                 (row, rowNumber) -> new SendTarget.Header(row.getString("name"), row.getString("value"), row.getBoolean("secret")),
                 targetId);
-        return jdbcTemplate.queryForObject(
+        List<SendTarget> found = jdbcTemplate.query(
                 "SELECT id, name, http_method, url, body_type, body_template FROM event_target WHERE id = ?",
                 (row, rowNumber) -> new SendTarget(row.getLong("id"), row.getString("name"), row.getString("http_method"),
                         row.getString("url"), SendTarget.BodyType.valueOf(row.getString("body_type")),
                         row.getString("body_template"), headers),
                 targetId);
+        return found.stream().findFirst();
     }
 
     @Override

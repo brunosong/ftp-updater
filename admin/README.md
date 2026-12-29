@@ -1,6 +1,6 @@
 # FTP Updater 관리자 페이지
 
-누가 · 언제 · 어떤 파일을 올리고 / 내려받고 / 지웠는지 검색해서 보고, 저장소와 파일 목록이 맞는지 점검하고, 계정과 폴더 권한을 관리하는 웹 페이지입니다. (관리자 계정만)
+누가 · 언제 · 어떤 파일을 올리고 / 내려받고 / 지웠는지 검색해서 보고, 저장소와 파일 목록이 맞는지 점검하고, 계정과 폴더 권한, 이벤트를 보낼 곳을 관리하는 웹 페이지입니다. (관리자 계정만)
 React 로 만들었고, React 를 몰라도 찾아갈 수 있게 아주 단순하게 나눴습니다.
 
 ## 실행
@@ -10,7 +10,7 @@ React 로 만들었고, React 를 몰라도 찾아갈 수 있게 아주 단순�
 npm install
 
 # 개발 서버 → http://localhost:18091
-#   API 서버(http://localhost:18090)가 먼저 켜져 있어야 합니다. [사용자]·[사용자 그룹]·[폴더 권한] 화면은 관리자 서버(http://localhost:18092)도 필요합니다.
+#   API 서버(http://localhost:18090)가 먼저 켜져 있어야 합니다. [사용자]·[사용자 그룹]·[폴더 권한]·[이벤트 알림] 화면은 관리자 서버(http://localhost:18092)도 필요합니다.
 npm run dev
 
 # 배포용 파일 만들기 → dist/ 폴더 (아무 웹 서버에 올리면 됨)
@@ -28,7 +28,7 @@ admin/
    ├─ main.jsx             시작점. 건드릴 일 거의 없음
    ├─ App.jsx              ★ 어떤 화면을 보여줄지 정함 (로그인 전 → 로그인 화면, 후 → 위쪽 막대 + 메뉴 + 고른 화면)
    ├─ menu.js              ★ 왼쪽 메뉴에 무엇이 나오는지 (이름, 그림, 설명)
-   ├─ api.js               ★ 서버 호출은 전부 여기 (로그인, 기록 검색, 저장소 점검, 사용자, 권한)
+   ├─ api.js               ★ 서버 호출은 전부 여기 (로그인, 기록 검색, 저장소 점검, 사용자, 권한, 이벤트)
    ├─ useServerWork.js     서버를 부르는 동안의 '하는 중'과 오류 글자 (목록·상세 화면이 같이 씀)
    ├─ format.js            날짜·파일 크기·작업 이름·점검 상태를 한국어 글자로
    ├─ styles.css           ★ 모양(색, 글꼴, 배치)은 전부 여기
@@ -42,7 +42,9 @@ admin/
    │  ├─ GroupsPage.jsx    사용자 그룹 목록 (그룹 생성, 모든 변경 기록)
    │  ├─ GroupDetailPage.jsx  그룹 하나 (이름 바꾸기·삭제. 탭: 폴더 권한, 사용자, 변경 기록)
    │  ├─ PermissionsPage.jsx  폴더 권한 목록 (권한 생성, 모든 변경 기록)
-   │  └─ PermissionDetailPage.jsx  권한 하나 (이름 바꾸기·삭제. 탭: 폴더, 접속, 가진 그룹, 변경 기록)
+   │  ├─ PermissionDetailPage.jsx  권한 하나 (이름 바꾸기·삭제. 탭: 폴더, 접속, 가진 그룹, 변경 기록)
+   │  ├─ EventTargetsPage.jsx  이벤트를 보낼 곳 목록 (보낼 곳 추가, 모든 변경 기록)
+   │  └─ EventTargetDetailPage.jsx  보낼 곳 하나 (설정 수정·시험 보내기·켜고 끄기. 탭: 설정, 기다리는·멈춘·보낸 이벤트, 변경 기록)
    └─ components/          화면 안의 조각
       ├─ SideMenu.jsx      왼쪽 메뉴
       ├─ TopBar.jsx        맨 위 어두운 막대 (로그인한 사람, 로그아웃)
@@ -71,7 +73,14 @@ admin/
       ├─ ChangeHistory.jsx 그룹·폴더 권한의 [변경 기록] 탭
       ├─ PermissionChangeTable.jsx  그룹·권한 변경 기록 표
       ├─ UserChangeHistory.jsx  사용자의 [계정 변경 기록] 탭
-      └─ UserChangeTable.jsx  계정 변경 기록 표
+      ├─ UserChangeTable.jsx  계정 변경 기록 표
+      ├─ EventTargetForm.jsx  이벤트를 보낼 곳을 만들고 수정하는 칸
+      ├─ EventHeaderFields.jsx  그 안의 헤더 목록 (인증 키)
+      ├─ EventTargetSettings.jsx  보낼 곳의 [설정] 탭
+      ├─ UnsentEvents.jsx  보낼 곳의 [기다리는 이벤트], [멈춘 이벤트] 탭 (다시 보내기, 버리기)
+      ├─ SentEvents.jsx    보낼 곳의 [보낸 이벤트] 탭
+      ├─ EventTargetChanges.jsx  보낼 곳 변경 기록
+      └─ EventTargetStatus.jsx  보낼 곳의 상태 표시 (켜짐 / 꺼짐)
 ```
 
 | 하고 싶은 일 | 열 파일 |

@@ -12,6 +12,7 @@ import org.springframework.modulith.Modulithic;
  * 구조 (Spring Modulith): 이 패키지 바로 아래의 패키지 하나하나가 "모듈"입니다.
  *   - user   : 사용자 계정 관리
  *   - permission : 그룹과 폴더 권한 정하기
+ *   - event  : 파일이 바뀌면 알릴 곳 정하기, 못 보낸 이벤트 다시 보내기
  *   - auth   : 토큰(JWT) 확인, 관리자만 들어오게 막기
  *   - common : 여러 모듈이 같이 쓰는 것 (오류 응답 형식, 요청 로그)
  *

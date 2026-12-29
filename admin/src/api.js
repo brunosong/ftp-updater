@@ -20,9 +20,14 @@
 //   changeUploadModes(…)      권한의 접속 (일반/트랜스코딩)
 //   getChildFolders(…)        권한에 넣을 폴더를 고를 때 보여줄 폴더
 //   getPermissionChanges(…)   그룹·권한 변경 기록
+//   getEventTargets(…) getEventTarget(번호) createEventTarget(…) updateEventTarget(…) changeEventTargetEnabled(…)   이벤트 보낼 곳
+//   testEventTarget(번호)     시험 보내기
+//   getUnsentCounts(번호) getUnsentEvents(…) getSentEvents(…)                        못 보낸·보낸 이벤트
+//   resendEvents(…) resendAllStoppedEvents(번호) discardEvents(…) discardAllEvents(…)   다시 보내기, 버리기
+//   getEventTargetChanges(…)  보낼 곳 변경 기록
 //
 // 로그인 토큰은 브라우저 탭을 닫으면 사라지는 곳(sessionStorage)에 둡니다.
-// 서버는 둘입니다. 사용자·권한 관리는 관리자 서버(admin-api), 나머지는 API 서버(api).
+// 서버는 둘입니다. 사용자·권한·이벤트 관리는 관리자 서버(admin-api), 나머지는 API 서버(api).
 // 서버 주소: 개발 중에는 vite.config.js 의 proxy 가 "/api/..." 요청을 알맞은 서버로 넘겨줍니다.
 //           배포할 때 서버 주소가 다르면 .env 파일에 VITE_API_URL=https://..., VITE_ADMIN_API_URL=https://... 을 적습니다.
 
@@ -342,6 +347,92 @@ export async function getPermissionChanges(kind, groupId, permissionId, beforeId
   }
   if (permissionId !== null) {
     url += '&permissionId=' + permissionId;
+  }
+  return await getWithToken(url);
+}
+
+// ═════════════════════ 이벤트 (관리자 서버. 시험 보내기만 API 서버) ═════════════════════
+
+const EVENT_TARGETS_URL = ADMIN_API_URL + '/api/admin/event-targets';
+
+/** 보낼 곳 목록 (이름순). 줄마다 못 보낸 수 counts: { waiting, stopped } 가 있습니다. (1,000까지만 셈) */
+export async function getEventTargets(afterName, size) {
+  return await getWithToken(pageUrl(EVENT_TARGETS_URL, size, 'afterName', afterName));
+}
+
+/** 보낼 곳 하나 { id, enabled, settings, createdAt, updatedAt }. 비밀 헤더의 값은 null 로 옵니다. */
+export async function getEventTarget(targetId) {
+  return await getWithToken(EVENT_TARGETS_URL + '/' + targetId);
+}
+
+/** 만들기. 꺼진 채로 만들어집니다. settings 의 모양은 components/EventTargetForm.jsx */
+export async function createEventTarget(settings) {
+  return await postWithToken(EVENT_TARGETS_URL, settings);
+}
+
+/** 설정 바꾸기. updatedAt: 화면이 보고 있던 값. 그사이 다른 관리자가 고쳤으면 오류 */
+export async function updateEventTarget(targetId, settings, updatedAt) {
+  return await postWithToken(EVENT_TARGETS_URL + '/' + targetId + '/update', { settings: settings, updatedAt: updatedAt });
+}
+
+/** 켜기(true), 끄기(false). 바뀐 보낼 곳을 돌려줍니다. */
+export async function changeEventTargetEnabled(targetId, enabled) {
+  return await postWithToken(EVENT_TARGETS_URL + '/' + targetId + (enabled ? '/enable' : '/disable'), {});
+}
+
+/** 시험용 이벤트 하나를 바로 보내 봅니다. { succeeded, httpStatus, error } 를 돌려줍니다. 10초까지 걸릴 수 있습니다. */
+export async function testEventTarget(targetId) {
+  return await postWithToken(API_URL + '/api/admin/event-target-tests/' + targetId, {});
+}
+
+/** 못 보낸 수 { waiting, stopped }. 1,000까지만 셉니다. */
+export async function getUnsentCounts(targetId) {
+  return await getWithToken(EVENT_TARGETS_URL + '/' + targetId + '/counts');
+}
+
+/** 못 보낸 이벤트. kind: 'WAITING' 또는 'STOPPED'. last: 다음 쪽을 볼 때 지금 표의 마지막 줄. 첫 쪽이면 null */
+export async function getUnsentEvents(targetId, kind, last, size) {
+  let url = pageUrl(EVENT_TARGETS_URL + '/' + targetId + '/unsent', size, 'kind', kind);
+  if (last !== null) {
+    url += '&afterTime=' + encodeURIComponent(last.nextAttemptAt) + '&afterId=' + last.id;
+  }
+  return await getWithToken(url);
+}
+
+/** 보낸 이벤트 (최근 것부터). last: 다음 쪽을 볼 때 지금 표의 마지막 줄. 첫 쪽이면 null */
+export async function getSentEvents(targetId, last, size) {
+  let url = pageUrl(EVENT_TARGETS_URL + '/' + targetId + '/sent', size, 'beforeId', last === null ? null : last.id);
+  if (last !== null) {
+    url += '&beforeTime=' + encodeURIComponent(last.sentAt);
+  }
+  return await getWithToken(url);
+}
+
+// 아래 넷은 { count: 이번에 처리한 수, hasMore: 더 남았는지 } 를 돌려줍니다.
+
+export async function resendEvents(targetId, eventIds) {
+  return await postWithToken(EVENT_TARGETS_URL + '/' + targetId + '/unsent/resend', { eventIds: eventIds });
+}
+
+/** 한 번에 10,000건까지라, hasMore 면 이어서 또 불러야 합니다. */
+export async function resendAllStoppedEvents(targetId) {
+  return await postWithToken(EVENT_TARGETS_URL + '/' + targetId + '/unsent/resend-stopped', {});
+}
+
+export async function discardEvents(targetId, eventIds) {
+  return await postWithToken(EVENT_TARGETS_URL + '/' + targetId + '/unsent/discard', { eventIds: eventIds });
+}
+
+/** 한 번에 10,000건까지라, hasMore 면 이어서 또 불러야 합니다. */
+export async function discardAllEvents(targetId, kind) {
+  return await postWithToken(EVENT_TARGETS_URL + '/' + targetId + '/unsent/discard-all', { kind: kind });
+}
+
+/** 보낼 곳 변경 기록 (최근 것부터). targetId 가 null 이면 모든 곳 */
+export async function getEventTargetChanges(targetId, beforeId, size) {
+  let url = pageUrl(ADMIN_API_URL + '/api/admin/event-target-changes', size, 'beforeId', beforeId);
+  if (targetId !== null) {
+    url += '&targetId=' + targetId;
   }
   return await getWithToken(url);
 }

@@ -9,7 +9,7 @@
 - `client/` : C# WinForms 데스크톱 프로그램 (.NET 10)
 - `api/` : Java Spring Boot API 서버 (Java 21, Spring Boot 4.2, Spring Modulith)
 - `admin/` : 관리자 웹 페이지 (React + Vite, JavaScript). 기록 조회. 관리자 계정만
-- `admin-api/` : 관리자 서버 (Java Spring Boot, `api/` 와 같은 구조). 사용자·권한 관리. 로그인(토큰 만들기)과 Flyway 는 `api/` 만 한다. (`docs/관리자 서버 방식.md`)
+- `admin-api/` : 관리자 서버 (Java Spring Boot, `api/` 와 같은 구조). 사용자·권한·이벤트 보낼 곳 관리. 로그인(토큰 만들기)과 Flyway 는 `api/` 만 한다. (`docs/관리자 서버 방식.md`)
 
 ## 규모 가정: 대기업에서 많은 사람이 쓴다
 연습을 겸해서, **모든 기능은 대기업에서 많은 사람이 동시에 쓴다고 가정하고 만든다.**

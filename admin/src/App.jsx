@@ -13,6 +13,8 @@ import { getMe, hasSavedLogin, logout } from './api.js';
 import { findMenuItem } from './menu.js';
 import SideMenu from './components/SideMenu.jsx';
 import TopBar from './components/TopBar.jsx';
+import EventTargetDetailPage from './pages/EventTargetDetailPage.jsx';
+import EventTargetsPage from './pages/EventTargetsPage.jsx';
 import GroupDetailPage from './pages/GroupDetailPage.jsx';
 import GroupsPage from './pages/GroupsPage.jsx';
 import HomePage from './pages/HomePage.jsx';
@@ -80,6 +82,9 @@ export default function App() {
     }
     if (menuId === 'permissions') {
       return detailId ? <PermissionDetailPage key={detailId} permissionId={Number(detailId)} /> : <PermissionsPage />;
+    }
+    if (menuId === 'event-targets') {
+      return detailId ? <EventTargetDetailPage key={detailId} targetId={Number(detailId)} /> : <EventTargetsPage />;
     }
     if (menuId === 'storage-scans') {
       return <StorageScanPage />;

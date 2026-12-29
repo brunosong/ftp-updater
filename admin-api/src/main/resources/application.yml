@@ -2,7 +2,7 @@
 # 관리자 서버 공통 설정 (Git에 올라가는 파일)
 # 비밀번호, 비밀키 같은 값은 여기에 쓰지 마세요!
 #   - 내 PC에서 개발할 때: application-local.yaml (Git에 안 올라감)
-#   - 운영 서버: 환경변수 (JWT_SECRET, DB_URL, DB_USERNAME, DB_PASSWORD) — api 서버와 같은 값
+#   - 운영 서버: 환경변수 (JWT_SECRET, DB_URL, DB_USERNAME, DB_PASSWORD, EVENT_SECRET_KEY) — api 서버와 같은 값
 # ─────────────────────────────────────────────────────────────
 
 spring:
@@ -45,6 +45,12 @@ app:
   # 관리자 페이지를 여는 주소. 여기 적은 주소의 페이지만 이 서버를 부를 수 있습니다. (CORS, 쉼표로 여러 개)
   admin-page:
     allowed-origins: ${ADMIN_PAGE_ORIGINS:http://localhost:18091}
+
+  # ── 이벤트 보낼 곳 ──
+  event:
+    # 비밀값. 보낼 곳의 인증 키를 암호화하는 키 (32바이트를 Base64 로). api 서버와 같아야 api 가 풀어서 보냅니다.
+    # 비우면 비밀 헤더를 저장할 수 없습니다. 바꾸면 전에 저장한 인증 키를 모두 다시 적어야 합니다.
+    secret-key: ${EVENT_SECRET_KEY:}
 
 # ── 로그: 콘솔 + admin-api/logs/ftpupdater-admin-api.log (하루/10MB마다 새 파일, 14일 보관) ──
 logging:

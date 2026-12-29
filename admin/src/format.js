@@ -226,3 +226,80 @@ export function permissionTargetText(change) {
   }
   return change.folderPath + ' (' + abilities + ')';
 }
+
+// ═════════════════════ 이벤트 ═════════════════════
+
+/** 주소와 본문에 쓸 수 있는 빈칸. 서버의 EventBlanks(admin-api), EventTemplate(api)과 같아야 합니다. */
+export const EVENT_BLANKS = [
+  { name: '파일이름', example: '예고편.mp4' },
+  { name: '폴더', example: '/영상/2026' },
+  { name: '이전폴더', example: '옮겼을 때만, 아니면 비어 있음' },
+  { name: '작업', example: 'NEW, OVERWRITE, MOVE, DELETE' },
+  { name: '크기', example: '바이트 수. 숫자' },
+  { name: '올린사람', example: '김영희' },
+  { name: '아이디', example: 'kim' },
+  { name: '시각', example: '2026-12-29T07:24:00Z (UTC)' },
+  { name: '이벤트번호', example: '두 번 온 것을 거르는 번호' },
+];
+
+const EVENT_TARGET_CHANGE_LABELS = {
+  CREATE: '보낼 곳 만듦',
+  UPDATE: '설정 바꿈',
+  ENABLE: '켬',
+  DISABLE: '끔',
+  RESEND: '다시 보내기',
+  DISCARD: '이벤트 버림',
+  TEST: '시험 보내기',
+};
+
+/** 보낼 곳에 한 일(ENABLE 등)을 한국어로 */
+export function eventTargetChangeLabel(action) {
+  return EVENT_TARGET_CHANGE_LABELS[action] || action;
+}
+
+const EVENT_STATUS_LABELS = {
+  WAITING: '기다림',
+  SENDING: '보내는 중',
+  STOPPED: '멈춤',
+};
+
+/** 못 보낸 이벤트의 상태(WAITING 등)를 한국어로 */
+export function eventStatusLabel(status) {
+  return EVENT_STATUS_LABELS[status] || status;
+}
+
+/** 보낼 곳이 알리는 작업들을 "새로 올림, 삭제" 처럼 */
+export function eventActionsText(settings) {
+  const names = [];
+  if (settings.onNew) {
+    names.push('새로 올림');
+  }
+  if (settings.onOverwrite) {
+    names.push('덮어씀');
+  }
+  if (settings.onMove) {
+    names.push('옮김');
+  }
+  if (settings.onDelete) {
+    names.push('삭제');
+  }
+  return names.length === 0 ? '없음 (새로 쌓이지 않음)' : names.join(', ');
+}
+
+/** 못 보낸 수. 서버가 1,000까지만 세므로 1,000이면 "1,000 이상" */
+export function unsentCountText(count) {
+  return count >= 1000 ? '1,000 이상' : String(count);
+}
+
+/** 폴더와 파일 이름을 이어서. 옮긴 것이면 "이전 → 새 자리" */
+export function eventFileText(event) {
+  const path = joinPath(event.folderPath, event.fileName);
+  if (event.fromFolderPath === null) {
+    return path;
+  }
+  return joinPath(event.fromFolderPath, event.fileName) + ' → ' + path;
+}
+
+function joinPath(folderPath, fileName) {
+  return folderPath === '/' ? '/' + fileName : folderPath + '/' + fileName;
+}

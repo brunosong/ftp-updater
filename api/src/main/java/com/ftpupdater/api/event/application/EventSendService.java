@@ -98,7 +98,7 @@ class EventSendService implements SendEventsUseCase {
         while (true) {
             List<WaitingEvent> events = take(targetId);
             if (!events.isEmpty()) {
-                SendTarget target = loadEventTargetPort.findSendTarget(targetId); // 가져올 때마다 읽어서 설정을 바꾸면 곧 반영됨
+                SendTarget target = loadEventTargetPort.findSendTarget(targetId).orElseThrow(); // 가져올 때마다 읽어서 설정을 바꾸면 곧 반영됨
                 for (WaitingEvent event : events) {
                     threads.execute(() -> sendOne(target, event, finished));
                 }

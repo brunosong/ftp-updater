@@ -38,7 +38,8 @@
 | [docs/계정 관리 방식.md](docs/계정%20관리%20방식.md) | **계정 관리**: 추가·비활성화·비밀번호 초기화, 받은 토큰을 바로 막는 방법, 계정 변경 기록 |
 | [docs/폴더 권한 방식.md](docs/폴더%20권한%20방식.md) | **폴더 권한**: 폴더 권한을 만들어 그룹에 주기, 허용한 폴더만 쓰기, 요청마다 확인, 관리자 정하기·빼기, 그룹·권한 변경 기록 |
 | [docs/접속 고르기 방식.md](docs/접속%20고르기%20방식.md) | **접속 고르기**: 일반(저장소로 바로) / 트랜스코딩(업체 FTP). 고르는 때, 폴더 권한마다 허용, 기록에 남기기 |
-| [docs/이벤트 표 설계.md](docs/이벤트%20표%20설계.md) | **이벤트 보내기 (설계만, 코드는 아직)**: 파일에 일이 생기면 관리자가 등록한 곳들의 API 를 부르기. 표, 워커, 다시 보내기, 빈칸 |
+| [docs/이벤트 관리 화면 방식.md](docs/이벤트%20관리%20화면%20방식.md) | **이벤트 관리 화면**: 보낼 곳 등록, 시험 보내기, 켜고 끄기, 못 보낸 이벤트 다시 보내기·버리기, 인증 키 숨기기 |
+| [docs/이벤트 표 설계.md](docs/이벤트%20표%20설계.md) | **이벤트 표**: 표 다섯 개의 모양과 그렇게 정한 이유, 빈칸 |
 | [docs/설계-결정-기록.md](docs/설계-결정-기록.md) | **왜 이렇게 만들었나**: 결정과 버린 대안, 타임라인, 문제 해결 기록 |
 | [docs/파일-전송-구조.md](docs/파일-전송-구조.md) | 1단계 중계 방식에서 API 부하 줄이기, "NAS 계정을 건네주면?"·SFTP 프록시·NAS 감사 로그 비교, 발레 키(Valet Key) 패턴의 계보 → 2단계 S3 직접 업로드(Presigned URL) |
 | [docs/대용량-준비.md](docs/대용량-준비.md) | 표마다 1억 줄 대비 체크리스트와 설정값 |
@@ -475,7 +476,7 @@ cp src/main/resources/application-local.yaml.example src/main/resources/applicat
 # 2) 서버 실행 (http://localhost:18090)
 ./gradlew bootRun
 
-# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 파일 API(올리기·목록·내려받기·삭제·옮기기·기록) + SFTP + 기록 파티션 + 폴더 권한 + 이벤트, 101개)
+# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 파일 API(올리기·목록·내려받기·삭제·옮기기·기록) + SFTP + 기록 파티션 + 폴더 권한 + 이벤트, 102개)
 #   도커 DB 가 켜져 있어야 합니다. 테스트 DB 를 비우고 Flyway 로 다시 만든 뒤 검사합니다.
 #   가짜 SFTP 서버를 직접 띄워서 실제 저장까지 확인합니다.
 ./gradlew test
@@ -506,18 +507,18 @@ dotnet run --project client/FtpUpdater.Client/FtpUpdater.Client
 ```bash
 cd admin
 npm install      # 처음 한 번 (Node.js 필요)
-npm run dev      # → http://localhost:18091 (API 서버가 켜져 있어야 함. [사용자]·[사용자 그룹]·[폴더 권한] 화면은 ④ 관리자 서버도)
+npm run dev      # → http://localhost:18091 (API 서버가 켜져 있어야 함. [사용자]·[사용자 그룹]·[폴더 권한]·[이벤트 알림] 화면은 ④ 관리자 서버도)
 ```
 
 관리자 계정(`admin`)으로 로그인하면 누가·언제·어떤 파일을 올리고/내려받고/지웠는지 검색할 수 있습니다. 자세한 내용은 [admin/README.md](admin/README.md)
 
 ### ④ 관리자 서버 (`admin-api/`)
 
-관리자 페이지의 **[사용자]** 화면(계정 추가·비활성화·비밀번호 초기화·관리자 정하기)과 **[사용자 그룹]**(그룹 만들기, 사람 넣기, 폴더 권한 고르기)·**[폴더 권한]** 화면(폴더와 접속을 묶은 권한 만들기)이 쓰는 서버입니다.
+관리자 페이지의 **[사용자]** 화면(계정 추가·비활성화·비밀번호 초기화·관리자 정하기)과 **[사용자 그룹]**(그룹 만들기, 사람 넣기, 폴더 권한 고르기)·**[폴더 권한]** 화면(폴더와 접속을 묶은 권한 만들기), **[이벤트 알림]** 화면(파일이 바뀌면 부를 곳 정하기)이 쓰는 서버입니다.
 
 ```bash
 cd admin-api
-# 처음 한 번: 견본을 복사하고 api 의 application-local.yaml 과 같은 값(DB, JWT 비밀키)을 적습니다.
+# 처음 한 번: 견본을 복사하고 api 의 application-local.yaml 과 같은 값(DB, JWT 비밀키, 이벤트 암호화 키)을 적습니다.
 cp src/main/resources/application-local.yaml.example src/main/resources/application-local.yaml
 ./gradlew bootRun   # http://localhost:18092 (표를 만드는 api 서버를 먼저 한 번 켜 둔 DB 여야 함)
 ./gradlew test      # api 테스트와 동시에 돌리지 마세요 (같은 테스트 DB 를 비우고 씀)
@@ -571,6 +572,7 @@ curl "http://localhost:18090/api/files/content?folderPath=/test&fileName=a.txt" 
 | POST | `/api/admin/storage-scans` (JSON `kind`: `IMPORT` 또는 `RECONCILE`, `folderPath` 비우면 전체) | 저장소 점검 시작 (S3 만). 전체는 202 로 바로 돌아오고 서버가 뒤에서 조각으로 진행. 같은 범위를 하는 중이면 409 | 관리자 |
 | GET | `/api/admin/storage-scans`, `/api/admin/storage-scans/{id}` | 점검 작업 진행 상황 (누가·언제·지금 보는 곳·본/넣은/찾은 개수) | 관리자 |
 | GET | `/api/admin/storage-scans/{id}/mismatches?afterId=&size=` | 점검에서 찾은 어긋난 곳 (기록 없이 생김·사라짐·바뀜), 번호순 키셋 | 관리자 |
+| POST | `/api/admin/event-target-tests/{id}` | 이벤트 보낼 곳에 시험용 이벤트 하나를 바로 보내 보기. 결과를 돌려줌 | 관리자 |
 
 ---
 
@@ -615,14 +617,14 @@ ftp-updater/
 │     │  ├─ application/                    StorageScanService (시작·보기), StorageScanRunner (한 조각 진행), 포트
 │     │  └─ adapter/                        StorageScanController, FolderImportController, 예약 작업, DB 저장
 │     ├─ event/                          📣 이벤트 모듈 (파일이 바뀌면 등록된 곳의 API 부르기)
-│     │  ├─ application/                    EventRegisterService (적기), EventSendService (워커), 포트
+│     │  ├─ application/                    EventRegisterService (적기), EventSendService (워커), EventTestService (시험 보내기), 포트
 │     │  ├─ adapter/out/persistence/        이벤트 표 읽고 쓰기, 달 파티션
 │     │  └─ adapter/out/http/               HTTP 로 보내기, 인증 키 풀기
 │     └─ common/                         🧰 공통 (오류 응답, 요청 로그, 요청한 사람)
 │
 ├─ admin/                                관리자 웹 페이지 (React): 기록 조회. 지도는 admin/README.md
 │
-├─ admin-api/                            Java Spring Boot 관리자 서버 (api 와 같은 구조: auth, user, common)
+├─ admin-api/                            Java Spring Boot 관리자 서버 (api 와 같은 구조: auth, user, permission, event, common)
 │
 ├─ client/FtpUpdater.Client/FtpUpdater.Client/   C# 데스크톱 프로그램
 │  ├─ Program.cs                         시작점: 로그인 창 → 메인 화면
@@ -672,6 +674,7 @@ ftp-updater/
 - [ ] 본인이 비밀번호 바꾸기 (첫 로그인 때 꼭)
 - [x] **접속 고르기** (일반: S3 바로 / 트랜스코딩: 업체 FTP) — [docs/접속 고르기 방식.md](docs/접속%20고르기%20방식.md)
 - [x] **그룹과 폴더별 권한** (허용한 폴더만, 변경 기록, 관리자 정하기) — [docs/폴더 권한 방식.md](docs/폴더%20권한%20방식.md)
+- [x] **이벤트** (파일이 바뀌면 등록한 곳의 API 부르기, 다시 보내기, 관리자 화면) — [docs/이벤트 보내기 방식.md](docs/이벤트%20보내기%20방식.md), [docs/이벤트 관리 화면 방식.md](docs/이벤트%20관리%20화면%20방식.md)
 - [x] 개발 DB를 운영과 같은 PostgreSQL 17 로 (도커)
 - [ ] 운영 DB 연결
 - [ ] 대용량(표마다 1억 줄) 대비 — [docs/대용량-준비.md](docs/대용량-준비.md)

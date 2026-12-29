@@ -4,6 +4,7 @@ import com.ftpupdater.api.event.domain.EventTarget;
 import com.ftpupdater.api.event.domain.SendTarget;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * [출력 포트] 보낼 곳(DB 의 event_target) 읽기.
@@ -16,6 +17,6 @@ public interface LoadEventTargetPort {
     /** 켜 둔 곳의 번호 */
     List<Long> findEnabledIds();
 
-    /** 보낼 곳 하나의 주소, 본문 모양, 헤더 */
-    SendTarget findSendTarget(long targetId);
+    /** 보낼 곳 하나의 주소, 본문 모양, 헤더. 없는 번호면 비어 있음 */
+    Optional<SendTarget> findSendTarget(long targetId);
 }

@@ -1,6 +1,8 @@
 package com.ftpupdater.api;
 
+import com.ftpupdater.api.common.request.Requester;
 import com.ftpupdater.api.event.application.port.in.SendEventsUseCase;
+import com.ftpupdater.api.event.application.port.in.TestEventTargetUseCase;
 import com.ftpupdater.api.record.FileAction;
 import com.ftpupdater.api.record.FileRecord;
 import com.ftpupdater.api.record.FileRecorder;
@@ -64,6 +66,9 @@ class EventSendTests {
 
     @Autowired
     private SendEventsUseCase sendEventsUseCase;
+
+    @Autowired
+    private TestEventTargetUseCase testEventTargetUseCase;
 
     private HttpServer receiver;
     private final List<Received> received = new CopyOnWriteArrayList<>();
@@ -276,6 +281,23 @@ class EventSendTests {
         jdbc.update("UPDATE event_target SET enabled = true");
         sendEventsUseCase.startSending();
         waitUntil("event_history", "true", 1);
+    }
+
+    @Test
+    void 시험_보내기는_꺼_둔_곳에도_바로_보내고_누가_했는지_남긴다() throws Exception {
+        long targetId = addTarget("127.0.0.1");
+        jdbc.update("UPDATE event_target SET enabled = false");
+        Requester admin = new Requester("admin", "관리자", "127.0.0.1", null);
+
+        assertThat(testEventTargetUseCase.sendTest(admin, targetId).succeeded()).isTrue();
+        answer = 500;
+        assertThat(testEventTargetUseCase.sendTest(admin, targetId).error()).contains("500");
+
+        assertThat(receivedNames()).containsOnly("시험 보내기.txt").hasSize(2);
+        assertThat(count("event_waiting", "true")).isZero(); // 실패해도 다시 보내지 않음
+        assertThat(jdbc.queryForList("SELECT changed_by_username || ' ' || action || ' ' || left(detail, 2)"
+                + " FROM event_target_change_record WHERE target_id = ? ORDER BY id", String.class, targetId))
+                .containsExactly("admin TEST 성공", "admin TEST 실패");
     }
 
     private SendEventsUseCase otherServerWorker() {
