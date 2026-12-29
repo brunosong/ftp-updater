@@ -19,6 +19,7 @@ import com.ftpupdater.api.record.FileRecorder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.List;
@@ -34,6 +35,8 @@ import java.util.UUID;
  *   4) 옮긴 파일마다 기록을 한 줄씩 남김 (모두 같은 작업 번호)
  *
  * 저장소에서 옮기지 못하면 2) 에서 FileStorageException 이 나고, 목록과 기록은 바뀌지 않습니다.
+ * 3) 과 4) 는 한 트랜잭션입니다. 그래서 "목록에서는 옮겨졌는데 기록은 없는" 상태가 생기지 않습니다.
+ * 3) 이나 4) 가 실패하면 저장소에서 옮긴 것도 되돌립니다.
  */
 @Service
 class MoveService implements MoveUseCase {
@@ -45,15 +48,17 @@ class MoveService implements MoveUseCase {
     private final SaveStoredFilePort saveStoredFilePort;
     private final FileRecorder fileRecorder;
     private final FolderAccess folderAccess;
+    private final TransactionTemplate transaction;
 
     MoveService(FileStoragePort fileStorage, LoadStoredFilePort loadStoredFilePort,
                 SaveStoredFilePort saveStoredFilePort, FileRecorder fileRecorder,
-                FolderAccess folderAccess) {
+                FolderAccess folderAccess, TransactionTemplate transaction) {
         this.fileStorage = fileStorage;
         this.loadStoredFilePort = loadStoredFilePort;
         this.saveStoredFilePort = saveStoredFilePort;
         this.fileRecorder = fileRecorder;
         this.folderAccess = folderAccess;
+        this.transaction = transaction;
     }
 
     // ═════════════════════════ 파일 하나 ═════════════════════════
@@ -76,12 +81,17 @@ class MoveService implements MoveUseCase {
         // 2) 저장소에서 옮기기
         fileStorage.move(folderPath, fileName, targetFolderPath);
 
-        // 3) 목록에서 옮기기
-        saveStoredFilePort.moveFile(folderPath, fileName, targetFolderPath);
-
-        // 4) 기록
+        // 3) 목록에서 옮기기 + 4) 기록 (한 트랜잭션)
         String moveId = newMoveId();
-        saveMoveRecord(requester, file, targetFolderPath, moveId, Instant.now());
+        try {
+            transaction.executeWithoutResult(status -> {
+                saveStoredFilePort.moveFile(folderPath, fileName, targetFolderPath);
+                saveMoveRecord(requester, file, targetFolderPath, moveId, Instant.now());
+            });
+        } catch (RuntimeException e) {
+            undoFileMove(folderPath, fileName, targetFolderPath);
+            throw e;
+        }
 
         log.info("옮기기 {}: {} → {}/{} 를 {} 로", moveId, requester.username(), folderPath, fileName, targetFolderPath);
         return new MoveResult(moveId, newPath, 1);
@@ -105,15 +115,16 @@ class MoveService implements MoveUseCase {
         // 2) 저장소에서 옮기기 (폴더 하나만 옮기면 안의 것들은 따라감)
         fileStorage.move(FolderPaths.parentOf(folderPath), FolderPaths.nameOf(folderPath), targetFolderPath);
 
-        // 3) 목록에서 옮기기 (안의 폴더·파일 경로까지 모두)
-        saveStoredFilePort.moveFolder(folderPath, newFolderPath);
-
-        // 4) 기록: 파일마다 한 줄
+        // 3) 목록에서 옮기기 (안의 폴더·파일 경로까지 모두) + 4) 기록: 파일마다 한 줄 (한 트랜잭션)
         String moveId = newMoveId();
-        Instant now = Instant.now();
-        for (StoredFile file : files) {
-            String newFileFolder = FolderPaths.replaceStart(file.folderPath(), folderPath, newFolderPath);
-            saveMoveRecord(requester, file, newFileFolder, moveId, now);
+        try {
+            transaction.executeWithoutResult(status -> {
+                saveStoredFilePort.moveFolder(folderPath, newFolderPath);
+                saveFolderMoveRecords(requester, files, folderPath, newFolderPath, moveId);
+            });
+        } catch (RuntimeException e) {
+            undoFolderMove(folderPath, targetFolderPath);
+            throw e;
         }
 
         log.info("폴더 옮기기 {}: {} → {} 를 {} 로 (파일 {}개)",
@@ -134,6 +145,44 @@ class MoveService implements MoveUseCase {
         }
         if (!loadStoredFilePort.folderExists(folderPath)) {
             throw new StoredFolderNotFoundException(folderPath);
+        }
+    }
+
+    private void saveFolderMoveRecords(Requester requester, List<StoredFile> files, String folderPath,
+                                       String newFolderPath, String moveId) {
+        Instant now = Instant.now();
+        for (StoredFile file : files) {
+            String newFileFolder = FolderPaths.replaceStart(file.folderPath(), folderPath, newFolderPath);
+            saveMoveRecord(requester, file, newFileFolder, moveId, now);
+        }
+    }
+
+    // ═════════════════════════ 되돌리기 ═════════════════════════
+    //
+    // 목록과 기록을 저장하지 못했을 때, 저장소에서 옮긴 것을 원래 자리로 되돌립니다.
+    // 먼저 목록에 원래 위치로 남아 있는지 봅니다. DB 는 저장했는데 "됐다"는 답만 못 받았을 수 있고,
+    // 그때 되돌리면 멀쩡한 옮기기를 망가뜨리기 때문입니다.
+    // 되돌리지 못해도 원래 오류를 알리는 것이 먼저라서, 로그만 남깁니다. 어긋난 파일은 대사가 찾습니다.
+
+    private void undoFileMove(String folderPath, String fileName, String targetFolderPath) {
+        try {
+            if (loadStoredFilePort.findFile(folderPath, fileName).isPresent()) {
+                fileStorage.move(targetFolderPath, fileName, folderPath);
+                log.warn("옮긴 기록을 남기지 못해 저장소의 파일을 되돌림: {}/{}", folderPath, fileName);
+            }
+        } catch (RuntimeException e) {
+            log.error("옮긴 파일을 되돌리지 못함. 목록은 {}/{}, 저장소는 {} 에 있을 수 있음", folderPath, fileName, targetFolderPath, e);
+        }
+    }
+
+    private void undoFolderMove(String folderPath, String targetFolderPath) {
+        try {
+            if (loadStoredFilePort.folderExists(folderPath)) {
+                fileStorage.move(targetFolderPath, FolderPaths.nameOf(folderPath), FolderPaths.parentOf(folderPath));
+                log.warn("옮긴 기록을 남기지 못해 저장소의 폴더를 되돌림: {}", folderPath);
+            }
+        } catch (RuntimeException e) {
+            log.error("옮긴 폴더를 되돌리지 못함. 목록은 {}, 저장소는 {} 안에 있을 수 있음", folderPath, targetFolderPath, e);
         }
     }
 

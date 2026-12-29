@@ -514,6 +514,33 @@ class FileApiTests {
     }
 
     @Test
+    void 옮긴_기록을_못_남기면_목록도_저장소도_원래대로다() throws Exception {
+        String blocked = "막힘-" + folder.substring(1) + ".txt";
+        uploadFile(folder + "/a", blocked, "파일 하나");
+        uploadFile(folder + "/사진", "1.jpg", "하나");
+        uploadFile(folder + "/사진/2026", blocked, "둘");
+
+        // 이 이름의 기록만 저장이 안 되게 막음. 폴더는 두 파일 중 하나만 실패
+        jdbc.execute("ALTER TABLE file_record ADD CONSTRAINT ck_test_block CHECK (file_name <> '" + blocked + "') NOT VALID");
+        try {
+            assertThat(catchThrowable(() -> move("{\"folderPath\":\"" + folder + "/a\",\"fileName\":\"" + blocked
+                    + "\",\"targetFolderPath\":\"" + folder + "/b\"}"))).isNotNull();
+            assertThat(catchThrowable(() -> move("{\"folderPath\":\"" + folder + "/사진\",\"targetFolderPath\":\""
+                    + folder + "/b\"}"))).isNotNull();
+        } finally {
+            jdbc.execute("ALTER TABLE file_record DROP CONSTRAINT ck_test_block");
+        }
+
+        assertThat(jdbc.queryForList("SELECT folder_path FROM stored_file WHERE folder_path LIKE ? ORDER BY folder_path",
+                String.class, folder + "/%")).containsExactly(folder + "/a", folder + "/사진", folder + "/사진/2026");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM file_record WHERE action = 'MOVE' AND folder_path LIKE ?",
+                Integer.class, folder + "/%")).isZero();
+        assertThat(pathInStorage(folder + "/a", blocked)).hasContent("파일 하나");
+        assertThat(pathInStorage(folder + "/사진", "1.jpg")).hasContent("하나");
+        assertThat(pathInStorage(folder + "/사진/2026", blocked)).hasContent("둘");
+    }
+
+    @Test
     void 옮길_곳에_같은_이름이_있으면_409이고_아무것도_바뀌지_않는다() throws Exception {
         uploadFile(folder + "/a", "x.txt", "a의 것");
         uploadFile(folder + "/b", "x.txt", "b의 것");
