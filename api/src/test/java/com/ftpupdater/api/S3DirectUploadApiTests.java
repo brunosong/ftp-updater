@@ -1,5 +1,7 @@
 package com.ftpupdater.api;
 
+import com.ftpupdater.api.file.application.port.in.FinishPendingMovesUseCase;
+import com.ftpupdater.api.file.application.port.out.FileStoragePort;
 import com.ftpupdater.api.upload.application.port.in.CleanUpPendingUploadsUseCase;
 import com.ftpupdater.api.upload.application.port.in.FinishStuckUploadsUseCase;
 import com.jayway.jsonpath.JsonPath;
@@ -69,6 +71,12 @@ class S3DirectUploadApiTests {
 
     @Autowired
     private FinishStuckUploadsUseCase finishStuckUploadsUseCase;
+
+    @Autowired
+    private FinishPendingMovesUseCase finishPendingMovesUseCase;
+
+    @Autowired
+    private FileStoragePort fileStorage;
 
     private MockMvc mvc;
     private String folder; // 테스트마다 다른 폴더, 테스트끼리 섞이지 않게
@@ -367,6 +375,48 @@ class S3DirectUploadApiTests {
         assertThat(jdbc.queryForList("select username from file_record where folder_path = ? and action in ('NEW', 'OVERWRITE')",
                 String.class, folder)).containsExactly("lee");
         assertThat(jdbc.queryForObject("select count(*) from pending_upload where upload_id = ?", Integer.class, stuck[0])).isZero();
+    }
+
+    // ───────── 끊긴 옮기기 (S3 는 폴더를 파일 하나씩 옮겨서 일부만 옮겨질 수 있음) ─────────
+
+    @Test
+    void 일부만_옮겨지고_끊긴_폴더는_마저_옮기고_기록한다() throws Exception {
+        String top = folder;
+        folder = top + "/사진";
+        uploadDirect("kim", "1.jpg", bytes("하나"));
+        uploadDirect("kim", "2.jpg", bytes("둘둘"));
+        TestPendingMoves.insert(jdbc, true, top, "사진", top + "/보관");
+        fileStorage.move(folder, "1.jpg", top + "/보관/사진"); // 하나만 옮기고 끊김
+
+        finishPendingMovesUseCase.finishPending();
+
+        folder = top + "/보관/사진";
+        assertThat(contentOf("1.jpg")).isEqualTo(bytes("하나"));
+        assertThat(contentOf("2.jpg")).isEqualTo(bytes("둘둘"));
+        assertThat(moveRecordCount()).isEqualTo(2);
+    }
+
+    @Test
+    void 끊긴_파일을_사용자가_다시_옮겨도_기록은_한_줄이다() throws Exception {
+        String top = folder;
+        folder = top + "/a";
+        uploadDirect("kim", "x.txt", bytes("내용"));
+        TestPendingMoves.insert(jdbc, false, folder, "x.txt", top + "/b");
+        fileStorage.move(folder, "x.txt", top + "/b"); // 저장소에서만 옮기고 끊김
+
+        mvc.perform(post("/api/files/move").with(loggedInAs("lee")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"folderPath\":\"" + folder + "\",\"fileName\":\"x.txt\",\"targetFolderPath\":\"" + top + "/b\"}"))
+                .andExpect(status().isOk());
+        finishPendingMovesUseCase.finishPending();
+
+        folder = top + "/b";
+        assertThat(contentOf("x.txt")).isEqualTo(bytes("내용"));
+        assertThat(moveRecordCount()).isEqualTo(1);
+    }
+
+    private int moveRecordCount() {
+        return jdbc.queryForObject("select count(*) from file_record where folder_path = ? and action = 'MOVE' and username = 'lee'",
+                Integer.class, folder);
     }
 
     /** 완료를 알린 직후(진짜 자리로 옮기기 전)에 서버가 꺼진 것처럼 만듭니다. */

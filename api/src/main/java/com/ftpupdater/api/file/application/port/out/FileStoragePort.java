@@ -22,7 +22,14 @@ public interface FileStoragePort extends StorageContentPort {
     /**
      * folderPath 안의 name(파일 또는 폴더)을 targetFolderPath 안으로 옮깁니다. 이름은 그대로입니다.
      * 내용을 다시 복사하지 않고 위치만 바꿔서, 큰 폴더도 금방 끝납니다.
-     * 옮길 곳에 같은 이름이 이미 있으면 옮기지 않고 FileStorageException 을 던집니다. (덮어쓰지 않음)
+     * 옮길 곳에 같은 이름이 이미 있으면 옮기지 않고 StorageTargetExistsException 을 던집니다. (덮어쓰지 않음)
      */
     void move(String folderPath, String name, String targetFolderPath);
+
+    /**
+     * 끊긴 폴더 옮기기를 이어서 끝냅니다. 옛 자리에 남은 파일이 있으면 마저 옮깁니다.
+     *
+     * @return 폴더가 새 자리로 다 옮겨졌으면 true, 하나도 옮기지 않은 채 끊긴 것이면 false (이때는 옮기지 않음)
+     */
+    boolean continueFolderMove(String folderPath, String name, String targetFolderPath);
 }

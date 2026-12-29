@@ -1,6 +1,7 @@
 package com.ftpupdater.api;
 
 import org.springframework.test.web.servlet.ResultActions;
+import com.ftpupdater.api.file.application.port.in.FinishPendingMovesUseCase;
 import com.ftpupdater.api.file.FileCatalog;
 import com.ftpupdater.api.file.StoredFile;
 import com.ftpupdater.api.file.application.port.in.FinishPendingDeletesUseCase;
@@ -61,6 +62,9 @@ class FileApiTests {
     private static final String BASE_PATH = "/cdn";
 
     private static TestSftpServer sftpServer;
+
+    @Autowired
+    private FinishPendingMovesUseCase finishPendingMovesUseCase;
 
     @Autowired
     private WebApplicationContext context;
@@ -514,7 +518,7 @@ class FileApiTests {
     }
 
     @Test
-    void 옮긴_기록을_못_남기면_목록도_저장소도_원래대로다() throws Exception {
+    void 옮긴_뒤_기록을_못_남기고_끊겨도_나중에_누가_옮겼는지_채운다() throws Exception {
         String blocked = "막힘-" + folder.substring(1) + ".txt";
         uploadFile(folder + "/a", blocked, "파일 하나");
         uploadFile(folder + "/사진", "1.jpg", "하나");
@@ -531,13 +535,53 @@ class FileApiTests {
             jdbc.execute("ALTER TABLE file_record DROP CONSTRAINT ck_test_block");
         }
 
-        assertThat(jdbc.queryForList("SELECT folder_path FROM stored_file WHERE folder_path LIKE ? ORDER BY folder_path",
-                String.class, folder + "/%")).containsExactly(folder + "/a", folder + "/사진", folder + "/사진/2026");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM file_record WHERE action = 'MOVE' AND folder_path LIKE ?",
-                Integer.class, folder + "/%")).isZero();
-        assertThat(pathInStorage(folder + "/a", blocked)).hasContent("파일 하나");
-        assertThat(pathInStorage(folder + "/사진", "1.jpg")).hasContent("하나");
-        assertThat(pathInStorage(folder + "/사진/2026", blocked)).hasContent("둘");
+        // 목록과 기록은 하나도 바뀌지 않음 (일부만 바뀌지도 않음). 방금 요청한 것은 마무리 작업이 건드리지 않음
+        finishPendingMovesUseCase.finishPending();
+        assertThat(foldersInList()).containsExactly(folder + "/a", folder + "/사진", folder + "/사진/2026");
+        assertThat(moveRecords()).isEmpty();
+
+        // 시간이 지나면 저장소를 보고 따라감. 여러 번 돌아도 한 번만
+        makeMovesOld();
+        finishPendingMovesUseCase.finishPending();
+        finishPendingMovesUseCase.finishPending();
+
+        assertThat(foldersInList()).containsExactly(folder + "/b", folder + "/b/사진", folder + "/b/사진/2026");
+        assertThat(moveRecords()).containsExactly("kim " + folder + "/a", "kim " + folder + "/사진", "kim " + folder + "/사진/2026");
+        assertThat(pathInStorage(folder + "/b", blocked)).hasContent("파일 하나");
+        assertThat(pathInStorage(folder + "/b/사진/2026", blocked)).hasContent("둘");
+    }
+
+    @Test
+    void 저장소에서_옮기지_못하고_끊긴_것은_옮겼다고_기록하지_않는다() throws Exception {
+        uploadFile(folder + "/a", "x.txt", "내용");
+        uploadFile(folder + "/사진", "1.jpg", "하나");
+        TestPendingMoves.insert(jdbc, false, folder + "/a", "x.txt", folder + "/b");
+        TestPendingMoves.insert(jdbc, true, folder, "사진", folder + "/b");
+
+        finishPendingMovesUseCase.finishPending();
+
+        assertThat(foldersInList()).containsExactly(folder + "/a", folder + "/사진");
+        assertThat(moveRecords()).isEmpty();
+        assertThat(pathInStorage(folder + "/a", "x.txt")).hasContent("내용");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pending_move WHERE target_folder_path = ?",
+                Integer.class, folder + "/b")).isZero();
+    }
+
+    private List<String> foldersInList() {
+        return jdbc.queryForList("SELECT folder_path FROM stored_file WHERE folder_path LIKE ? ORDER BY folder_path",
+                String.class, folder + "/%");
+    }
+
+    /** 옮긴 기록: "누가 원래폴더" */
+    private List<String> moveRecords() {
+        return jdbc.queryForList("SELECT username || ' ' || from_folder_path FROM file_record"
+                + " WHERE action = 'MOVE' AND folder_path LIKE ? ORDER BY from_folder_path", String.class, folder + "/%");
+    }
+
+    private void makeMovesOld() {
+        jdbc.update("UPDATE pending_move SET requested_at = now() - interval '20 minutes' WHERE target_folder_path = ?", folder + "/b");
+        // 올린 것이 옮기기 요청보다 먼저이도록 함께 당김
+        jdbc.update("UPDATE stored_file SET modified_at = now() - interval '1 hour' WHERE folder_path LIKE ?", folder + "/%");
     }
 
     @Test

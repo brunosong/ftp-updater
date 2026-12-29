@@ -5,6 +5,7 @@ import com.ftpupdater.api.file.DirectDownloadTarget;
 import com.ftpupdater.api.file.DirectUploadPort;
 import com.ftpupdater.api.file.DirectUploadTarget;
 import com.ftpupdater.api.file.FileStorageException;
+import com.ftpupdater.api.file.StorageTargetExistsException;
 import com.ftpupdater.api.file.StorageFileState;
 import com.ftpupdater.api.file.StorageFileStatePort;
 import com.ftpupdater.api.file.application.port.out.FileStoragePort;
@@ -90,19 +91,7 @@ class S3FileStorage implements FileStoragePort, DirectUploadPort, DirectDownload
     /** 받는 자리에 올라온 파일의 크기. 저장소에 직접 물어봅니다. (HEAD 요청, 내용은 받지 않음) */
     @Override
     public OptionalLong findReceivedSize(String uploadId) {
-        try {
-            HeadObjectResponse head = s3Client.headObject(builder -> builder
-                    .bucket(properties.bucket())
-                    .key(incomingKey(uploadId)));
-            return OptionalLong.of(head.contentLength());
-        } catch (S3Exception e) {
-            if (e.statusCode() == 404) {
-                return OptionalLong.empty();
-            }
-            throw storageError("올라온 파일을 확인하지 못했습니다", e);
-        } catch (SdkException e) {
-            throw storageError("올라온 파일을 확인하지 못했습니다", e);
-        }
+        return findObjectSize(incomingKey(uploadId));
     }
 
     /**
@@ -193,7 +182,8 @@ class S3FileStorage implements FileStoragePort, DirectUploadPort, DirectDownload
      * 폴더를 옮기면 안의 파일을 하나씩 복사하고 지웁니다. 저장소가 1,000개씩 나눠서 알려 주므로
      * 파일이 아주 많아도 한 번에 메모리에 올리지 않습니다.
      *
-     * 알고 쓰는 한계: 파일이 많으면 오래 걸리고, 중간에 실패하면 일부만 옮겨진 채로 남습니다.
+     * 알고 쓰는 한계: 파일이 많으면 오래 걸립니다. 중간에 실패하면 일부만 옮겨진 채로 있다가,
+     * 나중에 서버가 남은 것을 마저 옮깁니다. (continueFolderMove)
      * 해결책은 저장소 이름을 경로가 아니라 바뀌지 않는 번호(UUID)로 하고 옮기기는 DB 만 바꾸는 것입니다.
      * (docs/파일-전송-구조.md 3-4, 다음 단계)
      */
@@ -209,16 +199,34 @@ class S3FileStorage implements FileStoragePort, DirectUploadPort, DirectDownload
 
     private void moveOneFile(String sourceKey, String targetKey) {
         if (objectExists(targetKey)) {
-            throw new FileStorageException("옮길 곳에 같은 이름이 이미 있습니다: " + targetKey);
+            throw new StorageTargetExistsException(targetKey);
         }
         moveObject(sourceKey, targetKey);
         log.info("S3 옮기기: {} → {}", sourceKey, targetKey);
     }
 
+    /**
+     * 옮길 자리에 하나라도 있으면 옮기다 끊긴 것이라 나머지를 마저 옮깁니다.
+     * (move 는 옮길 자리가 비어 있을 때만 시작하므로)
+     */
+    @Override
+    public boolean continueFolderMove(String folderPath, String name, String targetFolderPath) {
+        String targetPrefix = fileKey(targetFolderPath, name) + "/";
+        if (!anyObjectUnder(targetPrefix)) {
+            return false;
+        }
+        moveRemainingFiles(fileKey(folderPath, name) + "/", targetPrefix);
+        return true;
+    }
+
     private void moveAllFilesUnder(String sourcePrefix, String targetPrefix) {
         if (anyObjectUnder(targetPrefix)) {
-            throw new FileStorageException("옮길 곳에 같은 이름의 폴더가 이미 있습니다: " + targetPrefix);
+            throw new StorageTargetExistsException(targetPrefix);
         }
+        moveRemainingFiles(sourcePrefix, targetPrefix);
+    }
+
+    private void moveRemainingFiles(String sourcePrefix, String targetPrefix) {
         int movedCount = 0;
         try {
             // listObjectsV2Paginator: 다음 1,000개는 앞의 1,000개를 다 쓴 뒤에 저장소에 물어봅니다.
@@ -227,7 +235,7 @@ class S3FileStorage implements FileStoragePort, DirectUploadPort, DirectDownload
                     .prefix(sourcePrefix))) {
                 for (S3Object object : page.contents()) {
                     String targetKey = targetPrefix + object.key().substring(sourcePrefix.length());
-                    moveObject(object.key(), targetKey);
+                    moveOneOfFolder(object, targetKey);
                     movedCount++;
                 }
             }
@@ -235,6 +243,22 @@ class S3FileStorage implements FileStoragePort, DirectUploadPort, DirectDownload
             throw storageError("폴더를 옮기다 멈췄습니다 (" + movedCount + "개 옮김): " + sourcePrefix, e);
         }
         log.info("S3 폴더 옮기기: {} → {} ({}개)", sourcePrefix, targetPrefix, movedCount);
+    }
+
+    /**
+     * 폴더 안의 파일 하나를 옮깁니다. 복사까지 하고 끊겼던 파일은 두 자리에 다 있으므로 옛 것만 지웁니다.
+     * 크기가 다르면 우리가 복사한 것이 아니므로, 덮어쓰지도 지우지도 않고 멈춥니다.
+     */
+    private void moveOneOfFolder(S3Object source, String targetKey) {
+        OptionalLong copiedSize = findObjectSize(targetKey);
+        if (copiedSize.isEmpty()) {
+            moveObject(source.key(), targetKey);
+            return;
+        }
+        if (copiedSize.getAsLong() != source.size()) {
+            throw new FileStorageException("옮길 곳에 다른 파일이 있습니다: " + targetKey);
+        }
+        deleteObject(source.key());
     }
 
     // ═════════════════════════ 도우미 ═════════════════════════
@@ -269,6 +293,21 @@ class S3FileStorage implements FileStoragePort, DirectUploadPort, DirectDownload
             s3Client.deleteObject(builder -> builder.bucket(properties.bucket()).key(key));
         } catch (SdkException e) {
             throw storageError("파일을 지우지 못했습니다: " + key, e);
+        }
+    }
+
+    /** 파일의 크기. 없으면 비어 있음 */
+    private OptionalLong findObjectSize(String key) {
+        try {
+            HeadObjectResponse head = s3Client.headObject(builder -> builder.bucket(properties.bucket()).key(key));
+            return OptionalLong.of(head.contentLength());
+        } catch (S3Exception e) {
+            if (e.statusCode() == 404) {
+                return OptionalLong.empty();
+            }
+            throw storageError("파일 크기를 확인하지 못했습니다: " + key, e);
+        } catch (SdkException e) {
+            throw storageError("파일 크기를 확인하지 못했습니다: " + key, e);
         }
     }
 

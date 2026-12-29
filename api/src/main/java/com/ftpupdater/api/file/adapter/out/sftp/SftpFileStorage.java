@@ -1,6 +1,7 @@
 package com.ftpupdater.api.file.adapter.out.sftp;
 
 import com.ftpupdater.api.file.FileStorageException;
+import com.ftpupdater.api.file.StorageTargetExistsException;
 import com.ftpupdater.api.file.FolderPaths;
 import com.ftpupdater.api.file.application.port.out.FileStoragePort;
 import org.apache.sshd.sftp.client.SftpClient;
@@ -184,7 +185,8 @@ class SftpFileStorage implements FileStoragePort, DisposableBean {
             SftpClient sftp = connection.sftp();
             makeDirectories(sftp, targetDirectory);
             if (exists(sftp, toPath)) {
-                throw new IOException("옮길 곳에 같은 이름이 이미 있습니다: " + toPath);
+                succeeded = true; // 접속은 멀쩡하므로 버리지 않음
+                throw new StorageTargetExistsException(toPath);
             }
             sftp.rename(fromPath, toPath);
             log.info("SFTP 옮기기 완료: {} → {}", fromPath, toPath);
@@ -195,6 +197,12 @@ class SftpFileStorage implements FileStoragePort, DisposableBean {
         } finally {
             returnConnection(connection, succeeded);
         }
+    }
+
+    /** SFTP 는 폴더 이름을 한 번에 바꾸므로 "일부만 옮겨진" 경우가 없습니다. 어느 자리에 있는지만 봅니다. */
+    @Override
+    public boolean continueFolderMove(String folderPath, String name, String targetFolderPath) {
+        return !exists(folderPath, name) && exists(targetFolderPath, name);
     }
 
     // ═════════════════════════ 접속 빌리기 / 돌려주기 ═════════════════════════
