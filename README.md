@@ -32,6 +32,7 @@
 | [docs/올리기 마무리 방식.md](docs/올리기%20마무리%20방식.md) | **올리기 마무리**: 일반 접속에서 "다 올렸어요" 뒤에 일어나는 일. 먼저 적어 두기, 끊겨도 이어서 끝내고 빠진 기록 채우기 |
 | [docs/삭제 방식.md](docs/삭제%20방식.md) | **삭제**: 지우기 전에 먼저 적어 두기, 중간에 끊겨도 빠진 기록을 채우기 |
 | [docs/옮기기 방식.md](docs/옮기기%20방식.md) | **옮기기**: 옮기기 전에 먼저 적어 두기, 끊기면 파일이 있는 자리를 보고 목록과 기록 맞추기, S3 폴더 마저 옮기기 |
+| [docs/이벤트 보내기 방식.md](docs/이벤트%20보내기%20방식.md) | **이벤트 보내기**: 워커가 꺼내고 한꺼번에 보내고 다시 보내는 순서, 속도 측정, 안전장치, 설정 |
 | [docs/기록 검색 방식.md](docs/기록%20검색%20방식.md) | **기록 검색**: 기간은 최대 한 달, 파일 하나의 이력은 전체 기간. 이유와 속도 측정 결과 |
 | [docs/관리자 서버 방식.md](docs/관리자%20서버%20방식.md) | **관리자 서버**(`admin-api/`): 관리자만 쓰는 기능, api 와 나눠 맡은 일, 토큰 확인 |
 | [docs/계정 관리 방식.md](docs/계정%20관리%20방식.md) | **계정 관리**: 추가·비활성화·비밀번호 초기화, 받은 토큰을 바로 막는 방법, 계정 변경 기록 |
@@ -310,7 +311,7 @@ flowchart LR
     file["📁 file (파일)<br/>목록·옮기기·삭제, 저장소 접속"]
     record["📝 record (기록)<br/>누가·언제·무엇을 기록, 검색"]
     permission["🔑 permission (폴더 권한)<br/>이 폴더를 써도 되는지 확인"]
-    event["📣 event (이벤트)<br/>파일이 바뀌면 보낼 이벤트 적기"]
+    event["📣 event (이벤트)<br/>파일이 바뀌면 다른 시스템에 알리기"]
     common["🧰 common (공통)<br/>오류 응답, 요청 로그"]
 
     auth -- "UserAuthentication<br/>(공개 인터페이스만)" --> user
@@ -474,7 +475,7 @@ cp src/main/resources/application-local.yaml.example src/main/resources/applicat
 # 2) 서버 실행 (http://localhost:18090)
 ./gradlew bootRun
 
-# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 파일 API(올리기·목록·내려받기·삭제·옮기기·기록) + SFTP + 기록 파티션 + 폴더 권한 + 이벤트 등록, 94개)
+# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 파일 API(올리기·목록·내려받기·삭제·옮기기·기록) + SFTP + 기록 파티션 + 폴더 권한 + 이벤트, 101개)
 #   도커 DB 가 켜져 있어야 합니다. 테스트 DB 를 비우고 Flyway 로 다시 만든 뒤 검사합니다.
 #   가짜 SFTP 서버를 직접 띄워서 실제 저장까지 확인합니다.
 ./gradlew test
@@ -613,9 +614,10 @@ ftp-updater/
 │     ├─ scan/                           🔍 저장소 점검 모듈 (가져오기, 대사)
 │     │  ├─ application/                    StorageScanService (시작·보기), StorageScanRunner (한 조각 진행), 포트
 │     │  └─ adapter/                        StorageScanController, FolderImportController, 예약 작업, DB 저장
-│     ├─ event/                          📣 이벤트 모듈 (보낼 이벤트 적기. 보내는 워커는 아직)
-│     │  ├─ application/                    EventRegisterService, 포트
-│     │  └─ adapter/out/persistence/        이벤트 표 읽고 쓰기, 달 파티션
+│     ├─ event/                          📣 이벤트 모듈 (파일이 바뀌면 등록된 곳의 API 부르기)
+│     │  ├─ application/                    EventRegisterService (적기), EventSendService (워커), 포트
+│     │  ├─ adapter/out/persistence/        이벤트 표 읽고 쓰기, 달 파티션
+│     │  └─ adapter/out/http/               HTTP 로 보내기, 인증 키 풀기
 │     └─ common/                         🧰 공통 (오류 응답, 요청 로그, 요청한 사람)
 │
 ├─ admin/                                관리자 웹 페이지 (React): 기록 조회. 지도는 admin/README.md

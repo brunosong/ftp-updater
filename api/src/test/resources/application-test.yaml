@@ -18,6 +18,9 @@ app:
     secret: dGVzdC1vbmx5LXNlY3JldC1rZXktZm9yLXVuaXQtdGVzdHMtMTIzNDU2Nzg5MA==
   init-admin:
     password: test-password
+  # 이벤트 워커의 시계는 끕니다. 워커 테스트(EventSendTests)가 직접 부릅니다.
+  event:
+    worker-enabled: false
   # SFTP 는 실제로 쓰는 테스트(FileApiTests)에서 가짜 SFTP 서버를 띄우고 값을 덮어씁니다.
   sftp:
     host:

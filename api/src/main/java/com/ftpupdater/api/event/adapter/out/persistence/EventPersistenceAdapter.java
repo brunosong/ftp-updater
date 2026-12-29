@@ -4,6 +4,7 @@ import com.ftpupdater.api.event.application.port.out.LoadEventTargetPort;
 import com.ftpupdater.api.event.application.port.out.SaveEventPort;
 import com.ftpupdater.api.event.domain.EventTarget;
 import com.ftpupdater.api.event.domain.NewEvent;
+import com.ftpupdater.api.event.domain.SendTarget;
 import com.ftpupdater.api.record.FileRecord;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -47,6 +48,25 @@ class EventPersistenceAdapter implements LoadEventTargetPort, SaveEventPort {
                 (row, rowNumber) -> new EventTarget(row.getLong("id"), row.getString("folder_path"),
                         row.getBoolean("on_new"), row.getBoolean("on_overwrite"),
                         row.getBoolean("on_move"), row.getBoolean("on_delete")));
+    }
+
+    @Override
+    public List<Long> findEnabledIds() {
+        return jdbcTemplate.queryForList("SELECT id FROM event_target WHERE enabled ORDER BY id", Long.class);
+    }
+
+    @Override
+    public SendTarget findSendTarget(long targetId) {
+        List<SendTarget.Header> headers = jdbcTemplate.query(
+                "SELECT name, value, secret FROM event_target_header WHERE target_id = ? ORDER BY name",
+                (row, rowNumber) -> new SendTarget.Header(row.getString("name"), row.getString("value"), row.getBoolean("secret")),
+                targetId);
+        return jdbcTemplate.queryForObject(
+                "SELECT id, name, http_method, url, body_type, body_template FROM event_target WHERE id = ?",
+                (row, rowNumber) -> new SendTarget(row.getLong("id"), row.getString("name"), row.getString("http_method"),
+                        row.getString("url"), SendTarget.BodyType.valueOf(row.getString("body_type")),
+                        row.getString("body_template"), headers),
+                targetId);
     }
 
     @Override

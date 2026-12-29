@@ -4,7 +4,8 @@
 #   - 내 PC에서 개발할 때: application-local.yaml (Git에 안 올라감)
 #   - 운영 서버: 환경변수 (JWT_SECRET, INIT_ADMIN_PASSWORD, DB_URL, DB_USERNAME, DB_PASSWORD,
 #                         S3 를 쓰면 STORAGE_TYPE=s3, S3_ENDPOINT, S3_ACCESS_KEY, S3_SECRET_KEY,
-#                         트랜스코딩 접속을 쓰면 FTP_ENABLED=true, FTP_HOST, FTP_USERNAME, FTP_PASSWORD)
+#                         트랜스코딩 접속을 쓰면 FTP_ENABLED=true, FTP_HOST, FTP_USERNAME, FTP_PASSWORD,
+#                         이벤트를 쓰면 EVENT_ALLOWED_HOSTS, EVENT_SECRET_KEY)
 # ─────────────────────────────────────────────────────────────
 
 spring:
@@ -15,6 +16,13 @@ spring:
     # 따로 지정하지 않으면 "local" 프로필로 실행 → application-local.yaml 을 함께 읽습니다.
     # 운영 서버에서는 SPRING_PROFILES_ACTIVE=prod 처럼 바꿔서 실행합니다.
     active: ${SPRING_PROFILES_ACTIVE:local}
+
+  # ── 예약 작업(@Scheduled)을 동시에 몇 개까지 돌리나 ──
+  # 기본값은 1이라, 저장소 점검처럼 오래 걸리는 작업이 돌면 이벤트 보내기 같은 다른 작업이 모두 기다립니다.
+  task:
+    scheduling:
+      pool:
+        size: 4
 
   # ── DB 접속 정보 (값은 application-local.yaml 또는 환경변수에서) ──
   datasource:
@@ -117,6 +125,14 @@ app:
     # 대사 자동 시작: 주 1회. 토요일 17:00 UTC = 한국 일요일 새벽 2시 (사람이 가장 적을 때)
     # 매번 저장소 전체를 처음부터 보므로(1천만 개면 8~9시간) 매일은 하지 않음. 그사이에는 관리자가 [대사 지금 시작]
     reconcile-cron: "0 0 17 * * SAT"
+
+  # ── 이벤트: 파일이 바뀌면 관리자가 등록한 곳의 API 를 부름 (docs/이벤트 표 설계.md) ──
+  event:
+    worker-enabled: ${EVENT_WORKER_ENABLED:true}   # false 면 이 서버는 보내지 않고 쌓기만 함
+    # 부를 수 있는 서버 이름. 쉼표로 여러 개 (예: api.회사.com,cms.회사.com). 비우면 아무 데도 보내지 않음
+    allowed-hosts: ${EVENT_ALLOWED_HOSTS:}
+    # 비밀값. 보낼 곳의 인증 키를 암호화한 키 (32바이트를 Base64 로). admin-api 와 같은 값
+    secret-key: ${EVENT_SECRET_KEY:}
 
   # ── 파일 저장소: SFTP (예: NAS). 파일은 언제나 앱 → API 서버 → SFTP 로 갑니다 ──
   # 비어 있으면 서버는 뜨지만, 업로드할 때 "SFTP 설정이 없다"는 오류가 납니다.
