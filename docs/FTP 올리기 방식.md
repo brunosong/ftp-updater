@@ -132,10 +132,10 @@ kim 이 `홍보.mp4` 를 `/영상/2026` 폴더에 올린다. (`base-path` 비움
 
 ## 8. 내 PC 에서 해 보기
 
-`dev/ftp/docker-compose.yml` 이 **SFTPGo** 를 띄운다. FTP 로 받은 파일을 도커 SeaweedFS(S3)에 넣어 주는 제품이라 업체 구조를 흉내 낼 수 있다. **트랜스코딩은 흉내 내지 못한다.**
+`dev/docker-compose.yml` 이 **SFTPGo** 를 띄운다. FTP 로 받은 파일을 도커 SeaweedFS(S3)에 넣어 주는 제품이라 업체 구조를 흉내 낼 수 있다. **트랜스코딩은 흉내 내지 못한다.**
 
 1. `dev/ftp/ftp-users.json.example` 을 `ftp-users.json` 으로 복사하고 `<...>` 를 채운다. (Git 제외)
-2. `docker compose -f dev/ftp/docker-compose.yml up -d`
+2. `docker compose -f dev/docker-compose.yml up -d` (`dev/.env` 도 있어야 한다. README 7장)
 3. `application-local.yaml` 에 `app.ftp` 를 넣고 `enabled: true` 로 한다. (견본 `application-local.yaml.example`)
 4. API 서버를 다시 켠다. 로그에 `트랜스코딩 접속은 FTP 로 보냅니다: 127.0.0.1:2121` 이 나온다.
 

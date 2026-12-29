@@ -176,7 +176,7 @@ flowchart LR
 | 데스크톱 프로그램 | C# · .NET 10 · WinForms |
 | API 서버 | Java 21 · Spring Boot 4.2 · Spring Security · Spring Data JPA · **Spring Modulith** |
 | 인증 | JWT (HS256), 비밀번호는 BCrypt로 암호화 |
-| DB | PostgreSQL 17 (개발·테스트: 도커 `brunosong-postgresql`, 운영: 같은 버전) · 표는 **Flyway** SQL 로만 만들고 바꿈 · 기록 표는 월 단위 파티션 |
+| DB | PostgreSQL 17 (개발·테스트: 도커 `ftpupdater-postgres`, 운영: 같은 버전) · 표는 **Flyway** SQL 로만 만들고 바꿈 · 기록 표는 월 단위 파티션 |
 | 파일 저장소 | SFTP (Apache MINA SSHD) |
 | 테스트 | JUnit 5 · MockMvc · ArchUnit (구조 규칙 검사) · 가짜 SFTP 서버 (Apache MINA SSHD) |
 
@@ -409,28 +409,36 @@ WARN  [e5f6a7b8] http                      : HTTP POST /api/auth/login -> 401 (2
 ### 준비물
 
 - Java 21
-- Docker (개발용 PostgreSQL, S3 저장소를 쓰면 SeaweedFS)
+- Docker (개발용 DB, 저장소, FTP)
 - Windows + .NET 10 SDK (프로그램 화면 수정은 Visual Studio Community 권장)
 
-### ⓪ 개발용 DB (PostgreSQL 17, 도커)
+### ⓪ 개발에 필요한 도커 (DB, 저장소, FTP)
 
-`D:/SideProject/modules/ops/infra/db/docker-compose.postgresql.yml` 로 띄웁니다. (포트 5440)
+`dev/docker-compose.yml` 하나에 다 들어 있습니다. 이 프로젝트만 쓰는 컨테이너이고, 내 PC(127.0.0.1)에서만 접속됩니다.
+
+| 컨테이너 | 주소 | 무엇 |
+|---|---|---|
+| `ftpupdater-postgres` | `127.0.0.1:5441` | PostgreSQL 17. 개발 DB `ftpupdater`, 테스트 DB `ftpupdater_test` |
+| `ftpupdater-seaweedfs` | `127.0.0.1:8334` | S3 저장소 (SeaweedFS). 버킷 `ftpupdater`, `ftpupdater-test` |
+| `ftpupdater-ftp` | `127.0.0.1:2121` | 업체 FTP 흉내 (SFTPGo). 받은 파일을 위의 저장소에 넣어 줌 |
 
 ```bash
-# 처음 한 번: 볼륨 만들고 띄우기
-docker volume create brunosong-postgresql-data
-docker compose -f D:/SideProject/modules/ops/infra/db/docker-compose.postgresql.yml up -d
+# 처음 한 번: 견본을 복사해서 <...> 를 채웁니다 (둘 다 Git 제외)
+cp dev/.env.example dev/.env
+cp dev/ftp/ftp-users.json.example dev/ftp/ftp-users.json
 
-# 처음 한 번: 이 프로그램 전용 계정과 DB (비밀번호는 application-local.yaml 에만 적기)
-docker exec -it brunosong-postgresql psql -U brunosong
-  CREATE ROLE ftpupdater LOGIN;
-  \password ftpupdater
-  CREATE DATABASE ftpupdater OWNER ftpupdater ENCODING 'UTF8' TEMPLATE template0;
+# 켜기 / 끄기
+docker compose -f dev/docker-compose.yml up -d
+docker compose -f dev/docker-compose.yml stop
 
-# 처음 한 번: 테스트 전용 계정과 DB (테스트용 가짜 값, application-test.yaml 과 같음)
-docker exec -it brunosong-postgresql psql -U brunosong -c "CREATE ROLE ftpupdater_test LOGIN PASSWORD 'test'"
-docker exec -it brunosong-postgresql psql -U brunosong -c "CREATE DATABASE ftpupdater_test OWNER ftpupdater_test ENCODING 'UTF8' TEMPLATE template0"
+# DB 들여다보기
+docker exec -it ftpupdater-postgres psql -U postgres -d ftpupdater
 ```
+
+- 계정, DB, 버킷은 처음 켤 때 저절로 만들어집니다. (`dev/postgres/init.sql`, `seaweedfs-buckets`)
+- `ftpupdater-seaweedfs-buckets` 는 버킷을 만들고 바로 끝나는 컨테이너라 `Exited (0)` 이 정상입니다.
+- 비밀번호와 키는 `dev/.env`, `dev/ftp/ftp-users.json`, `application-local.yaml` 에 같은 값으로 적습니다.
+- `down -v` 는 DB 와 저장소의 내용까지 지웁니다.
 
 표는 API 서버가 켜질 때 **Flyway** 가 `api/src/main/resources/db/migration/` 의 SQL 파일을 순서대로 적용해서 만듭니다.
 JPA 는 표를 만들지 않고 엔티티와 맞는지 확인만 합니다. (`ddl-auto: validate`)
@@ -438,16 +446,9 @@ JPA 는 표를 만들지 않고 엔티티와 맞는지 확인만 합니다. (`dd
 
 ### ⓪-2 S3 저장소 (SeaweedFS, 도커) — `app.storage.type: s3` 일 때만
 
-도커 `brunosong-seaweedfs` (S3 입구 `localhost:8333`) 를 씁니다. 버킷은 처음 한 번 만듭니다.
+위의 `ftpupdater-seaweedfs` 를 씁니다. 저장소 점검 테스트(StorageScanApiTests)의 버킷 `ftpupdater-scan-test` 는 테스트가 스스로 만들고 비웁니다.
 
-```bash
-# 키는 환경변수로만 넘기고, application-local.yaml 의 app.s3 에도 같은 키를 적습니다 (Git 제외)
-aws --endpoint-url http://localhost:8333 s3 mb s3://ftpupdater        # 개발용
-aws --endpoint-url http://localhost:8333 s3 mb s3://ftpupdater-test   # 테스트용 (S3DirectUploadApiTests)
-# 저장소 점검 테스트(StorageScanApiTests)의 ftpupdater-scan-test 는 테스트가 스스로 만들고 비웁니다
-```
-
-`application-local.yaml` 의 `app.s3.endpoint` 는 `http://127.0.0.1:8333` 으로 적습니다. `localhost` 로 적으면 데스크톱 프로그램이 IPv6 로 먼저 접속하다가 파일마다 21초를 기다립니다. (`docs/설계-결정-기록.md` T7)
+`application-local.yaml` 의 `app.s3.endpoint` 는 `http://127.0.0.1:8334` 으로 적습니다. `localhost` 로 적으면 데스크톱 프로그램이 IPv6 로 먼저 접속하다가 파일마다 21초를 기다립니다. (`docs/설계-결정-기록.md` T7)
 
 `application-local.yaml` 에 S3 키가 없으면 S3 테스트는 건너뜁니다. 저장소를 바꾸면(sftp ↔ s3) 목록(DB)에는 있지만 그 저장소에는 없는 파일이 생길 수 있습니다.
 저장소에 이미 파일이 있으면 관리자 페이지의 **[저장소 점검 → 초기 가져오기 시작]** 으로 목록에 넣습니다. 저장소와 목록이 어긋난 곳은 주 1회 대사가 찾아서 같은 화면에 보여줍니다.

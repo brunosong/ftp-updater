@@ -4,7 +4,7 @@
 
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5440/ftpupdater_test
+    url: jdbc:postgresql://127.0.0.1:5441/ftpupdater_test
     username: ftpupdater_test
     password: test
   flyway:

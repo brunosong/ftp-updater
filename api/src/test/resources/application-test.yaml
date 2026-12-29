@@ -1,5 +1,5 @@
 # 테스트 전용 설정 (Git에 올라갑니다. 진짜 비밀값이 아니라 테스트용 가짜 값입니다)
-# - DB: 도커 brunosong-postgresql 안의 테스트 전용 DB(ftpupdater_test). 운영과 같은 PostgreSQL 17 이라
+# - DB: 도커 ftpupdater-postgres 안의 테스트 전용 DB(ftpupdater_test). 운영과 같은 PostgreSQL 17 이라
 #       Flyway SQL(파티션 등)을 그대로 실행해서 확인합니다. 테스트를 돌리기 전에 도커 DB 가 켜져 있어야 합니다.
 #       (계정 ftpupdater_test / test 는 이 테스트 DB 전용 가짜 값)
 # - 테스트를 시작할 때마다 테스트 DB 를 비우고 Flyway 로 처음부터 다시 만듭니다. (TestDatabaseReset)
@@ -7,7 +7,7 @@
 
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5440/ftpupdater_test
+    url: jdbc:postgresql://127.0.0.1:5441/ftpupdater_test
     username: ftpupdater_test
     password: test
   flyway:

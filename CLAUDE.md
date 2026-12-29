@@ -116,7 +116,7 @@
 ## 자주 쓰는 명령
 
 ```bash
-# API 테스트 (도커 brunosong-postgresql 이 켜져 있어야 함. 테스트 DB 를 비우고 Flyway 로 다시 만든 뒤 검사)
+# API 테스트 (도커(dev/docker-compose.yml)가 켜져 있어야 함. 테스트 DB 를 비우고 Flyway 로 다시 만든 뒤 검사)
 cd api && ./gradlew test
 
 # API 서버 실행 (포트 18090, local 프로필)
@@ -137,7 +137,7 @@ cd admin && npm run build
 ## 설정과 비밀값
 - `api/src/main/resources/application-local.yaml` : 내 PC 전용 비밀값. **Git 제외, 절대 커밋 금지.** 견본은 `application-local.yaml.example`.
 - `api/src/test/resources/application-test.yaml` : 테스트용 가짜 값. DB 는 도커 PostgreSQL 의 테스트 전용 DB `ftpupdater_test`.
-- 개발 DB: 도커 `brunosong-postgresql` (포트 5440, `D:/SideProject/modules/ops/infra/db/docker-compose.postgresql.yml`), DB `ftpupdater`.
+- 개발용 도커는 `dev/docker-compose.yml` 하나에 모은다: DB `ftpupdater-postgres`(5441, DB `ftpupdater`), 저장소 `ftpupdater-seaweedfs`(8334), FTP `ftpupdater-ftp`(2121). 비밀값은 `dev/.env`, `dev/ftp/ftp-users.json` (Git 제외).
 - 운영 서버는 환경변수(`JWT_SECRET`, `INIT_ADMIN_PASSWORD`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`)를 쓴다.
 - 클라이언트의 API 주소는 `client/.../appsettings.json`.
 - 이 PC에서 8080, 8090 포트는 다른 프로그램이 써서 API는 18090 포트를 쓴다.

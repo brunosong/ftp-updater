@@ -7,7 +7,7 @@
 
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5440/ftpupdater
+    url: jdbc:postgresql://127.0.0.1:5441/ftpupdater
     username: ftpupdater
     password: <ftpupdater 계정 비밀번호>
 

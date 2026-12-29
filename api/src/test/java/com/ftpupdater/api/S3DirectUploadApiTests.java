@@ -43,7 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 직접 올리기(S3 허가증 주소)를 실제 저장소로 확인합니다.
  * 확인하는 것: 기록이 빠지거나 틀리는 경우, 남의 올리기 가로채기, 완료 전에 진짜 파일이 바뀌는 경우, 정리.
  *
- * 저장소: 도커 brunosong-seaweedfs (localhost:8333) 의 테스트 전용 버킷 ftpupdater-test (미리 만들어 둠)
+ * 저장소: 도커 ftpupdater-seaweedfs (localhost:8334) 의 테스트 전용 버킷 ftpupdater-test (dev/docker-compose.yml 이 만듦)
  * 키: application-local.yaml 의 app.s3.access-key / secret-key 두 값만 꺼내 씁니다. (비밀값을 테스트 설정에 넣지 않으려고)
  *     그 파일이나 키가 없으면 이 테스트는 건너뜁니다.
  */
@@ -85,7 +85,7 @@ class S3DirectUploadApiTests {
     @DynamicPropertySource
     static void s3Settings(DynamicPropertyRegistry registry) {
         Properties local = loadLocalSettings();
-        registry.add("app.s3.endpoint", () -> "http://localhost:8333");
+        registry.add("app.s3.endpoint", () -> "http://localhost:8334");
         registry.add("app.s3.bucket", () -> "ftpupdater-test");
         registry.add("app.s3.access-key", () -> local.getProperty("app.s3.access-key"));
         registry.add("app.s3.secret-key", () -> local.getProperty("app.s3.secret-key"));

@@ -43,7 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 확인하는 것: 목록의 기존 기록을 덮어쓰지 않는가, 기록 없이 생김·사라짐·바뀜을 빠짐없이 찾는가,
  *             대사가 목록을 고치지 않는가, 관리자만 시작하는가, 한 번에 하나만 도는가.
  *
- * 저장소: 도커 brunosong-seaweedfs (localhost:8333) 의 점검 테스트 전용 버킷 ftpupdater-scan-test
+ * 저장소: 도커 ftpupdater-seaweedfs (localhost:8334) 의 점검 테스트 전용 버킷 ftpupdater-scan-test
  *         (버킷 전체를 훑는 기능이라 다른 테스트의 파일과 섞이지 않게 따로 씀. 없으면 만들고, 테스트마다 비움)
  * 키: application-local.yaml 의 app.s3.access-key / secret-key. 없으면 이 테스트는 건너뜁니다.
  *
@@ -101,7 +101,7 @@ class StorageScanApiTests {
     @DynamicPropertySource
     static void s3Settings(DynamicPropertyRegistry registry) {
         Properties local = loadLocalSettings();
-        registry.add("app.s3.endpoint", () -> "http://localhost:8333");
+        registry.add("app.s3.endpoint", () -> "http://localhost:8334");
         registry.add("app.s3.bucket", () -> BUCKET);
         registry.add("app.s3.access-key", () -> local.getProperty("app.s3.access-key"));
         registry.add("app.s3.secret-key", () -> local.getProperty("app.s3.secret-key"));

@@ -1,0 +1,115 @@
+# 내 PC 에서 개발할 때 필요한 것 전부: DB, 저장소, FTP 서버
+#
+#   postgres   127.0.0.1:5441   PostgreSQL 17. 개발 DB(ftpupdater)와 테스트 DB(ftpupdater_test)
+#   seaweedfs  127.0.0.1:8334   S3 저장소. 업체 오브젝트 스토리지 흉내
+#   ftp        127.0.0.1:2121   SFTPGo. 업체 FTP 흉내: FTP 로 받은 파일을 위의 seaweedfs 에 넣어 줌
+#                               (트랜스코딩은 흉내 내지 못함)
+#
+# 처음 한 번: .env.example → .env, ftp/ftp-users.json.example → ftp/ftp-users.json 으로 복사하고 <...> 를 채웁니다.
+# 켜기:       docker compose -f dev/docker-compose.yml up -d
+# 끄기:       docker compose -f dev/docker-compose.yml stop
+# 계정을 바꿨으면(ftp-users.json): docker compose -f dev/docker-compose.yml up -d --force-recreate ftp
+# 주의:       down -v 는 DB 와 저장소의 내용까지 모두 지웁니다.
+#
+# 이 프로젝트만 쓰는 컨테이너입니다. 포트가 5432, 8333 이 아닌 것은 다른 프로젝트의 DB·저장소와 같이 켜 두려고입니다.
+# 모두 내 PC(127.0.0.1)에서만 접속됩니다.
+name: ftpupdater
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: ftpupdater-postgres
+    ports:
+      - "127.0.0.1:5441:5432"
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?dev/.env 에 적어 주세요}
+      FTPUPDATER_DB_PASSWORD: ${FTPUPDATER_DB_PASSWORD:?dev/.env 에 적어 주세요}   # postgres/init.sql 이 읽음
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"   # 운영과 같은 정렬
+      TZ: UTC
+      PGTZ: UTC
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=512MB"
+      - "-c"
+      - "work_mem=32MB"
+      - "-c"
+      - "maintenance_work_mem=512MB"       # 1억 줄 인덱스 만들기를 빠르게
+      - "-c"
+      - "effective_cache_size=1GB"
+      - "-c"
+      - "random_page_cost=1.1"             # SSD 기준
+      - "-c"
+      - "log_min_duration_statement=500"   # 0.5초 넘는 느린 쿼리만 로그
+      - "-c"
+      - "timezone=UTC"
+      - "-c"
+      - "log_timezone=UTC"
+    shm_size: 512m
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      # -h 127.0.0.1: 처음 켤 때 init.sql 을 실행하는 동안에는 아직 준비 안 됨으로 보이게
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "ftpupdater", "-d", "ftpupdater"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.58
+    container_name: ftpupdater-seaweedfs
+    ports:
+      - "127.0.0.1:8334:8333"
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?dev/.env 에 적어 주세요}         # 이 키가 관리자 키가 됨
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?dev/.env 에 적어 주세요}
+    command: ["server", "-dir=/data", "-ip=seaweedfs", "-ip.bind=0.0.0.0", "-volume.max=100", "-s3", "-s3.port=8333"]
+    volumes:
+      - seaweedfs-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8333 && nc -z 127.0.0.1 8888"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  # 버킷을 만들고 바로 끝나는 컨테이너. 이미 있으면 그대로 둠
+  # (점검 테스트의 ftpupdater-scan-test 는 테스트가 스스로 만듦)
+  seaweedfs-buckets:
+    image: chrislusf/seaweedfs:4.58
+    container_name: ftpupdater-seaweedfs-buckets
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for bucket in ftpupdater ftpupdater-test; do
+          echo "s3.bucket.create -name $$bucket" | weed shell -master=seaweedfs:9333 -filer=seaweedfs:8888
+        done
+        echo "s3.bucket.list" | weed shell -master=seaweedfs:9333 -filer=seaweedfs:8888
+
+  ftp:
+    image: drakkan/sftpgo:v2.8.0
+    container_name: ftpupdater-ftp
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:2121:2121"                 # 명령을 주고받는 접속
+      - "127.0.0.1:50000-50020:50000-50020"   # 파일 내용이 가는 접속 (FTP 는 파일마다 따로 엶)
+    environment:
+      SFTPGO_FTPD__BINDINGS__0__PORT: 2121
+      SFTPGO_FTPD__BINDINGS__0__FORCE_PASSIVE_IP: 127.0.0.1
+      SFTPGO_FTPD__PASSIVE_PORT_RANGE__START: 50000
+      SFTPGO_FTPD__PASSIVE_PORT_RANGE__END: 50020
+      SFTPGO_SFTPD__BINDINGS__0__PORT: 0      # FTP 만 씀
+      SFTPGO_DATA_PROVIDER__DRIVER: memory    # 계정은 켤 때마다 아래 파일에서 읽음
+      SFTPGO_LOADDATA_FROM: /ftp-users.json
+      SFTPGO_LOADDATA_FAIL_ON_ERROR: "true"
+    volumes:
+      - ./ftp/ftp-users.json:/ftp-users.json:ro
+
+volumes:
+  postgres-data:
+  seaweedfs-data:

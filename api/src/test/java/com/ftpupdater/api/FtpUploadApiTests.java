@@ -52,7 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * FTP 접속은 TestFtpProxy 를 거칩니다. 평소에는 그대로 전달하고, "완료 답이 사라짐" 같은 사고를 흉내 낼 수 있습니다.
  *
- * 필요한 것: 도커 ftpupdater-ftp (dev/ftp/docker-compose.yml) 와 brunosong-seaweedfs, application-local.yaml 의 S3 키.
+ * 필요한 것: 도커 ftpupdater-ftp (dev/docker-compose.yml) 와 ftpupdater-seaweedfs, application-local.yaml 의 S3 키.
  * 없으면 이 테스트는 건너뜁니다.
  */
 @SpringBootTest(properties = {"app.storage.type=s3", "app.ftp.enabled=true",

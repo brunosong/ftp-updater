@@ -11,7 +11,7 @@
         "s3config": {
           "bucket": "ftpupdater",
           "region": "us-east-1",
-          "endpoint": "http://host.docker.internal:8333",
+          "endpoint": "http://seaweedfs:8333",
           "key_prefix": "files/",
           "force_path_style": true,
           "access_key": "<저장소 액세스 키>",
@@ -30,7 +30,7 @@
         "s3config": {
           "bucket": "ftpupdater-test",
           "region": "us-east-1",
-          "endpoint": "http://host.docker.internal:8333",
+          "endpoint": "http://seaweedfs:8333",
           "key_prefix": "files/",
           "force_path_style": true,
           "access_key": "<저장소 액세스 키>",
