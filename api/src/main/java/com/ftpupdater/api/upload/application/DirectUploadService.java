@@ -7,11 +7,8 @@ import com.ftpupdater.api.common.request.Requester;
 import com.ftpupdater.api.file.DirectUploadPort;
 import com.ftpupdater.api.file.DirectUploadTarget;
 import com.ftpupdater.api.file.FileCatalog;
-import com.ftpupdater.api.file.FileStorageException;
-import com.ftpupdater.api.file.StoredFile;
 import com.ftpupdater.api.record.FileAction;
 import com.ftpupdater.api.record.FileRecord;
-import com.ftpupdater.api.record.FileRecorder;
 import com.ftpupdater.api.upload.application.port.in.DirectUploadUseCase;
 import com.ftpupdater.api.upload.application.port.in.FileTooLargeException;
 import com.ftpupdater.api.upload.application.port.in.StartedUpload;
@@ -20,6 +17,7 @@ import com.ftpupdater.api.upload.application.port.in.UploadNotReceivedException;
 import com.ftpupdater.api.upload.application.port.in.UploadNotYoursException;
 import com.ftpupdater.api.upload.application.port.out.PendingUploadPort;
 import com.ftpupdater.api.upload.application.port.out.RelayUploadPort;
+import com.ftpupdater.api.upload.domain.FinishingUpload;
 import com.ftpupdater.api.upload.domain.PendingUpload;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,6 +36,8 @@ import java.util.UUID;
  * 기록이 빠지지 않게 하는 장치:
  *   - 앱은 진짜 자리가 아니라 "받는 자리"에 올립니다. 진짜 자리로 옮기는 일은 서버만 합니다.
  *     → 앱이 완료를 알리지 않으면 진짜 파일은 바뀌지 않습니다. 기록 없이 파일이 바뀌는 길이 없습니다.
+ *   - 진짜 자리로 옮기기 "전에" 누가 무엇을 올리는지 적어 둡니다. (마무리 중)
+ *     → 중간에 서버가 꺼져도 DirectUploadFinishService 가 저장소를 보고 이어서 끝냅니다.
  *   - 앱의 "다 올렸어요" 를 믿지 않고, 저장소에 직접 물어서(크기) 확인합니다.
  *   - "누가"는 토큰에서, "언제"는 서버 시각입니다. 완료는 시작한 사람만 할 수 있습니다.
  *
@@ -68,17 +68,17 @@ class DirectUploadService implements DirectUploadUseCase {
     private final Optional<RelayUploadPort> relayUploadPort;
     private final PendingUploadPort pendingUploadPort;
     private final FileCatalog fileCatalog;
-    private final FileRecorder fileRecorder;
+    private final DirectUploadRecorder directUploadRecorder;
     private final FolderAccess folderAccess;
 
     DirectUploadService(Optional<DirectUploadPort> directUploadPort, Optional<RelayUploadPort> relayUploadPort,
-                        PendingUploadPort pendingUploadPort, FileCatalog fileCatalog, FileRecorder fileRecorder,
+                        PendingUploadPort pendingUploadPort, FileCatalog fileCatalog, DirectUploadRecorder directUploadRecorder,
                         FolderAccess folderAccess) {
         this.directUploadPort = directUploadPort;
         this.relayUploadPort = relayUploadPort;
         this.pendingUploadPort = pendingUploadPort;
         this.fileCatalog = fileCatalog;
-        this.fileRecorder = fileRecorder;
+        this.directUploadRecorder = directUploadRecorder;
         this.folderAccess = folderAccess;
     }
 
@@ -119,9 +119,12 @@ class DirectUploadService implements DirectUploadUseCase {
      * 순서:
      *   1) 요청이 있는지, 시작한 사람인지, 아직 올릴 권한이 있는지 확인 (올리는 사이에 관리자가 뺐을 수 있음)
      *   2) 저장소에 정말 올라왔는지, 크기가 맞는지 저장소에 직접 확인
-     *   3) 요청을 지워서 "내가 완료한다" 를 차지 (동시에 두 번 와도 한 번만 통과)
-     *   4) 받는 자리 → 진짜 자리로 옮김 (못 옮기면 요청을 되살려서 다시 완료할 수 있게)
-     *   5) 목록 고치기, 기록
+     *   3) 요청을 "마무리 중"으로 바꾸고 기록에 넣을 값을 적음 (동시에 두 번 와도 한 번만 통과)
+     *   4) 받는 자리 → 진짜 자리로 옮김
+     *   5) 한 트랜잭션으로: 목록 고치기 + 기록 + 요청 지우기 (DirectUploadRecorder)
+     *
+     * 4) 나 5) 가 실패해도 요청은 "마무리 중"으로 남겨 둡니다. 저장소가 "실패"라고 답해도 사실은 옮겨졌을 수 있어서입니다.
+     * 남은 것은 DirectUploadFinishService 가 저장소를 직접 보고 끝냅니다. (docs/올리기 마무리 방식.md)
      */
     @Override
     public FileRecord complete(Requester requester, String uploadId) {
@@ -139,30 +142,24 @@ class DirectUploadService implements DirectUploadUseCase {
         // 2) 저장소에 직접 확인
         checkReceived(storage, pending);
 
-        // 3) 차지
-        if (!pendingUploadPort.delete(uploadId)) {
-            throw new UploadNotFoundException(uploadId); // 같은 완료 요청이 먼저 처리됨
-        }
-
-        // 4) 진짜 자리로
+        // 3) 마무리 중으로
         FileAction action = FileAction.NEW;
         if (fileCatalog.findFile(pending.folderPath(), pending.fileName()).isPresent()) {
             action = FileAction.OVERWRITE;
         }
-        moveIntoPlaceOrRestore(storage, pending);
+        FinishingUpload finishing = new FinishingUpload(uploadId, requester.username(), requester.displayName(),
+                requester.clientIp(), requester.clientVersion(), pending.folderPath(), pending.fileName(),
+                pending.fileSize(), action, Instant.now());
+        if (!pendingUploadPort.startFinishing(finishing)) {
+            throw new UploadNotFoundException(uploadId); // 같은 완료 요청이 먼저 처리됨
+        }
+
+        // 4) 진짜 자리로
+        storage.moveIntoPlace(uploadId, pending.folderPath(), pending.fileName());
 
         // 5) 목록, 기록
-        Instant completedAt = Instant.now();
-        fileCatalog.saveFile(new StoredFile(pending.folderPath(), pending.fileName(), pending.fileSize(),
-                completedAt, requester.displayName()));
-        FileRecord record = FileRecord.createUpload(requester.username(), requester.displayName(), action, UploadMode.NORMAL,
-                pending.folderPath(), pending.fileName(), pending.fileSize(),
-                requester.clientIp(), requester.clientVersion(), completedAt);
-        FileRecord saved = fileRecorder.save(record);
-
-        log.info("직접 올리기 완료 {} → 기록 #{} ({}): {} → {}/{} ({}바이트)", uploadId, saved.id(), action,
-                requester.username(), pending.folderPath(), pending.fileName(), pending.fileSize());
-        return saved;
+        return directUploadRecorder.record(finishing, true)
+                .orElseThrow(() -> new UploadNotFoundException(uploadId)); // 너무 오래 걸려서 다른 쪽이 먼저 끝냄
     }
 
     /** 요청을 찾습니다. 없거나 기한이 지났으면 UploadNotFoundException */
@@ -190,16 +187,6 @@ class DirectUploadService implements DirectUploadUseCase {
             storage.deleteReceived(pending.uploadId());
             pendingUploadPort.delete(pending.uploadId());
             throw new UploadNotReceivedException("올라온 파일의 크기가 알려 준 크기와 다릅니다. 처음부터 다시 올려 주세요.");
-        }
-    }
-
-    /** 받는 자리 → 진짜 자리. 실패하면 요청을 되살려서 앱이 완료를 다시 알릴 수 있게 합니다. */
-    private void moveIntoPlaceOrRestore(DirectUploadPort storage, PendingUpload pending) {
-        try {
-            storage.moveIntoPlace(pending.uploadId(), pending.folderPath(), pending.fileName());
-        } catch (FileStorageException e) {
-            pendingUploadPort.save(pending);
-            throw e;
         }
     }
 }

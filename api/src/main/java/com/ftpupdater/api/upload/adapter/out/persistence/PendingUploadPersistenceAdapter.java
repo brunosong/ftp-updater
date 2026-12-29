@@ -1,6 +1,7 @@
 package com.ftpupdater.api.upload.adapter.out.persistence;
 
 import com.ftpupdater.api.upload.application.port.out.PendingUploadPort;
+import com.ftpupdater.api.upload.domain.FinishingUpload;
 import com.ftpupdater.api.upload.domain.PendingUpload;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
@@ -32,7 +33,7 @@ class PendingUploadPersistenceAdapter implements PendingUploadPort {
 
     @Override
     public Optional<PendingUpload> find(String uploadId) {
-        Optional<PendingUploadJpaEntity> found = repository.findById(uploadId);
+        Optional<PendingUploadJpaEntity> found = repository.findByUploadIdAndFinishingAtIsNull(uploadId);
         if (found.isEmpty()) {
             return Optional.empty();
         }
@@ -49,10 +50,29 @@ class PendingUploadPersistenceAdapter implements PendingUploadPort {
     @Override
     public List<PendingUpload> findExpired(Instant now, int limit) {
         List<PendingUpload> expired = new ArrayList<>();
-        for (PendingUploadJpaEntity entity : repository.findByExpiresAtLessThanOrderByExpiresAt(now, Limit.of(limit))) {
+        for (PendingUploadJpaEntity entity : repository.findByFinishingAtIsNullAndExpiresAtLessThanOrderByExpiresAt(now, Limit.of(limit))) {
             expired.add(toDomain(entity));
         }
         return expired;
+    }
+
+    @Override
+    @Transactional
+    public boolean startFinishing(FinishingUpload finishing) {
+        int changedCount = repository.startFinishing(finishing.uploadId(), finishing.finishingAt(), finishing.displayName(),
+                finishing.clientIp(), finishing.clientVersion(), finishing.action());
+        return changedCount == 1;
+    }
+
+    @Override
+    public List<FinishingUpload> findFinishingBefore(Instant time, int limit) {
+        List<FinishingUpload> found = new ArrayList<>();
+        for (PendingUploadJpaEntity entity : repository.findByFinishingAtLessThanOrderByFinishingAt(time, Limit.of(limit))) {
+            found.add(new FinishingUpload(entity.getUploadId(), entity.getUsername(), entity.getDisplayName(),
+                    entity.getClientIp(), entity.getClientVersion(), entity.getFolderPath(), entity.getFileName(),
+                    entity.getFileSize(), entity.getAction(), entity.getFinishingAt()));
+        }
+        return found;
     }
 
     private static PendingUpload toDomain(PendingUploadJpaEntity entity) {

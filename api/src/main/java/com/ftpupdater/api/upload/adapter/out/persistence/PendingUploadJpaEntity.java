@@ -1,7 +1,10 @@
 package com.ftpupdater.api.upload.adapter.out.persistence;
 
+import com.ftpupdater.api.record.FileAction;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
@@ -36,6 +39,23 @@ class PendingUploadJpaEntity {
 
     @Column(nullable = false)
     private Instant expiresAt;
+
+    // ── 마무리를 시작할 때 채웁니다. 앱이 올리는 중이면 모두 null (V15) ──
+
+    private Instant finishingAt;
+
+    @Column(length = 50)
+    private String displayName;
+
+    @Column(length = 45)
+    private String clientIp;
+
+    @Column(length = 50)
+    private String clientVersion;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private FileAction action;
 
     protected PendingUploadJpaEntity() {
         // JPA용 기본 생성자
@@ -78,5 +98,25 @@ class PendingUploadJpaEntity {
 
     Instant getExpiresAt() {
         return expiresAt;
+    }
+
+    Instant getFinishingAt() {
+        return finishingAt;
+    }
+
+    String getDisplayName() {
+        return displayName;
+    }
+
+    String getClientIp() {
+        return clientIp;
+    }
+
+    String getClientVersion() {
+        return clientVersion;
+    }
+
+    FileAction getAction() {
+        return action;
     }
 }

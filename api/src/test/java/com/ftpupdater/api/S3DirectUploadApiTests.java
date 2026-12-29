@@ -1,6 +1,7 @@
 package com.ftpupdater.api;
 
 import com.ftpupdater.api.upload.application.port.in.CleanUpPendingUploadsUseCase;
+import com.ftpupdater.api.upload.application.port.in.FinishStuckUploadsUseCase;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,7 @@ import java.util.Properties;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -64,6 +66,9 @@ class S3DirectUploadApiTests {
 
     @Autowired
     private CleanUpPendingUploadsUseCase cleanUpPendingUploadsUseCase;
+
+    @Autowired
+    private FinishStuckUploadsUseCase finishStuckUploadsUseCase;
 
     private MockMvc mvc;
     private String folder; // 테스트마다 다른 폴더, 테스트끼리 섞이지 않게
@@ -302,5 +307,84 @@ class S3DirectUploadApiTests {
         mvc.perform(post("/api/uploads/" + upload[0] + "/complete").with(loggedInAs("leaving")))
                 .andExpect(status().isForbidden());
         assertThat(recordCount()).isZero();
+    }
+
+    // ───────── 마무리하다 멈춘 올리기 ─────────
+
+    @Test
+    void 파일을_옮긴_뒤_기록을_못_남기고_끊겨도_나중에_누가_올렸는지_채운다() throws Exception {
+        String fileName = "끊김-" + folder.substring(1) + ".txt";
+        String[] upload = start("kim", fileName, bytes("올린 내용").length);
+        putToStorage(upload[1], bytes("올린 내용"));
+
+        // 이 파일의 기록만 저장이 안 되게 막아서 "진짜 자리로 옮겼는데 기록을 못 남김"을 만듭니다.
+        jdbc.execute("ALTER TABLE file_record ADD CONSTRAINT ck_test_block CHECK (file_name <> '" + fileName + "') NOT VALID");
+        try {
+            assertThat(catchThrowable(() -> mvc.perform(post("/api/uploads/" + upload[0] + "/complete")
+                    .with(loggedInAs("kim")).header("X-Client-Version", "2.0.0")).andExpect(status().isOk()))).isNotNull();
+        } finally {
+            jdbc.execute("ALTER TABLE file_record DROP CONSTRAINT ck_test_block");
+        }
+
+        // 방금 시작한 것은 건드리지 않고, 기한이 지나도 "올리다 만 것"으로 보고 버리지 않음
+        jdbc.update("update pending_upload set expires_at = now() - interval '1 hour' where upload_id = ?", upload[0]);
+        cleanUpPendingUploadsUseCase.cleanUpExpired();
+        finishStuckUploadsUseCase.finishStuck();
+        assertThat(recordCount()).isZero();
+
+        // 시간이 지나면 채움. 여러 번 돌아도 한 줄만
+        makeFinishingOld(upload[0]);
+        finishStuckUploadsUseCase.finishStuck();
+        finishStuckUploadsUseCase.finishStuck();
+
+        assertThat(jdbc.queryForList("select username || ' ' || display_name || ' ' || action || ' ' || client_version"
+                + " from file_record where folder_path = ?", String.class, folder)).containsExactly("kim kim님 NEW 2.0.0");
+        assertThat(contentOf(fileName)).isEqualTo(bytes("올린 내용"));
+    }
+
+    @Test
+    void 진짜_자리로_옮기기_전에_끊긴_올리기는_이어서_끝낸다() throws Exception {
+        String[] upload = start("kim", "a.txt", bytes("내용").length);
+        putToStorage(upload[1], bytes("내용"));
+        markFinishing(upload[0], "NEW");
+
+        finishStuckUploadsUseCase.finishStuck();
+
+        assertThat(recordCount()).isEqualTo(1);
+        assertThat(contentOf("a.txt")).isEqualTo(bytes("내용"));
+    }
+
+    @Test
+    void 멈춘_사이에_다른_사람이_새로_올렸으면_옛_파일로_덮어쓰지_않는다() throws Exception {
+        String[] stuck = start("kim", "a.txt", bytes("옛 내용").length);
+        putToStorage(stuck[1], bytes("옛 내용"));
+        markFinishing(stuck[0], "NEW");
+        uploadDirect("lee", "a.txt", bytes("새 내용입니다"));
+
+        finishStuckUploadsUseCase.finishStuck();
+
+        assertThat(contentOf("a.txt")).isEqualTo(bytes("새 내용입니다"));
+        assertThat(jdbc.queryForList("select username from file_record where folder_path = ? and action in ('NEW', 'OVERWRITE')",
+                String.class, folder)).containsExactly("lee");
+        assertThat(jdbc.queryForObject("select count(*) from pending_upload where upload_id = ?", Integer.class, stuck[0])).isZero();
+    }
+
+    /** 완료를 알린 직후(진짜 자리로 옮기기 전)에 서버가 꺼진 것처럼 만듭니다. */
+    private void markFinishing(String uploadId, String action) {
+        jdbc.update("update pending_upload set display_name = username || '님', action = ?, finishing_at = now() where upload_id = ?",
+                action, uploadId);
+        makeFinishingOld(uploadId);
+    }
+
+    /** 20분 전에 마무리를 시작한 것처럼 바꿉니다. */
+    private void makeFinishingOld(String uploadId) {
+        jdbc.update("update pending_upload set finishing_at = now() - interval '20 minutes' where upload_id = ?", uploadId);
+    }
+
+    /** 서버로 내려받은 내용 (목록에 있고 저장소에도 있어야 함) */
+    private byte[] contentOf(String fileName) throws Exception {
+        return mvc.perform(get("/api/files/content").with(loggedInAs("hong"))
+                        .param("folderPath", folder).param("fileName", fileName))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
     }
 }
