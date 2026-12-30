@@ -35,7 +35,7 @@
 | [docs/이벤트 보내기 방식.md](docs/이벤트%20보내기%20방식.md) | **이벤트 보내기**: 워커가 꺼내고 한꺼번에 보내고 다시 보내는 순서, 속도 측정, 안전장치, 설정 |
 | [docs/기록 검색 방식.md](docs/기록%20검색%20방식.md) | **기록 검색**: 기간은 최대 한 달, 파일 하나의 이력은 전체 기간. 이유와 속도 측정 결과 |
 | [docs/관리자 서버 방식.md](docs/관리자%20서버%20방식.md) | **관리자 서버**(`admin-api/`): 관리자만 쓰는 기능, api 와 나눠 맡은 일, 토큰 확인 |
-| [docs/로그인 방식.md](docs/로그인%20방식.md) | **로그인 (IdP)**: 1단계(API 서버)까지 만듦. 신분 확인은 IdP, 토큰은 우리 서버. 순서 그림, 회원 표 바꾸기, 미리 시험한 결과, 만드는 순서 |
+| [docs/로그인 방식.md](docs/로그인%20방식.md) | **로그인 (IdP)**: 데스크톱까지 만듦, 관리자 페이지가 남음. 신분 확인은 IdP, 토큰은 우리 서버. 순서 그림, 회원 표 바꾸기, 미리 시험한 결과, 만드는 순서 |
 | [docs/계정 관리 방식.md](docs/계정%20관리%20방식.md) | **계정 관리**: 추가·비활성화·비밀번호 초기화, 받은 토큰을 바로 막는 방법, 계정 변경 기록 |
 | [docs/폴더 권한 방식.md](docs/폴더%20권한%20방식.md) | **폴더 권한**: 폴더 권한을 만들어 그룹에 주기, 허용한 폴더만 쓰기, 요청마다 확인, 관리자 정하기·빼기, 그룹·권한 변경 기록 |
 | [docs/접속 고르기 방식.md](docs/접속%20고르기%20방식.md) | **접속 고르기**: 일반(저장소로 바로) / 트랜스코딩(업체 FTP). 고르는 때, 폴더 권한마다 허용, 기록에 남기기 |
@@ -197,14 +197,17 @@ sequenceDiagram
     autonumber
     actor U as 사용자
     participant C as 프로그램 (C#)
+    participant I as IdP (로그인 서버)
     participant A as API 서버 (Spring)
     participant D as DB
 
-    U->>C: 아이디/비밀번호 입력
-    C->>A: POST /api/auth/login
-    A->>D: 아이디로 사용자 찾기
-    D-->>A: 사용자 정보 (암호화된 비밀번호)
-    A->>A: BCrypt로 비밀번호 비교
+    U->>C: [로그인] 누르기
+    C->>I: 브라우저로 로그인 페이지 열기
+    U->>I: 본인 확인 (비밀번호·인증번호는 여기에만)
+    I-->>C: 일회용 교환권
+    C->>A: POST /api/auth/idp-login (교환권)
+    A->>I: 교환권을 내고 누구인지 확인
+    A->>D: IdP 고유번호로 사용자 찾기 (처음이면 등록)
     A->>A: JWT 토큰 만들기 (8시간 유효, 비밀키로 서명)
     A-->>C: { accessToken, expiresAt, displayName }
     C->>C: 토큰을 메모리에 보관 (파일에 저장하지 않음)
@@ -214,6 +217,8 @@ sequenceDiagram
     A->>A: 서명과 만료 시간 확인
     A-->>C: 결과 (토큰이 틀리면 401)
 ```
+
+관리자 페이지는 아직 아이디·비밀번호(`POST /api/auth/login`)로 로그인합니다. 자세한 내용: [docs/로그인 방식.md](docs/로그인%20방식.md)
 
 ### 토큰 안에는 무엇이 들었나
 
@@ -477,7 +482,7 @@ cp src/main/resources/application-local.yaml.example src/main/resources/applicat
 # 2) 서버 실행 (http://localhost:18090)
 ./gradlew bootRun
 
-# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 파일 API(올리기·목록·내려받기·삭제·옮기기·기록) + SFTP + 기록 파티션 + 폴더 권한 + 이벤트, 102개)
+# 테스트 (모듈 규칙 + 헥사고날 규칙 + 로그인 API + 파일 API(올리기·목록·내려받기·삭제·옮기기·기록) + SFTP + 기록 파티션 + 폴더 권한 + 이벤트 + IdP 로그인, 109개)
 #   도커 DB 가 켜져 있어야 합니다. 테스트 DB 를 비우고 Flyway 로 다시 만든 뒤 검사합니다.
 #   가짜 SFTP 서버를 직접 띄워서 실제 저장까지 확인합니다.
 ./gradlew test
@@ -550,7 +555,9 @@ curl "http://localhost:18090/api/files/content?folderPath=/test&fileName=a.txt" 
 
 | 메서드 | 주소 | 설명 | 토큰 필요 |
 |---|---|---|---|
-| POST | `/api/auth/login` | 로그인, 토큰 발급 | ✗ |
+| POST | `/api/auth/login` | 아이디·비밀번호로 로그인, 토큰 발급 (관리자 페이지) | ✗ |
+| GET | `/api/auth/idp` | IdP 로그인 페이지를 열 때 필요한 값 | ✗ |
+| POST | `/api/auth/idp-login` | IdP 의 교환권으로 로그인, 토큰 발급 (데스크톱) | ✗ |
 | GET | `/api/auth/me` | 로그인한 사용자 정보 | ✓ |
 | GET | `/api/folders?parentPath=/&afterName=&size=200` | 하위 폴더 목록 (DB, 이름순으로 나눠서, 파일 수·하위 폴더 여부 포함) | ✓ |
 | GET | `/api/files?folderPath=&afterName=&size=` | 파일 목록 (DB, 이름순, 최대 500건씩, 올린 사람 포함) | ✓ |
@@ -634,6 +641,7 @@ ftp-updater/
 │  ├─ Resources/                          버튼 그림 (PNG). 바꾸려면 같은 이름으로 덮어쓰기
 │  ├─ UploadHistoryForm.cs / .Designer.cs  기록 검색 창
 │  ├─ Services/ApiClient.cs              서버 호출은 전부 여기
+│  ├─ Services/BrowserLogin.cs           브라우저로 IdP 로그인·로그아웃
 │  └─ Models/                            FolderItem, FileItem
 │
 ├─ docs/                                 설계 자료 (아키텍처 그림, 설계 결정, 전송 방식, 대용량 대비)
@@ -672,7 +680,7 @@ ftp-updater/
 - [ ] 파일 하나의 변경 이력 보기 (같은 파일의 이전 버전들)
 - [x] 관리자 서버 `admin-api/` — [docs/관리자 서버 방식.md](docs/관리자%20서버%20방식.md)
 - [x] **계정 관리** (추가·비활성화·비밀번호 초기화, 받은 토큰 바로 막기, 변경 기록) — [docs/계정 관리 방식.md](docs/계정%20관리%20방식.md)
-- [ ] **IdP 로 로그인** (API 서버 끝, 데스크톱과 관리자 페이지가 남음) — [docs/로그인 방식.md](docs/로그인%20방식.md)
+- [ ] **IdP 로 로그인** (API 서버와 데스크톱 끝, 관리자 페이지가 남음) — [docs/로그인 방식.md](docs/로그인%20방식.md)
 - [x] **접속 고르기** (일반: S3 바로 / 트랜스코딩: 업체 FTP) — [docs/접속 고르기 방식.md](docs/접속%20고르기%20방식.md)
 - [x] **그룹과 폴더별 권한** (허용한 폴더만, 변경 기록, 관리자 정하기) — [docs/폴더 권한 방식.md](docs/폴더%20권한%20방식.md)
 - [x] **이벤트** (파일이 바뀌면 등록한 곳의 API 부르기, 다시 보내기, 관리자 화면) — [docs/이벤트 보내기 방식.md](docs/이벤트%20보내기%20방식.md), [docs/이벤트 관리 화면 방식.md](docs/이벤트%20관리%20화면%20방식.md)

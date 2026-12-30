@@ -30,13 +30,8 @@
         {
             lblTitle = new Label();
             lblSubtitle = new Label();
-            lblUsername = new Label();
-            txtUsername = new TextBox();
-            lblPassword = new Label();
-            txtPassword = new TextBox();
             lblUploadMode = new Label();
             cboUploadMode = new ComboBox();
-            chkRemember = new CheckBox();
             lblError = new Label();
             btnLogin = new Button();
             lblServer = new Label();
@@ -59,57 +54,14 @@
             lblSubtitle.Name = "lblSubtitle";
             lblSubtitle.Size = new Size(320, 21);
             lblSubtitle.TabIndex = 1;
-            lblSubtitle.Text = "계정으로 로그인하세요.";
-            //
-            // lblUsername
-            //
-            lblUsername.Location = new Point(40, 120);
-            lblUsername.Name = "lblUsername";
-            lblUsername.Size = new Size(320, 19);
-            lblUsername.TabIndex = 2;
-            lblUsername.Text = "아이디";
-            //
-            // txtUsername
-            //
-            txtUsername.BackColor = Color.FromArgb(43, 48, 57);
-            txtUsername.BorderStyle = BorderStyle.FixedSingle;
-            txtUsername.Font = new Font("맑은 고딕", 11F);
-            txtUsername.ForeColor = Color.FromArgb(218, 222, 230);
-            txtUsername.Location = new Point(40, 141);
-            txtUsername.MaxLength = 50;
-            txtUsername.Name = "txtUsername";
-            txtUsername.PlaceholderText = "아이디를 입력하세요";
-            txtUsername.Size = new Size(320, 27);
-            txtUsername.TabIndex = 3;
-            //
-            // lblPassword
-            //
-            lblPassword.Location = new Point(40, 186);
-            lblPassword.Name = "lblPassword";
-            lblPassword.Size = new Size(320, 19);
-            lblPassword.TabIndex = 4;
-            lblPassword.Text = "비밀번호";
-            //
-            // txtPassword
-            //
-            txtPassword.BackColor = Color.FromArgb(43, 48, 57);
-            txtPassword.BorderStyle = BorderStyle.FixedSingle;
-            txtPassword.Font = new Font("맑은 고딕", 11F);
-            txtPassword.ForeColor = Color.FromArgb(218, 222, 230);
-            txtPassword.Location = new Point(40, 207);
-            txtPassword.MaxLength = 100;
-            txtPassword.Name = "txtPassword";
-            txtPassword.PlaceholderText = "비밀번호를 입력하세요";
-            txtPassword.Size = new Size(320, 27);
-            txtPassword.TabIndex = 5;
-            txtPassword.UseSystemPasswordChar = true;
+            lblSubtitle.Text = "로그인하면 브라우저가 열립니다.";
             //
             // lblUploadMode
             //
-            lblUploadMode.Location = new Point(40, 252);
+            lblUploadMode.Location = new Point(40, 120);
             lblUploadMode.Name = "lblUploadMode";
             lblUploadMode.Size = new Size(320, 19);
-            lblUploadMode.TabIndex = 6;
+            lblUploadMode.TabIndex = 2;
             lblUploadMode.Text = "접속";
             //
             // cboUploadMode
@@ -120,28 +72,18 @@
             cboUploadMode.Font = new Font("맑은 고딕", 11F);
             cboUploadMode.ForeColor = Color.FromArgb(218, 222, 230);
             cboUploadMode.Items.AddRange(new object[] { "일반 (동영상 변환 안 함)", "트랜스코딩 (동영상 변환)" });
-            cboUploadMode.Location = new Point(40, 273);
+            cboUploadMode.Location = new Point(40, 141);
             cboUploadMode.Name = "cboUploadMode";
             cboUploadMode.Size = new Size(320, 28);
-            cboUploadMode.TabIndex = 7;
-            //
-            // chkRemember
-            //
-            chkRemember.AutoSize = true;
-            chkRemember.Location = new Point(40, 318);
-            chkRemember.Name = "chkRemember";
-            chkRemember.Size = new Size(90, 19);
-            chkRemember.TabIndex = 8;
-            chkRemember.Text = "아이디 저장";
-            chkRemember.UseVisualStyleBackColor = true;
+            cboUploadMode.TabIndex = 3;
             //
             // lblError
             //
             lblError.ForeColor = Color.FromArgb(244, 135, 113);
-            lblError.Location = new Point(40, 346);
+            lblError.Location = new Point(40, 178);
             lblError.Name = "lblError";
-            lblError.Size = new Size(320, 40);
-            lblError.TabIndex = 9;
+            lblError.Size = new Size(320, 60);
+            lblError.TabIndex = 4;
             lblError.TextAlign = ContentAlignment.MiddleLeft;
             //
             // btnLogin
@@ -155,10 +97,10 @@
             btnLogin.FlatStyle = FlatStyle.Flat;
             btnLogin.Font = new Font("맑은 고딕", 11F, FontStyle.Bold);
             btnLogin.ForeColor = Color.White;
-            btnLogin.Location = new Point(40, 392);
+            btnLogin.Location = new Point(40, 246);
             btnLogin.Name = "btnLogin";
             btnLogin.Size = new Size(320, 40);
-            btnLogin.TabIndex = 10;
+            btnLogin.TabIndex = 5;
             btnLogin.Text = "로그인";
             btnLogin.UseVisualStyleBackColor = false;
             btnLogin.Click += btnLogin_Click;
@@ -167,10 +109,10 @@
             //
             lblServer.Font = new Font("맑은 고딕", 8.25F);
             lblServer.ForeColor = Color.FromArgb(139, 147, 161);
-            lblServer.Location = new Point(40, 450);
+            lblServer.Location = new Point(40, 304);
             lblServer.Name = "lblServer";
             lblServer.Size = new Size(320, 18);
-            lblServer.TabIndex = 11;
+            lblServer.TabIndex = 6;
             lblServer.Text = "서버:";
             lblServer.TextAlign = ContentAlignment.MiddleCenter;
             //
@@ -180,16 +122,11 @@
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = Color.FromArgb(31, 34, 40);
-            ClientSize = new Size(400, 490);
+            ClientSize = new Size(400, 344);
             Controls.Add(lblTitle);
             Controls.Add(lblSubtitle);
-            Controls.Add(lblUsername);
-            Controls.Add(txtUsername);
-            Controls.Add(lblPassword);
-            Controls.Add(txtPassword);
             Controls.Add(lblUploadMode);
             Controls.Add(cboUploadMode);
-            Controls.Add(chkRemember);
             Controls.Add(lblError);
             Controls.Add(btnLogin);
             Controls.Add(lblServer);
@@ -200,6 +137,7 @@
             Name = "LoginForm";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "로그인 - FTP Updater";
+            FormClosing += LoginForm_FormClosing;
             Load += LoginForm_Load;
             ResumeLayout(false);
             PerformLayout();
@@ -209,13 +147,8 @@
 
         private Label lblTitle;
         private Label lblSubtitle;
-        private Label lblUsername;
-        private TextBox txtUsername;
-        private Label lblPassword;
-        private TextBox txtPassword;
         private Label lblUploadMode;
         private ComboBox cboUploadMode;
-        private CheckBox chkRemember;
         private Label lblError;
         private Button btnLogin;
         private Label lblServer;

@@ -33,6 +33,7 @@ namespace FtpUpdater.Client.Services
     {
         // 서버 응답을 기다리는 최대 시간
         private static readonly TimeSpan NormalTimeout = TimeSpan.FromSeconds(15);  // 보통 요청
+        private static readonly TimeSpan LoginTimeout = TimeSpan.FromSeconds(30);   // 로그인 (서버가 로그인 서버에 여러 번 물어보고 돌아옴)
         private static readonly TimeSpan FolderImportTimeout = TimeSpan.FromMinutes(2); // 폴더 갱신 (서버가 저장소를 훑고 돌아옴)
 
         // "다 올렸어요"의 답을 기다리는 시간. 서버가 저장소에서 확인하고 파일을 진짜 자리로 옮기는데, 큰 파일은 옮기는 데 오래 걸립니다.
@@ -79,16 +80,19 @@ namespace FtpUpdater.Client.Services
 
         // ═════════════════════════ 로그인 ═════════════════════════
 
-        /// <summary>로그인. 성공하면 토큰을 저장하고, 이후 요청에 자동으로 붙입니다.</summary>
-        public async Task<LoginResponse> LoginAsync(string username, string password)
+        /// <summary>브라우저로 열 로그인 페이지의 정보. 로그인할 때마다 서버에서 새로 받습니다.</summary>
+        public async Task<LoginPageResponse> GetLoginPageAsync()
         {
-            var request = new LoginRequest();
-            request.Username = username;
-            request.Password = password;
+            HttpResponseMessage response = await GetAsync("/api/auth/idp");
+            return await ReadBodyAsync<LoginPageResponse>(response);
+        }
 
-            var httpRequest = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login");
+        /// <summary>브라우저에서 받아 온 교환권으로 로그인. 성공하면 토큰을 저장하고, 이후 요청에 자동으로 붙입니다.</summary>
+        public async Task<LoginResponse> LoginAsync(LoginRequest request)
+        {
+            var httpRequest = new HttpRequestMessage(HttpMethod.Post, "/api/auth/idp-login");
             httpRequest.Content = JsonContent.Create(request);
-            HttpResponseMessage response = await SendAsync(httpRequest, NormalTimeout);
+            HttpResponseMessage response = await SendAsync(httpRequest, LoginTimeout);
             LoginResponse login = await ReadBodyAsync<LoginResponse>(response);
 
             CurrentUser = login;
@@ -876,11 +880,21 @@ namespace FtpUpdater.Client.Services
 
     // ───────── 서버와 주고받는 데이터 모양 (Java 쪽과 이름을 맞춥니다) ─────────
 
-    /// <summary>로그인 요청 (보내는 것)</summary>
+    /// <summary>브라우저로 열 로그인 페이지의 정보 (받는 것)</summary>
+    public class LoginPageResponse
+    {
+        public string AuthorizationEndpoint { get; set; } = "";  // 로그인 페이지 주소
+        public string EndSessionEndpoint { get; set; } = "";     // 로그아웃 페이지 주소
+        public string ClientId { get; set; } = "";               // 로그인 서버에 등록한 이 프로그램의 번호
+    }
+
+    /// <summary>로그인 요청 (보내는 것). 값은 BrowserLogin 이 만듭니다. 화면·로그에 넣지 마세요.</summary>
     public class LoginRequest
     {
-        public string Username { get; set; } = "";
-        public string Password { get; set; } = "";
+        public string Code { get; set; } = "";          // 로그인 서버가 준 일회용 교환권
+        public string CodeVerifier { get; set; } = "";  // 로그인을 시작할 때 만든 비밀 난수의 원본
+        public string Nonce { get; set; } = "";         // 이번 로그인의 답인지 서버가 확인하는 값
+        public string RedirectUri { get; set; } = "";   // 교환권을 받은 주소
     }
 
     /// <summary>옮기기 요청 (보내는 것). FileName 이 null 이면 폴더를 통째로 옮김</summary>

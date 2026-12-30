@@ -30,6 +30,7 @@ namespace FtpUpdater.Client
                 DialogResult loginResult = loginForm.ShowDialog();
                 List<string> uploadModes = loginForm.UploadModes;
                 string? selectedUploadMode = loginForm.SelectedUploadMode;
+                LoginPageResponse? loginPage = loginForm.LoginPage;
                 loginForm.Dispose();
                 if (loginResult != DialogResult.OK)
                 {
@@ -48,6 +49,7 @@ namespace FtpUpdater.Client
                     return;
                 }
                 api.Logout();
+                BrowserLogin.OpenLogoutPage(loginPage!); // 로그인에 성공했으므로 언제나 있음
             }
         }
     }

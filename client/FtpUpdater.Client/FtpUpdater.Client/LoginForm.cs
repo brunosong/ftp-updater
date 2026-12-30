@@ -4,6 +4,7 @@ namespace FtpUpdater.Client
 {
     /// <summary>
     /// 로그인 창.
+    /// [로그인]을 누르면 PC 의 브라우저에 로그인 페이지가 열립니다. (BrowserLogin) 그동안 버튼은 [취소]가 됩니다.
     /// 로그인에 성공하면 DialogResult.OK 로 닫히고, Program.cs 가 메인 화면을 띄웁니다.
     ///
     /// 화면 모양(위치, 색, 글꼴)은 LoginForm.Designer.cs 에 있습니다. (Visual Studio 디자이너에서 수정)
@@ -12,6 +13,12 @@ namespace FtpUpdater.Client
     {
         private readonly ApiClient _api;
         private readonly UserPreferences _preferences;
+
+        // 브라우저에서 로그인하기를 기다리는 동안만 있음. [취소]를 누르거나 창을 닫으면 이것으로 그만둡니다.
+        private CancellationTokenSource? _waitingForBrowser;
+
+        /// <summary>로그인에 쓴 로그인 페이지의 정보. 로그아웃할 때 씁니다. 로그인하기 전이면 null</summary>
+        public LoginPageResponse? LoginPage { get; private set; }
 
         /// <summary>로그인한 사람이 고를 수 있는 접속들 (관리자가 허용한 것). 올릴 권한이 없으면 비어 있음</summary>
         public List<string> UploadModes { get; private set; } = new List<string>();
@@ -37,81 +44,86 @@ namespace FtpUpdater.Client
             {
                 cboUploadMode.SelectedIndex = 1;
             }
-
-            // "아이디 저장"을 해뒀으면 아이디를 채우고, 비밀번호 칸에서 시작합니다.
-            if (!string.IsNullOrEmpty(_preferences.SavedUsername))
-            {
-                txtUsername.Text = _preferences.SavedUsername;
-                chkRemember.Checked = true;
-                ActiveControl = txtPassword;
-            }
-            else
-            {
-                ActiveControl = txtUsername;
-            }
         }
 
-        /// <summary>[로그인] 버튼을 눌렀을 때 (엔터 키도 같음)</summary>
+        /// <summary>창을 닫으면 브라우저를 기다리던 것도 그만둡니다.</summary>
+        private void LoginForm_FormClosing(object? sender, FormClosingEventArgs e)
+        {
+            _waitingForBrowser?.Cancel();
+        }
+
+        /// <summary>[로그인] 버튼을 눌렀을 때. 브라우저를 기다리는 동안에는 [취소] 버튼</summary>
         private async void btnLogin_Click(object? sender, EventArgs e)
         {
-            string username = txtUsername.Text.Trim();
-            string password = txtPassword.Text;
-
-            // 1) 빈 칸 확인
-            if (username == "")
+            if (_waitingForBrowser != null)
             {
-                lblError.Text = "아이디를 입력하세요.";
-                txtUsername.Focus();
-                return;
-            }
-            if (password == "")
-            {
-                lblError.Text = "비밀번호를 입력하세요.";
-                txtPassword.Focus();
+                _waitingForBrowser.Cancel();
                 return;
             }
 
-            // 2) 서버에 로그인 요청 (기다리는 동안 버튼을 막아서 두 번 누르지 않게)
             lblError.Text = "";
-            btnLogin.Enabled = false;
+            btnLogin.Enabled = false; // 기다리는 동안 두 번 누르지 않게
             btnLogin.Text = "로그인 중...";
 
             try
             {
-                await _api.LoginAsync(username, password);
+                LoginPage = await _api.GetLoginPageAsync();
+                LoginRequest request = await LogInWithBrowserAsync(LoginPage);
+                await _api.LoginAsync(request);
+
                 UploadModes = await _api.GetUploadModesAsync();
                 if (UploadModes.Contains(UploadMode.Transcoding))
                 {
                     await _api.LoadFtpConnectionAsync(); // 업체 FTP 로 직접 올릴 때 쓸 접속 정보
                 }
             }
+            catch (OperationCanceledException)
+            {
+                ReadyToLogIn(""); // 스스로 그만둔 것이라 오류로 보여주지 않음
+                return;
+            }
             catch (ApiException ex)
             {
                 _api.Logout(); // 로그인은 됐는데 접속 목록을 못 받은 경우도 처음부터 다시
-                // 실패: 서버가 알려준 이유를 보여주고 다시 입력받기
-                lblError.Text = ex.Message;
-                btnLogin.Enabled = true;
-                btnLogin.Text = "로그인";
-                txtPassword.SelectAll();
-                txtPassword.Focus();
+                ReadyToLogIn(ex.Message);
                 return;
             }
 
-            // 3) 접속 정하기
             ChooseUploadMode();
-
-            // 4) 성공: "아이디 저장" 처리 후 창 닫기
-            if (chkRemember.Checked)
-            {
-                _preferences.SavedUsername = username;
-            }
-            else
-            {
-                _preferences.SavedUsername = null;
-            }
             _preferences.Save();
-
             DialogResult = DialogResult.OK;
+        }
+
+        /// <summary>브라우저로 로그인 페이지를 열고 결과를 기다립니다. 그동안 버튼을 [취소]로 바꿉니다.</summary>
+        private async Task<LoginRequest> LogInWithBrowserAsync(LoginPageResponse loginPage)
+        {
+            string normalSubtitle = lblSubtitle.Text;
+            lblSubtitle.Text = "브라우저에서 로그인을 마쳐 주세요.";
+            btnLogin.Text = "취소";
+            btnLogin.Enabled = true;
+
+            _waitingForBrowser = new CancellationTokenSource();
+            try
+            {
+                return await BrowserLogin.LogInAsync(loginPage, _waitingForBrowser.Token);
+            }
+            finally
+            {
+                _waitingForBrowser.Dispose();
+                _waitingForBrowser = null;
+                lblSubtitle.Text = normalSubtitle;
+                btnLogin.Enabled = false;
+                btnLogin.Text = "로그인 중...";
+                Activate(); // 브라우저에 가려진 이 창을 앞으로
+            }
+        }
+
+        /// <summary>다시 로그인할 수 있는 처음 상태로 돌립니다.</summary>
+        private void ReadyToLogIn(string errorMessage)
+        {
+            lblError.Text = errorMessage;
+            btnLogin.Text = "로그인";
+            btnLogin.Enabled = true;
         }
 
         /// <summary>
