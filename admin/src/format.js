@@ -242,6 +242,42 @@ export const EVENT_BLANKS = [
   { name: '이벤트번호', example: '두 번 온 것을 거르는 번호' },
 ];
 
+/** 미리보기에 넣을 예시 값. 따옴표가 든 이름으로 두어 특수 글자가 어떻게 나가는지도 보이게 합니다. */
+const EVENT_EXAMPLE_VALUES = {
+  '이벤트번호': '3f2b8c1e-5d47-4a90-9c36-71e0ab52d8f4',
+  '폴더': '/영상/2026',
+  '파일이름': '예고편 "최종".mp4',
+  '크기': '1048576000',
+  '올린사람': '김영희',
+  '아이디': 'kim',
+  '시각': '2026-12-29T07:24:00.123456Z',
+};
+
+const BLANK_PATTERN = /\{\{([^{}]+)\}\}/g; // {{ 와 }} 사이의 이름
+
+/**
+ * 빈칸을 예시 값으로 채웁니다. 실제로 보낼 때 채우는 api 서버의 EventTemplate 과 결과가 같아야 합니다.
+ *   action : NEW, OVERWRITE, MOVE, DELETE
+ *   place  : 'JSON' 이면 따옴표 안에 넣을 모양, 'URL' 이나 'FORM' 이면 주소에 넣을 모양으로 바꿔 넣음
+ * 모르는 빈칸은 그대로 둡니다.
+ */
+export function fillEventBlanks(template, action, place) {
+  const values = { ...EVENT_EXAMPLE_VALUES, '작업': action, '이전폴더': action === 'MOVE' ? '/영상/임시' : '' };
+  return template.replace(BLANK_PATTERN, (blank, name) => {
+    const value = values[name.trim()];
+    if (value === undefined) {
+      return blank;
+    }
+    return place === 'JSON' ? JSON.stringify(value).slice(1, -1) : encodeURIComponent(value);
+  });
+}
+
+/** 모르는 빈칸이 있으면 그 빈칸({{파일명}} 등). 없으면 undefined */
+export function findUnknownBlank(template) {
+  const blanks = template.match(BLANK_PATTERN) || [];
+  return blanks.find((blank) => !EVENT_BLANKS.some((known) => known.name === blank.slice(2, -2).trim()));
+}
+
 const EVENT_TARGET_CHANGE_LABELS = {
   CREATE: '보낼 곳 만듦',
   UPDATE: '설정 바꿈',

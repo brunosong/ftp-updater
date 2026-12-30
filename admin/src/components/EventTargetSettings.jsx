@@ -1,5 +1,6 @@
 // 보낼 곳의 [설정] 탭: 언제, 어디로, 어떤 모양으로 보내는지 보여줍니다. 바꾸는 칸은 EventTargetForm.jsx
 import { eventActionsText } from '../format.js';
+import EventPreview from './EventPreview.jsx';
 import Panel from './Panel.jsx';
 
 const BODY_TYPE_LABELS = {
@@ -27,6 +28,7 @@ export default function EventTargetSettings({ settings }) {
           </tr>
           <tr><th>본문 종류</th><td>{BODY_TYPE_LABELS[settings.bodyType]}</td></tr>
           {settings.bodyTemplate !== null && <tr><th>본문</th><td className="long-text"><pre>{settings.bodyTemplate}</pre></td></tr>}
+          <tr><th>실제로 나가는<br />모양 (예시)</th><td className="long-text"><EventPreview settings={settings} /></td></tr>
           <tr><th>동시에 보내는 수</th><td>{settings.maxConcurrent}건까지</td></tr>
         </tbody>
       </table>

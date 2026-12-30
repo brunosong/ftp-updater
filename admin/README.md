@@ -76,6 +76,7 @@ admin/
       ├─ UserChangeTable.jsx  계정 변경 기록 표
       ├─ EventTargetForm.jsx  이벤트를 보낼 곳을 만들고 수정하는 칸
       ├─ EventHeaderFields.jsx  그 안의 헤더 목록 (인증 키)
+      ├─ EventPreview.jsx   실제로 나가는 요청을 예시 값으로 채워 보여주기 (저장 전에도)
       ├─ EventTargetSettings.jsx  보낼 곳의 [설정] 탭
       ├─ UnsentEvents.jsx  보낼 곳의 [기다리는 이벤트], [멈춘 이벤트] 탭 (다시 보내기, 버리기)
       ├─ SentEvents.jsx    보낼 곳의 [보낸 이벤트] 탭

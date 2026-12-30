@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { EVENT_BLANKS } from '../format.js';
 import EventHeaderFields from './EventHeaderFields.jsx';
+import EventPreview from './EventPreview.jsx';
 import FolderPicker from './FolderPicker.jsx';
 
 const NEW_SETTINGS = {
@@ -110,6 +111,9 @@ export default function EventTargetForm({ settings, saving, errorMessage, onSave
             ))}
           </dl>
         </details>
+
+        <h3>실제로 나가는 모양 (예시)</h3>
+        <EventPreview settings={form} />
 
         <label className="field">
           동시에 보내는 수 (1~500). 받는 쪽이 한꺼번에 몇 건까지 받을 수 있는지 물어보고 정하세요.

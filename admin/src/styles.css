@@ -927,6 +927,29 @@ input[type='checkbox'] {
   margin: 0;
 }
 
+/* 실제로 나가는 모양 (components/EventPreview.jsx) */
+.event-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.event-preview pre {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--page-background);
+  font-family: Consolas, 'D2Coding', monospace;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.event-preview p {
+  margin: 0;
+}
+
 .blank-list summary {
   font-size: 13px;
   color: var(--main-color);
