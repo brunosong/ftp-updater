@@ -51,6 +51,11 @@ class UserAuthenticationService implements UserAuthentication {
             return Optional.empty();
         }
         User user = found.get();
+        // IdP 로 들어온 사람은 비밀번호가 없어서 위에서 가짜 해시와 견줬습니다. 맞더라도 들여보내면 안 됩니다.
+        if (user.getPasswordHash() == null) {
+            log.warn("로그인 실패 - IdP 로만 로그인하는 계정: {}", username);
+            return Optional.empty();
+        }
         if (!passwordMatches) {
             log.warn("로그인 실패 - 비밀번호 틀림: {}", username);
             return Optional.empty();

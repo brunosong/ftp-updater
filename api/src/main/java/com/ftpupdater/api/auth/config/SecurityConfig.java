@@ -32,7 +32,7 @@ import java.util.List;
 
 /**
  * 보안 설정.
- * - 로그인(/api/auth/login)만 누구나 호출할 수 있고, 나머지 API는 토큰이 있어야 합니다.
+ * - 로그인(/api/auth/login, /api/auth/idp, /api/auth/idp-login)만 누구나 호출할 수 있고, 나머지 API는 토큰이 있어야 합니다.
  * - 관리자 API(/api/admin/**)는 토큰에 관리자 역할(roles: ["ADMIN"])이 있어야 합니다. 없으면 403.
  * - 관리자 페이지(admin/ 폴더, 다른 주소에서 열림)가 이 API 를 부를 수 있게 설정한 주소만 허락합니다. (CORS)
  * - 서버는 로그인 상태를 기억하지 않고(세션 없음), 매 요청마다 토큰(JWT)으로 확인합니다.
@@ -47,7 +47,8 @@ class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .cors(Customizer.withDefaults()) // 아래 corsConfigurationSource 를 씀
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/idp-login").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/auth/idp").permitAll()
                 .requestMatchers("/error").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated())

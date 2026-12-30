@@ -23,6 +23,13 @@ app:
 
   init-admin:
     password: <최초 관리자 비밀번호>
+    idp-subject: <처음 로그인할 때 관리자가 될 사람의 IdP 고유번호>
+
+  # IdP(로그인 서버) 접속 정보 (docs/로그인 방식.md)
+  idp:
+    issuer: http://localhost:18093/realms/<realm 이름>
+    client-id: <IdP 에 등록하고 받은 번호>
+    client-secret: <IdP 에 등록하고 받은 시크릿 키>
 
   # SFTP 접속 정보 (파일을 저장하는 곳)
   sftp:

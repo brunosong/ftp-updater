@@ -12,6 +12,7 @@ import java.time.Instant;
 /**
  * DB 테이블(app_user)과 1:1로 맞춘 클래스.
  * 도메인(User)과 분리해 두면, DB 구조가 바뀌어도 도메인 코드는 그대로 둘 수 있습니다.
+ * IdP 의 고유번호 칸(idp_issuer, idp_subject)은 여기 없습니다. UserJpaRepository 의 SQL 에서만 씁니다.
  */
 @Entity
 @Table(name = "app_user")
@@ -24,7 +25,8 @@ class UserJpaEntity {
     @Column(nullable = false, unique = true, length = 50)
     private String username;
 
-    @Column(nullable = false, length = 100)
+    /** IdP 로 들어온 사람은 비어 있습니다. */
+    @Column(length = 100)
     private String passwordHash;
 
     @Column(nullable = false, length = 50)

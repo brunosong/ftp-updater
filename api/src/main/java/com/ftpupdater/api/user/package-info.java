@@ -4,6 +4,7 @@
  *
  * 다른 모듈에 공개하는 것 (이 패키지 바로 아래):
  *   - UserAuthentication : 아이디/비밀번호 확인 (입력 포트)
+ *   - IdpUserLogin       : IdP 가 확인해 준 사람을 우리 쪽 사용자로 (입력 포트)
  *   - LoginCheck         : 받은 토큰을 지금도 써도 되는지 (입력 포트)
  *   - AuthenticatedUser  : 확인된 사용자 정보
  *

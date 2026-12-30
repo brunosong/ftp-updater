@@ -5,7 +5,8 @@
 #   - 운영 서버: 환경변수 (JWT_SECRET, INIT_ADMIN_PASSWORD, DB_URL, DB_USERNAME, DB_PASSWORD,
 #                         S3 를 쓰면 STORAGE_TYPE=s3, S3_ENDPOINT, S3_ACCESS_KEY, S3_SECRET_KEY,
 #                         트랜스코딩 접속을 쓰면 FTP_ENABLED=true, FTP_HOST, FTP_USERNAME, FTP_PASSWORD,
-#                         이벤트를 쓰면 EVENT_ALLOWED_HOSTS, EVENT_SECRET_KEY)
+#                         이벤트를 쓰면 EVENT_ALLOWED_HOSTS, EVENT_SECRET_KEY,
+#                         IdP 로 로그인하면 IDP_ISSUER, IDP_CLIENT_ID, IDP_CLIENT_SECRET, INIT_ADMIN_IDP_SUBJECT)
 # ─────────────────────────────────────────────────────────────
 
 spring:
@@ -57,6 +58,12 @@ app:
     expiration: 8h          # 로그인 유지 시간
     issuer: ftpupdater-api
 
+  # ── IdP(로그인 서버)로 로그인 (docs/로그인 방식.md) ──
+  idp:
+    issuer: ${IDP_ISSUER:}                 # IdP 주소 (예: https://login.회사.com/realms/admin). 비우면 IdP 로그인을 쓸 수 없음
+    client-id: ${IDP_CLIENT_ID:}           # IdP 에 등록한 우리 프로그램의 번호
+    client-secret: ${IDP_CLIENT_SECRET:}   # 비밀값
+
   # ── 관리자 페이지 (admin/ 폴더) ──
   # 관리자 페이지를 여는 주소. 여기 적은 주소의 페이지만 이 API 를 부를 수 있습니다. (CORS, 쉼표로 여러 개)
   admin-page:
@@ -68,6 +75,7 @@ app:
     username: admin
     password: ${INIT_ADMIN_PASSWORD}   # 비밀값
     display-name: 관리자
+    idp-subject: ${INIT_ADMIN_IDP_SUBJECT:}   # 이 IdP 고유번호의 사람은 처음 로그인할 때 관리자로 등록됨
 
   # ── 파일 저장소 종류: sftp 또는 s3 ──
   #   sftp: NAS. 파일은 앱 → API 서버 → SFTP 로 갑니다. (중계)
