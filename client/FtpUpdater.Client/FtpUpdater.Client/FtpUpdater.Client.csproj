@@ -9,6 +9,8 @@
     <!-- 프로그램 전체 기본 글꼴: 맑은 고딕 (한글이 깔끔하게 보입니다)
          한국어 Windows 에서는 글꼴 이름을 영어(Malgun Gothic)로 쓰면 Visual Studio 가 오류를 내서 한글 이름으로 씁니다. -->
     <ApplicationDefaultFont>맑은 고딕, 9.75pt</ApplicationDefaultFont>
+    <!-- 디자이너는 언제나 화면 배율 100% 로 엽니다. 없으면 배율이 큰 화면에서 저장할 때 크기 숫자가 모두 커져 화면이 망가집니다. -->
+    <ForceDesignerDpiUnaware>true</ForceDesignerDpiUnaware>
   </PropertyGroup>
 
   <ItemGroup>

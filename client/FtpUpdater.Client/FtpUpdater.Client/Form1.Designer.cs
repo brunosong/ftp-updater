@@ -29,6 +29,7 @@
         private void InitializeComponent()
         {
             components = new System.ComponentModel.Container();
+            fileIcons = new ImageList(components);
             DataGridViewCellStyle dataGridViewCellStyle1 = new DataGridViewCellStyle();
             DataGridViewCellStyle dataGridViewCellStyle3 = new DataGridViewCellStyle();
             DataGridViewCellStyle dataGridViewCellStyle2 = new DataGridViewCellStyle();
@@ -91,6 +92,7 @@
             splitLocal = new SplitContainer();
             treeLocal = new TreeView();
             gridLocal = new DataGridView();
+            colLocalIcon = new DataGridViewImageColumn();
             colLocalName = new DataGridViewTextBoxColumn();
             colLocalSize = new DataGridViewTextBoxColumn();
             colLocalType = new DataGridViewTextBoxColumn();
@@ -111,6 +113,7 @@
             splitRemote = new SplitContainer();
             treeRemote = new TreeView();
             gridRemote = new DataGridView();
+            colRemoteIcon = new DataGridViewImageColumn();
             colRemoteName = new DataGridViewTextBoxColumn();
             colRemoteSize = new DataGridViewTextBoxColumn();
             colRemoteType = new DataGridViewTextBoxColumn();
@@ -199,6 +202,12 @@
             tabLog.SuspendLayout();
             statusStrip.SuspendLayout();
             SuspendLayout();
+            // 
+            // fileIcons
+            // 
+            fileIcons.ColorDepth = ColorDepth.Depth32Bit;
+            fileIcons.ImageSize = new Size(16, 16);
+            fileIcons.TransparentColor = Color.Transparent;
             // 
             // menuMain
             // 
@@ -416,49 +425,46 @@
             // 
             // tbUploadFiles
             // 
-            tbUploadFiles.AutoSize = false;
+            tbUploadFiles.BackColor = Color.FromArgb(37, 99, 235);
             tbUploadFiles.Font = new Font("맑은 고딕", 10F, FontStyle.Bold);
             tbUploadFiles.ForeColor = Color.White;
             tbUploadFiles.Image = Properties.Resources.ButtonUploadFile;
             tbUploadFiles.ImageScaling = ToolStripItemImageScaling.None;
-            tbUploadFiles.Margin = new Padding(0, 2, 4, 2);
+            tbUploadFiles.Margin = new Padding(0, 2, 6, 2);
+            tbUploadFiles.Padding = new Padding(10, 8, 10, 8);
             tbUploadFiles.Name = "tbUploadFiles";
-            tbUploadFiles.Size = new Size(96, 96);
-            tbUploadFiles.Text = "\n파일 올리기";
-            tbUploadFiles.TextAlign = ContentAlignment.MiddleCenter;
-            tbUploadFiles.TextImageRelation = TextImageRelation.Overlay;
+            tbUploadFiles.Text = "파일 올리기";
+            tbUploadFiles.TextImageRelation = TextImageRelation.ImageAboveText;
             tbUploadFiles.ToolTipText = "내 PC의 파일을 골라서 지금 보고 있는 서버 폴더에 올립니다. (Ctrl+U)";
             tbUploadFiles.Click += UploadFiles_Click;
             // 
             // tbUploadFolder
             // 
-            tbUploadFolder.AutoSize = false;
+            tbUploadFolder.BackColor = Color.FromArgb(37, 99, 235);
             tbUploadFolder.Font = new Font("맑은 고딕", 10F, FontStyle.Bold);
             tbUploadFolder.ForeColor = Color.White;
             tbUploadFolder.Image = Properties.Resources.ButtonUploadFolder;
             tbUploadFolder.ImageScaling = ToolStripItemImageScaling.None;
-            tbUploadFolder.Margin = new Padding(0, 2, 4, 2);
+            tbUploadFolder.Margin = new Padding(0, 2, 6, 2);
+            tbUploadFolder.Padding = new Padding(10, 8, 10, 8);
             tbUploadFolder.Name = "tbUploadFolder";
-            tbUploadFolder.Size = new Size(96, 96);
-            tbUploadFolder.Text = "\n폴더 올리기";
-            tbUploadFolder.TextAlign = ContentAlignment.MiddleCenter;
-            tbUploadFolder.TextImageRelation = TextImageRelation.Overlay;
+            tbUploadFolder.Text = "폴더 올리기";
+            tbUploadFolder.TextImageRelation = TextImageRelation.ImageAboveText;
             tbUploadFolder.ToolTipText = "내 PC의 폴더를 안의 파일까지 통째로 올립니다.";
             tbUploadFolder.Click += UploadFolder_Click;
             // 
             // tbDownload
             // 
-            tbDownload.AutoSize = false;
+            tbDownload.BackColor = Color.FromArgb(51, 57, 68);
             tbDownload.Font = new Font("맑은 고딕", 10F, FontStyle.Bold);
             tbDownload.ForeColor = Color.White;
             tbDownload.Image = Properties.Resources.ButtonDownload;
             tbDownload.ImageScaling = ToolStripItemImageScaling.None;
-            tbDownload.Margin = new Padding(0, 2, 4, 2);
+            tbDownload.Margin = new Padding(0, 2, 6, 2);
+            tbDownload.Padding = new Padding(17, 8, 17, 8);
             tbDownload.Name = "tbDownload";
-            tbDownload.Size = new Size(96, 96);
-            tbDownload.Text = "\n내려받기";
-            tbDownload.TextAlign = ContentAlignment.MiddleCenter;
-            tbDownload.TextImageRelation = TextImageRelation.Overlay;
+            tbDownload.Text = "내려받기";
+            tbDownload.TextImageRelation = TextImageRelation.ImageAboveText;
             tbDownload.ToolTipText = "서버에서 고른 파일을 내 PC 폴더로 내려받습니다.";
             tbDownload.Click += Download_Click;
             // 
@@ -470,34 +476,32 @@
             // 
             // tbStartTransfer
             // 
-            tbStartTransfer.AutoSize = false;
+            tbStartTransfer.BackColor = Color.FromArgb(22, 130, 84);
             tbStartTransfer.Font = new Font("맑은 고딕", 10F, FontStyle.Bold);
             tbStartTransfer.ForeColor = Color.White;
             tbStartTransfer.Image = Properties.Resources.ButtonStart;
             tbStartTransfer.ImageScaling = ToolStripItemImageScaling.None;
-            tbStartTransfer.Margin = new Padding(0, 2, 4, 2);
+            tbStartTransfer.Margin = new Padding(0, 2, 6, 2);
+            tbStartTransfer.Padding = new Padding(17, 8, 17, 8);
             tbStartTransfer.Name = "tbStartTransfer";
-            tbStartTransfer.Size = new Size(96, 96);
-            tbStartTransfer.Text = "\n전송 시작";
-            tbStartTransfer.TextAlign = ContentAlignment.MiddleCenter;
-            tbStartTransfer.TextImageRelation = TextImageRelation.Overlay;
+            tbStartTransfer.Text = "전송 시작";
+            tbStartTransfer.TextImageRelation = TextImageRelation.ImageAboveText;
             tbStartTransfer.ToolTipText = "전송 대기열에 있는 파일을 차례로 보냅니다.";
             tbStartTransfer.Click += StartTransfer_Click;
             // 
             // tbStopTransfer
             // 
-            tbStopTransfer.AutoSize = false;
+            tbStopTransfer.BackColor = Color.FromArgb(51, 57, 68);
             tbStopTransfer.Font = new Font("맑은 고딕", 10F, FontStyle.Bold);
             tbStopTransfer.ForeColor = Color.White;
             tbStopTransfer.Image = Properties.Resources.ButtonStop;
             tbStopTransfer.ImageScaling = ToolStripItemImageScaling.None;
-            tbStopTransfer.Margin = new Padding(0, 2, 4, 2);
+            tbStopTransfer.Margin = new Padding(0, 2, 6, 2);
+            tbStopTransfer.Padding = new Padding(32, 8, 32, 8);
             tbStopTransfer.Enabled = false;
             tbStopTransfer.Name = "tbStopTransfer";
-            tbStopTransfer.Size = new Size(96, 96);
-            tbStopTransfer.Text = "\n멈춤";
-            tbStopTransfer.TextAlign = ContentAlignment.MiddleCenter;
-            tbStopTransfer.TextImageRelation = TextImageRelation.Overlay;
+            tbStopTransfer.Text = "멈춤";
+            tbStopTransfer.TextImageRelation = TextImageRelation.ImageAboveText;
             tbStopTransfer.ToolTipText = "지금 보내는 파일까지만 보내고 멈춥니다.";
             tbStopTransfer.Click += StopTransfer_Click;
             // 
@@ -509,11 +513,10 @@
             // 
             // tbRefresh
             // 
-            tbRefresh.AutoSize = false;
+            tbRefresh.Padding = new Padding(8, 8, 8, 8);
             tbRefresh.ForeColor = Color.FromArgb(218, 222, 230);
             tbRefresh.Image = Properties.Resources.IconRefresh;
             tbRefresh.ImageScaling = ToolStripItemImageScaling.None;
-            tbRefresh.Size = new Size(72, 96);
             tbRefresh.TextImageRelation = TextImageRelation.ImageAboveText;
             tbRefresh.Name = "tbRefresh";
             tbRefresh.Text = "새로고침";
@@ -522,11 +525,10 @@
             // 
             // tbSync
             // 
-            tbSync.AutoSize = false;
+            tbSync.Padding = new Padding(8, 8, 8, 8);
             tbSync.ForeColor = Color.FromArgb(218, 222, 230);
             tbSync.Image = Properties.Resources.IconFolderSync;
             tbSync.ImageScaling = ToolStripItemImageScaling.None;
-            tbSync.Size = new Size(72, 96);
             tbSync.TextImageRelation = TextImageRelation.ImageAboveText;
             tbSync.Name = "tbSync";
             tbSync.Text = "폴더 갱신";
@@ -535,11 +537,10 @@
             // 
             // tbHistory
             // 
-            tbHistory.AutoSize = false;
+            tbHistory.Padding = new Padding(8, 8, 8, 8);
             tbHistory.ForeColor = Color.FromArgb(218, 222, 230);
             tbHistory.Image = Properties.Resources.IconHistory;
             tbHistory.ImageScaling = ToolStripItemImageScaling.None;
-            tbHistory.Size = new Size(80, 96);
             tbHistory.TextImageRelation = TextImageRelation.ImageAboveText;
             tbHistory.Name = "tbHistory";
             tbHistory.Text = "업로드 기록";
@@ -616,9 +617,9 @@
             // splitMain.Panel2
             // 
             splitMain.Panel2.Controls.Add(tabTransfer);
-            splitMain.Size = new Size(1280, 833);
+            splitMain.Size = new Size(1500, 833);
             splitMain.SplitterDistance = 610;
-            splitMain.SplitterWidth = 10;
+            splitMain.SplitterWidth = 4;
             splitMain.TabIndex = 2;
             splitMain.TabStop = false;
             // 
@@ -639,20 +640,20 @@
             // 
             splitPanes.Panel2.Controls.Add(splitRemote);
             splitPanes.Panel2.Controls.Add(pnlRemoteAddress);
-            splitPanes.Size = new Size(1280, 610);
-            splitPanes.SplitterDistance = 619;
-            splitPanes.SplitterWidth = 10;
+            splitPanes.Size = new Size(1476, 604);
+            splitPanes.SplitterDistance = 690;
+            splitPanes.SplitterWidth = 4;
             splitPanes.TabIndex = 0;
             splitPanes.TabStop = false;
             // 
             // splitLocal
             // 
             splitLocal.Dock = DockStyle.Fill;
+            splitLocal.FixedPanel = FixedPanel.Panel1;
             splitLocal.Location = new Point(0, 36);
             splitLocal.Margin = new Padding(3, 5, 3, 5);
             splitLocal.BackColor = Color.FromArgb(22, 24, 29);
             splitLocal.Name = "splitLocal";
-            splitLocal.Orientation = Orientation.Horizontal;
             // 
             // splitLocal.Panel1
             // 
@@ -661,9 +662,9 @@
             // splitLocal.Panel2
             // 
             splitLocal.Panel2.Controls.Add(gridLocal);
-            splitLocal.Size = new Size(619, 574);
-            splitLocal.SplitterDistance = 191;
-            splitLocal.SplitterWidth = 6;
+            splitLocal.Size = new Size(690, 552);
+            splitLocal.SplitterDistance = 190;
+            splitLocal.SplitterWidth = 4;
             splitLocal.TabIndex = 1;
             splitLocal.TabStop = false;
             // 
@@ -675,7 +676,10 @@
             treeLocal.ForeColor = Color.FromArgb(218, 222, 230);
             treeLocal.FullRowSelect = true;
             treeLocal.HideSelection = false;
-            treeLocal.Indent = 14;
+            treeLocal.ImageIndex = 0;
+            treeLocal.ImageList = fileIcons;
+            treeLocal.Indent = 18;
+            treeLocal.SelectedImageIndex = 0;
             treeLocal.ItemHeight = 26;
             treeLocal.Location = new Point(0, 0);
             treeLocal.Margin = new Padding(3, 5, 3, 5);
@@ -694,7 +698,7 @@
             gridLocal.AllowUserToResizeRows = false;
             gridLocal.BackgroundColor = Color.FromArgb(31, 34, 40);
             gridLocal.BorderStyle = BorderStyle.None;
-            gridLocal.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+            gridLocal.CellBorderStyle = DataGridViewCellBorderStyle.None;
             gridLocal.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             dataGridViewCellStyle1.Alignment = DataGridViewContentAlignment.MiddleLeft;
             dataGridViewCellStyle1.BackColor = Color.FromArgb(31, 34, 40);
@@ -706,7 +710,7 @@
             gridLocal.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle1;
             gridLocal.ColumnHeadersHeight = 32;
             gridLocal.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            gridLocal.Columns.AddRange(new DataGridViewColumn[] { colLocalName, colLocalSize, colLocalType, colLocalModified });
+            gridLocal.Columns.AddRange(new DataGridViewColumn[] { colLocalIcon, colLocalName, colLocalSize, colLocalType, colLocalModified });
             gridLocal.ContextMenuStrip = localMenu;
             dataGridViewCellStyle3.Alignment = DataGridViewContentAlignment.MiddleLeft;
             dataGridViewCellStyle3.BackColor = Color.FromArgb(31, 34, 40);
@@ -719,14 +723,13 @@
             gridLocal.DefaultCellStyle = dataGridViewCellStyle3;
             gridLocal.Dock = DockStyle.Fill;
             gridLocal.EnableHeadersVisualStyles = false;
-            gridLocal.GridColor = Color.FromArgb(40, 44, 52);
             gridLocal.Location = new Point(0, 0);
             gridLocal.Margin = new Padding(3, 5, 3, 5);
             gridLocal.Name = "gridLocal";
             gridLocal.ReadOnly = true;
             gridLocal.RowHeadersVisible = false;
             gridLocal.RowHeadersWidth = 62;
-            gridLocal.RowTemplate.Height = 28;
+            gridLocal.RowTemplate.Height = 26;
             gridLocal.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             gridLocal.Size = new Size(619, 378);
             gridLocal.TabIndex = 0;
@@ -738,11 +741,20 @@
             gridLocal.MouseDown += gridLocal_MouseDown;
             gridLocal.MouseMove += gridLocal_MouseMove;
             // 
+            // colLocalIcon
+            // 
+            colLocalIcon.HeaderText = "";
+            colLocalIcon.MinimumWidth = 8;
+            colLocalIcon.Name = "colLocalIcon";
+            colLocalIcon.ReadOnly = true;
+            colLocalIcon.Resizable = DataGridViewTriState.False;
+            colLocalIcon.Width = 34;
+            // 
             // colLocalName
             // 
             colLocalName.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
             colLocalName.HeaderText = "이름";
-            colLocalName.MinimumWidth = 160;
+            colLocalName.MinimumWidth = 120;
             colLocalName.Name = "colLocalName";
             colLocalName.ReadOnly = true;
             colLocalName.SortMode = DataGridViewColumnSortMode.NotSortable;
@@ -756,7 +768,7 @@
             colLocalSize.Name = "colLocalSize";
             colLocalSize.ReadOnly = true;
             colLocalSize.SortMode = DataGridViewColumnSortMode.NotSortable;
-            colLocalSize.Width = 90;
+            colLocalSize.Width = 84;
             // 
             // colLocalType
             // 
@@ -765,7 +777,7 @@
             colLocalType.Name = "colLocalType";
             colLocalType.ReadOnly = true;
             colLocalType.SortMode = DataGridViewColumnSortMode.NotSortable;
-            colLocalType.Width = 70;
+            colLocalType.Width = 60;
             // 
             // colLocalModified
             // 
@@ -906,11 +918,11 @@
             // splitRemote
             // 
             splitRemote.Dock = DockStyle.Fill;
+            splitRemote.FixedPanel = FixedPanel.Panel1;
             splitRemote.Location = new Point(0, 36);
             splitRemote.Margin = new Padding(3, 5, 3, 5);
             splitRemote.BackColor = Color.FromArgb(22, 24, 29);
             splitRemote.Name = "splitRemote";
-            splitRemote.Orientation = Orientation.Horizontal;
             // 
             // splitRemote.Panel1
             // 
@@ -919,9 +931,9 @@
             // splitRemote.Panel2
             // 
             splitRemote.Panel2.Controls.Add(gridRemote);
-            splitRemote.Size = new Size(656, 574);
-            splitRemote.SplitterDistance = 191;
-            splitRemote.SplitterWidth = 6;
+            splitRemote.Size = new Size(782, 552);
+            splitRemote.SplitterDistance = 200;
+            splitRemote.SplitterWidth = 4;
             splitRemote.TabIndex = 1;
             splitRemote.TabStop = false;
             // 
@@ -934,7 +946,10 @@
             treeRemote.ForeColor = Color.FromArgb(218, 222, 230);
             treeRemote.FullRowSelect = true;
             treeRemote.HideSelection = false;
-            treeRemote.Indent = 14;
+            treeRemote.ImageIndex = 0;
+            treeRemote.ImageList = fileIcons;
+            treeRemote.Indent = 18;
+            treeRemote.SelectedImageIndex = 0;
             treeRemote.ItemHeight = 26;
             treeRemote.Location = new Point(0, 0);
             treeRemote.Margin = new Padding(3, 5, 3, 5);
@@ -956,7 +971,7 @@
             gridRemote.AllowUserToResizeRows = false;
             gridRemote.BackgroundColor = Color.FromArgb(31, 34, 40);
             gridRemote.BorderStyle = BorderStyle.None;
-            gridRemote.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+            gridRemote.CellBorderStyle = DataGridViewCellBorderStyle.None;
             gridRemote.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             dataGridViewCellStyle4.Alignment = DataGridViewContentAlignment.MiddleLeft;
             dataGridViewCellStyle4.BackColor = Color.FromArgb(31, 34, 40);
@@ -968,7 +983,7 @@
             gridRemote.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle4;
             gridRemote.ColumnHeadersHeight = 32;
             gridRemote.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            gridRemote.Columns.AddRange(new DataGridViewColumn[] { colRemoteName, colRemoteSize, colRemoteType, colRemoteModified, colRemoteUploadedBy });
+            gridRemote.Columns.AddRange(new DataGridViewColumn[] { colRemoteIcon, colRemoteName, colRemoteSize, colRemoteType, colRemoteModified, colRemoteUploadedBy });
             gridRemote.ContextMenuStrip = remoteMenu;
             dataGridViewCellStyle6.Alignment = DataGridViewContentAlignment.MiddleLeft;
             dataGridViewCellStyle6.BackColor = Color.FromArgb(31, 34, 40);
@@ -981,14 +996,13 @@
             gridRemote.DefaultCellStyle = dataGridViewCellStyle6;
             gridRemote.Dock = DockStyle.Fill;
             gridRemote.EnableHeadersVisualStyles = false;
-            gridRemote.GridColor = Color.FromArgb(40, 44, 52);
             gridRemote.Location = new Point(0, 0);
             gridRemote.Margin = new Padding(3, 5, 3, 5);
             gridRemote.Name = "gridRemote";
             gridRemote.ReadOnly = true;
             gridRemote.RowHeadersVisible = false;
             gridRemote.RowHeadersWidth = 62;
-            gridRemote.RowTemplate.Height = 28;
+            gridRemote.RowTemplate.Height = 26;
             gridRemote.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             gridRemote.Size = new Size(656, 378);
             gridRemote.TabIndex = 0;
@@ -1001,11 +1015,20 @@
             gridRemote.MouseDown += gridRemote_MouseDown;
             gridRemote.MouseMove += gridRemote_MouseMove;
             // 
+            // colRemoteIcon
+            // 
+            colRemoteIcon.HeaderText = "";
+            colRemoteIcon.MinimumWidth = 8;
+            colRemoteIcon.Name = "colRemoteIcon";
+            colRemoteIcon.ReadOnly = true;
+            colRemoteIcon.Resizable = DataGridViewTriState.False;
+            colRemoteIcon.Width = 34;
+            // 
             // colRemoteName
             // 
             colRemoteName.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
             colRemoteName.HeaderText = "이름";
-            colRemoteName.MinimumWidth = 160;
+            colRemoteName.MinimumWidth = 120;
             colRemoteName.Name = "colRemoteName";
             colRemoteName.ReadOnly = true;
             colRemoteName.SortMode = DataGridViewColumnSortMode.NotSortable;
@@ -1019,7 +1042,7 @@
             colRemoteSize.Name = "colRemoteSize";
             colRemoteSize.ReadOnly = true;
             colRemoteSize.SortMode = DataGridViewColumnSortMode.NotSortable;
-            colRemoteSize.Width = 90;
+            colRemoteSize.Width = 84;
             // 
             // colRemoteType
             // 
@@ -1028,7 +1051,7 @@
             colRemoteType.Name = "colRemoteType";
             colRemoteType.ReadOnly = true;
             colRemoteType.SortMode = DataGridViewColumnSortMode.NotSortable;
-            colRemoteType.Width = 70;
+            colRemoteType.Width = 60;
             // 
             // colRemoteModified
             // 
@@ -1037,7 +1060,7 @@
             colRemoteModified.Name = "colRemoteModified";
             colRemoteModified.ReadOnly = true;
             colRemoteModified.SortMode = DataGridViewColumnSortMode.NotSortable;
-            colRemoteModified.Width = 140;
+            colRemoteModified.Width = 158;
             // 
             // colRemoteUploadedBy
             // 
@@ -1046,7 +1069,7 @@
             colRemoteUploadedBy.Name = "colRemoteUploadedBy";
             colRemoteUploadedBy.ReadOnly = true;
             colRemoteUploadedBy.SortMode = DataGridViewColumnSortMode.NotSortable;
-            colRemoteUploadedBy.Width = 150;
+            colRemoteUploadedBy.Width = 120;
             // 
             // remoteMenu
             // 
@@ -1550,7 +1573,7 @@
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = Color.FromArgb(22, 24, 29);
-            ClientSize = new Size(1280, 906);
+            ClientSize = new Size(1500, 906);
             Controls.Add(splitMain);
             Controls.Add(statusStrip);
             Controls.Add(toolMain);
@@ -1611,6 +1634,7 @@
         #endregion
 
         // 맨 위 메뉴
+        private ImageList fileIcons;
         private MenuStrip menuMain;
         private ToolStripMenuItem menuFile;
         private ToolStripMenuItem menuFileUploadFiles;
@@ -1665,6 +1689,7 @@
         private SplitContainer splitLocal;
         private TreeView treeLocal;
         private DataGridView gridLocal;
+        private DataGridViewImageColumn colLocalIcon;
         private DataGridViewTextBoxColumn colLocalName;
         private DataGridViewTextBoxColumn colLocalSize;
         private DataGridViewTextBoxColumn colLocalType;
@@ -1685,6 +1710,7 @@
         private SplitContainer splitRemote;
         private TreeView treeRemote;
         private DataGridView gridRemote;
+        private DataGridViewImageColumn colRemoteIcon;
         private DataGridViewTextBoxColumn colRemoteName;
         private DataGridViewTextBoxColumn colRemoteSize;
         private DataGridViewTextBoxColumn colRemoteType;

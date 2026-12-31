@@ -641,6 +641,7 @@ ftp-updater/
 │  ├─ Resources/                          버튼 그림 (PNG). 바꾸려면 같은 이름으로 덮어쓰기
 │  ├─ UploadHistoryForm.cs / .Designer.cs  기록 검색 창
 │  ├─ Services/ApiClient.cs              서버 호출은 전부 여기
+│  ├─ Services/FileIcons.cs              트리와 목록의 폴더·파일 아이콘 (Windows 아이콘)
 │  ├─ Services/BrowserLogin.cs           브라우저로 IdP 로그인·로그아웃
 │  └─ Models/                            FolderItem, FileItem
 │

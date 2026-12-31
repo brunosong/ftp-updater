@@ -51,9 +51,6 @@ namespace FtpUpdater.Client
         /// <summary>전송 중일 때 상태 표시줄에 보이는 "몇 번째 / 모두 몇 개"</summary>
         private string _transferCountText = "";
 
-        // 목록에서 폴더 줄의 글자색 (파일과 구분되게)
-        private readonly Color _folderRowColor = Color.FromArgb(220, 190, 120);
-
         // 끝난 전송에서 실패한 줄의 글자색
         private readonly Color _failedRowColor = Color.FromArgb(241, 120, 120);
 
@@ -109,6 +106,7 @@ namespace FtpUpdater.Client
             ShowUploadModes();
 
             // 내 PC 쪽: 폴더 트리와, 지난번에 보던 폴더
+            FileIcons.AddTo(fileIcons, LogicalToDeviceUnits(16));
             LoadLocalTree();
             ShowLocalFolder(GetStartLocalFolder());
 
@@ -195,9 +193,9 @@ namespace FtpUpdater.Client
             treeLocal.Nodes.Clear();
 
             string userFolder = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            AddLocalTopNode("바탕화면", Environment.GetFolderPath(Environment.SpecialFolder.Desktop));
-            AddLocalTopNode("문서", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
-            AddLocalTopNode("다운로드", Path.Combine(userFolder, "Downloads"));
+            AddLocalTopNode("바탕화면", FileIcons.Desktop, Environment.GetFolderPath(Environment.SpecialFolder.Desktop));
+            AddLocalTopNode("문서", FileIcons.Folder, Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+            AddLocalTopNode("다운로드", FileIcons.Folder, Path.Combine(userFolder, "Downloads"));
 
             foreach (DriveInfo drive in DriveInfo.GetDrives())
             {
@@ -210,26 +208,28 @@ namespace FtpUpdater.Client
                 {
                     driveText = drive.Name + "  " + drive.VolumeLabel;
                 }
-                AddLocalTopNode(driveText, drive.RootDirectory.FullName);
+                AddLocalTopNode(driveText, FileIcons.ForDrive(drive.DriveType), drive.RootDirectory.FullName);
             }
         }
 
-        private void AddLocalTopNode(string text, string folderPath)
+        private void AddLocalTopNode(string text, string icon, string folderPath)
         {
             if (!Directory.Exists(folderPath))
             {
                 return;
             }
-            treeLocal.Nodes.Add(CreateLocalFolderNode(text, folderPath));
+            treeLocal.Nodes.Add(CreateLocalFolderNode(text, icon, folderPath));
         }
 
         /// <summary>
         /// 내 PC 트리에 넣을 폴더 노드. 노드의 Tag 에 폴더 경로를 붙여 둡니다.
         /// "불러오는 중..." 노드를 임시로 넣어 펼침 표시(>)가 보이게 하고, 진짜 하위 폴더는 펼칠 때 읽습니다.
         /// </summary>
-        private TreeNode CreateLocalFolderNode(string text, string folderPath)
+        private TreeNode CreateLocalFolderNode(string text, string icon, string folderPath)
         {
             var node = new TreeNode(text);
+            node.ImageKey = icon;
+            node.SelectedImageKey = icon;
             node.Tag = folderPath;
             node.Nodes.Add(LoadingNodeText);
             return node;
@@ -262,7 +262,7 @@ namespace FtpUpdater.Client
                 {
                     continue;
                 }
-                node.Nodes.Add(CreateLocalFolderNode(Path.GetFileName(subFolder), subFolder));
+                node.Nodes.Add(CreateLocalFolderNode(Path.GetFileName(subFolder), FileIcons.Folder, subFolder));
             }
         }
 
@@ -342,10 +342,9 @@ namespace FtpUpdater.Client
         private void AddLocalFolderRow(DirectoryInfo folder)
         {
             string modifiedAt = folder.LastWriteTime.ToString("yyyy-MM-dd HH:mm");
-            int rowIndex = gridLocal.Rows.Add(folder.Name, "", "폴더", modifiedAt);
+            int rowIndex = gridLocal.Rows.Add(FileIcons.GetImage(FileIcons.Folder), folder.Name, "", "폴더", modifiedAt);
             DataGridViewRow row = gridLocal.Rows[rowIndex];
             row.Tag = folder;
-            row.DefaultCellStyle.ForeColor = _folderRowColor;
         }
 
         private void AddLocalFileRow(FileInfo file)
@@ -353,7 +352,7 @@ namespace FtpUpdater.Client
             string size = DisplayText.FileSize(file.Length);
             string type = file.Extension.TrimStart('.').ToUpper();
             string modifiedAt = file.LastWriteTime.ToString("yyyy-MM-dd HH:mm");
-            int rowIndex = gridLocal.Rows.Add(file.Name, size, type, modifiedAt);
+            int rowIndex = gridLocal.Rows.Add(FileIcons.GetImage(FileIcons.ForFile(file.Name)), file.Name, size, type, modifiedAt);
             gridLocal.Rows[rowIndex].Tag = file;
         }
 
@@ -521,6 +520,8 @@ namespace FtpUpdater.Client
             rootFolder.HasChildren = true;
 
             var rootNode = new TreeNode("/  (서버 맨 위)");
+            rootNode.ImageKey = FileIcons.Server;
+            rootNode.SelectedImageKey = FileIcons.Server;
             rootNode.Tag = rootFolder;
             treeRemote.Nodes.Add(rootNode);
 
@@ -541,6 +542,8 @@ namespace FtpUpdater.Client
         {
             var node = new TreeNode();
             node.Text = folder.Name + "  (" + folder.FileCount.ToString("N0") + ")";
+            node.ImageKey = FileIcons.Folder;
+            node.SelectedImageKey = FileIcons.Folder;
             node.Tag = folder; // 노드에 폴더 정보를 붙여둡니다
 
             if (folder.HasChildren)
@@ -776,10 +779,9 @@ namespace FtpUpdater.Client
         private void AddRemoteFolderRow(FolderItem folder)
         {
             string fileCountText = folder.FileCount.ToString("N0") + "개";
-            int rowIndex = gridRemote.Rows.Add(folder.Name, fileCountText, "폴더", "", "");
+            int rowIndex = gridRemote.Rows.Add(FileIcons.GetImage(FileIcons.Folder), folder.Name, fileCountText, "폴더", "", "");
             DataGridViewRow row = gridRemote.Rows[rowIndex];
             row.Tag = folder;
-            row.DefaultCellStyle.ForeColor = _folderRowColor;
         }
 
         private async Task LoadNextRemoteFilesAsync(string folderPath, int loadNumber)
@@ -814,7 +816,7 @@ namespace FtpUpdater.Client
             string type = Path.GetExtension(file.FileName).TrimStart('.').ToUpper();
             string modifiedAt = DisplayText.DateTime(file.ModifiedAt);
             string uploadedBy = file.UploadedBy ?? "기록 없음"; // 이 프로그램을 거치지 않고 생기거나 바뀐 파일
-            int rowIndex = gridRemote.Rows.Add(file.FileName, size, type, modifiedAt, uploadedBy);
+            int rowIndex = gridRemote.Rows.Add(FileIcons.GetImage(FileIcons.ForFile(file.FileName)), file.FileName, size, type, modifiedAt, uploadedBy);
             gridRemote.Rows[rowIndex].Tag = file;
         }
 
